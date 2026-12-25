@@ -1,6 +1,8 @@
 /** Um lugar da história: cenário, colisões, água, luz, personagens e guião. Corre também sem ecrã, nos testes. */
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { mirrorWater } from '../ue5/render/water';
+import { BUMP_GLSL, CAUSTIC_GLSL, clock } from '../ue5/render/shade';
 import { CityNav, type Seg } from '../game/cityNav';
 import type { EnemyArchetype, MissionInfo, WeaponId } from '../game/gameRules';
 import type { Level, LevelView, Spot } from '../game/levels/types';
@@ -208,20 +210,29 @@ export abstract class Place implements Level {
   mat(s: Surface): THREE.MeshStandardMaterial {
     const hit = this.mats.get(s);
     if (hit) return hit;
-    const d = surfaceDef(s), t = surface(s), m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: d.rough, metalness: d.metal, vertexColors: true, side: THREE.DoubleSide, ...(t ? { map: t.map, normalMap: t.normal } : {}) });
+    const d = surfaceDef(s), t = surface(s), m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: t ? 1 : d.rough, metalness: t ? 1 : d.metal, vertexColors: true, side: THREE.DoubleSide, ...(t ? { map: t.map, normalMap: t.normal, roughnessMap: t.orm, metalnessMap: t.orm, aoMap: t.orm } : {}) });
     m.userData.shared = true;
     m.customProgramCacheKey = () => 'mare';
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTide = this.tideU;
+      sh.uniforms.uTide = this.tideU; sh.uniforms.uAgua = clock;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTide=(modelMatrix*vec4(position,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTide;uniform vec2 uTide;float slime;float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}')
+        .replace('#include <common>', `#include <common>\nvarying vec3 vTide;uniform vec2 uTide;uniform float uAgua;float slime;${CAUSTIC_GLSL}${BUMP_GLSL}float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float tq=tn(vec2(vTide.x+vTide.z,vTide.x-vTide.z)*2.3)*.5+tn(vec2(vTide.x+vTide.z,vTide.y*2.)*7.)*.5;
           float over=vTide.y-uTide.x-(tq-.5)*.16;slime=smoothstep(.02,-.22,over);
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.42,.26)+vec3(.004,.008,.002),slime*(.7+.3*tq));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.49,.38),smoothstep(.05,.0,abs(over-.015))*smoothstep(.35,.75,tq)*.55*step(-50.,uTide.x));`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.28),slime);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.28),slime);')
+        // luz que a água refrata no fundo e devolve às paredes e aos tetos
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          float below=uTide.y-vTide.y;
+          if(uTide.y>-50.&&below>-2.4){
+            vec3 gw=abs(normalize(cross(dFdx(vTide),dFdy(vTide))));
+            float wetK=smoothstep(0.,.06,below)*exp(-max(below,0.)*.35)*1.5+(1.-smoothstep(0.,.06,below))*smoothstep(-2.4,0.,below);
+            vec2 cp=gw.y>.6?vTide.xz:vec2(vTide.x+vTide.z,vTide.y*1.4);
+            float cc=caustic(cp*.62,uAgua*.55)*wetK*smoothstep(26.,10.,length(vViewPosition));
+            reflectedLight.directDiffuse*=1.+cc;reflectedLight.indirectDiffuse*=1.+cc*.8;}`);
     };
     this.mats.set(s, m);
     return m;
@@ -371,19 +382,7 @@ export abstract class Place implements Level {
     const g = new THREE.PlaneGeometry(w, d);
     let m: THREE.Object3D;
     if (o.mirror && this.ctx.renderer && !this.ctx.soft) {
-      const n = waterNormal(), r = new Reflector(g, { textureWidth: 1024, textureHeight: 1024, clipBias: 0.003, shader: {
-        name: 'EspelhoDeAgua',
-        uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, tN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Color(o.colour ?? '#0b1210') } },
-        vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vP;varying vec3 vV;void main(){vUv=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-        fragmentShader: `uniform sampler2D tDiffuse,tN;uniform float uT;uniform vec3 uC;varying vec4 vUv;varying vec3 vP;varying vec3 vV;
-          void main(){vec2 n=texture2D(tN,vP.xz*.16+uT*vec2(.012,.02)).xy+texture2D(tN,vP.zx*.34-uT*vec2(.017,.009)).xy-1.;
-          vec4 q=vUv;q.xy+=n*.045*q.w;vec3 r=texture2DProj(tDiffuse,q).rgb;float f=pow(1.-clamp(normalize(vV).y,0.,1.),2.2);
-          gl_FragColor=vec4(mix(uC,r,.3+.6*f),.94);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-          }` } });
-      (r.material as THREE.ShaderMaterial).transparent = true;
-      this.tick((_, t) => { (r.material as THREE.ShaderMaterial).uniforms.uT.value = t; });
+      const r = mirrorWater(g, { colour: o.colour, normal: waterNormal(), rain: this.sky });
       m = r;
     } else {
       const t = waterNormal()?.clone() ?? null;

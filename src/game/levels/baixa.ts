@@ -10,6 +10,7 @@ import type { CityNav, Seg } from '../cityNav';
 import { BOUNDS, HORDE, LOOT, SPAWN, TRAM, WAVE, planBaixa, type BaixaData } from './baixaPlan';
 import { baixaMission } from './baixaMission';
 import type { Level } from './types';
+import { mirrorWater } from '../../ue5/render/water';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRenderer, data: BaixaData, soft: boolean): Level & { nav: CityNav } {
@@ -36,6 +37,9 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
   buildDecay(scene, { H, nav, walls, vehicles: plan.vehicles, soft, bounds: BOUNDS });
   const boat = { x: spots.exit.x + 4.2, z: spots.exit.z + 5, ry: 1.2 };
   const props = buildProps(scene, H, { panel: { x: plan.panel.wx + Math.sin(plan.panel.ry) * 0.3, z: plan.panel.wz + Math.cos(plan.panel.ry) * 0.3, ry: plan.panel.ry }, pharmacy: { ...plan.pharmacy, x: plan.pharmacy.wx + Math.sin(plan.pharmacy.ry) * 0.6, z: plan.pharmacy.wz + Math.cos(plan.pharmacy.ry) * 0.6 }, boat });
+  // o Tejo só espelha a cidade quando se está perto do cais: custa desenhar tudo outra vez
+  const river = soft ? null : mirrorWater(new THREE.PlaneGeometry(1600, 900), { colour: '#16262a', normal: scene.userData.agua.normal, rain: true, clear: 0.85, size: 1024 });
+  if (river) { river.rotation.x = -Math.PI / 2; river.position.set(0, 0.07, 750); river.visible = false; scene.add(river); }
   const rain = buildRain(scene, soft ? 1400 : 5200);
 
   const sun = new THREE.DirectionalLight('#aebfc9', 1), dir = new THREE.Vector3(-0.42, 0.8, 0.36).normalize();
@@ -168,16 +172,20 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
       sky.U.t.value = time * 3;
       water(dt);
       rain(time, v.camera.position);
+      if (river) river.visible = v.player.z > 330;
       const cam = cube.children[face % 6] as THREE.PerspectiveCamera, target = renderer.getRenderTarget(), turns = soft && time > 3 ? 0 : face < 6 && !soft ? 6 : 1;
       cube.position.set(v.player.x, v.player.y + 2.1, v.player.z);
       if (cube.coordinateSystem !== renderer.coordinateSystem) { cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem(); }
       cube.updateMatrixWorld();
       const shown = v.root.visible, shadows = renderer.shadowMap.autoUpdate;
+      const wide = river?.visible ?? false;
+      if (river) river.visible = false;
       v.root.visible = false;
       renderer.shadowMap.autoUpdate = false;
       for (let i = 0; i < turns; i++, face++) { renderer.setRenderTarget(cubeT, face % 6); renderer.render(scene, i ? (cube.children[face % 6] as THREE.PerspectiveCamera) : cam); }
       renderer.setRenderTarget(target);
       v.root.visible = shown;
+      if (river) river.visible = wide;
       renderer.shadowMap.autoUpdate = shadows;
       const px = v.player.x, pz = v.player.z;
       if ((cityT -= dt) <= 0) { cityT = 0.2; city.update(px, pz, soft ? 26 : 62); }

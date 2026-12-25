@@ -320,6 +320,7 @@ export function buildSurvivorCharacterRig(
     flashlightSpot.shadow.camera.near = 0.35;
     flashlightSpot.shadow.camera.far = 30;
     flashlightSpot.shadow.bias = -0.0004;
+    flashlightSpot.shadow.radius = 2.5;
   }
   const flashlightTarget = new THREE.Object3D();
   scene.add(flashlightSpot);
@@ -372,7 +373,9 @@ export function buildSurvivorCharacterRig(
         float edgeSoft = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.15);
         float mist = 0.85 + 0.15 * sin(vUv.x * 25.1 + uTime * 0.7) * cos(dist * 11.0 - uTime * 0.5);
         float alpha = axial * (0.24 + 0.76 * edgeSoft) * mist * uIntensity * uFogFactor;
-        gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.62));
+        gl_FragColor = vec4(uColor * 0.45, clamp(alpha, 0.0, 0.62));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });

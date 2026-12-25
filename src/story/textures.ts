@@ -160,9 +160,17 @@ const DEFS: Record<Surface, Def> = {
   } },
 };
 
-export interface SurfaceMaps { map: THREE.Texture; normal: THREE.Texture }
+export interface SurfaceMaps { map: THREE.Texture; normal: THREE.Texture; /** oclusão, rugosidade e metal num só mapa */ orm: THREE.Texture }
 const cache = new Map<Surface, SurfaceMaps | null>();
 export const surfaceDef = (s: Surface): { m: number; rough: number; metal: number; bump: number } => ({ metal: 0, bump: 1, ...DEFS[s] });
+
+/** média à volta de cada ponto, com repetição nas margens */
+function blurred(src: Uint8ClampedArray, n: number, r: number): Float32Array {
+  const a = new Float32Array(n * n), b = new Float32Array(n * n), w = 2 * r + 1;
+  for (let y = 0; y < n; y++) { let s = 0; for (let i = -r; i <= r; i++) s += src[(y * n + ((i + n) % n)) * 4]; for (let x = 0; x < n; x++) { a[y * n + x] = s / w; s += src[(y * n + ((x + r + 1) % n)) * 4] - src[(y * n + ((x - r + n) % n)) * 4]; } }
+  for (let x = 0; x < n; x++) { let s = 0; for (let i = -r; i <= r; i++) s += a[((i + n) % n) * n + x]; for (let y = 0; y < n; y++) { b[y * n + x] = s / w; s += a[((y + r + 1) % n) * n + x] - a[((y - r + n) % n) * n + x]; } }
+  return b;
+}
 
 /** null fora do navegador (testes) */
 export function surface(s: Surface): SurfaceMaps | null {
@@ -180,8 +188,22 @@ export function surface(s: Surface): SurfaceMaps | null {
     out.data[o] = (dx / l) * 127 + 128; out.data[o + 1] = (dy / l) * 127 + 128; out.data[o + 2] = (1 / l) * 127 + 128; out.data[o + 3] = 255;
   }
   h.putImageData(out, 0, 0);
+  // reentrâncias: quanto a altura fica abaixo da média à volta. A cor diz o que está sujo, gasto ou enferrujado
+  const o3 = mk(), k3 = o3.getContext('2d') as G, orm = k3.createImageData(n, n), paint = g.getImageData(0, 0, n, n).data, low = blurred(src, n, 7), d = surfaceDef(s);
+  let mean = 0;
+  for (let i = 0; i < paint.length; i += 4) mean += paint[i] + paint[i + 1] + paint[i + 2];
+  mean /= (paint.length / 4) * 3;
+  for (let i = 0; i < n * n; i++) {
+    const q = i * 4, r = paint[q], v = (r + paint[q + 1] + paint[q + 2]) / 3, pit = Math.max(0, low[i] - src[q]) / 255, up = Math.max(0, src[q] - low[i]) / 255;
+    const rust = d.metal ? Math.min(1, Math.max(0, (r - paint[q + 2] * 1.35) / 40)) * (s === 'latao' ? 0 : 1) : 0;
+    orm.data[q] = 255 * Math.max(0.25, 1 - pit * 2.2);
+    orm.data[q + 1] = 255 * Math.min(1, Math.max(0.08, d.rough + (mean - v) / 255 * 0.45 + pit * 0.5 - up * 0.35 + rust * 0.35));
+    orm.data[q + 2] = 255 * d.metal * (1 - rust * 0.85);
+    orm.data[q + 3] = 255;
+  }
+  k3.putImageData(orm, 0, 0);
   const tex = (c: HTMLCanvasElement, colour: boolean) => { const t = new THREE.CanvasTexture(c); t.userData.keep = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const maps = { map: tex(a, true), normal: tex(b, false) };
+  const maps = { map: tex(a, true), normal: tex(b, false), orm: tex(o3, false) };
   cache.set(s, maps);
   return maps;
 }

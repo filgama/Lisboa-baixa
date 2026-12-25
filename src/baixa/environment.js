@@ -1,5 +1,6 @@
 // Relevo, calçada, rio, céu, árvores, candeeiros, elétrico e transeuntes.
 import * as THREE from 'three';
+import { BUMP_GLSL } from '../ue5/render/shade';
 import { rng, hash, pick, canvas, texture, Batch, merge, boxAt } from './util.js';
 import { night } from './facades.js';
 
@@ -68,7 +69,7 @@ export function buildGround(data, H, scene, wet = null) {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW;uniform sampler2D mA,mB,cob,noi;uniform float uPud,uT,uRip;uniform samplerCube uCube;float wetR;float gPud;
+      varying vec3 vW;uniform sampler2D mA,mB,cob,noi;uniform float uPud,uT,uRip;uniform samplerCube uCube;float wetR;float gPud;${BUMP_GLSL}
       float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       // anéis da chuva: gradiente de ondas circulares em células
       vec2 rip(vec2 p,float t){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?1.7:2.9)+float(k)*7.3,i=floor(q),f=fract(q)-.5;float r=hs(i),a=fract(t*(.7+.5*r)+r*9.);vec2 o=f-(vec2(hs(i+3.1),hs(i+5.7))-.5)*.5;float d=length(o);g+=o/(d+.001)*sin((d-a*.5)*62.)*smoothstep(.09,.0,abs(d-a*.5))*(1.-a);}return g;}`)
@@ -106,6 +107,7 @@ export function buildGround(data, H, scene, wet = null) {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.06,.045),gPud*.55);
       wetR=mix(mix(wetR,.66,step(.001,uPud)),.5,gPud);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal=relief(normal,vViewPosition,(st.r*(1.-as)+par.r*as*.7)*.016*(1.-gPud)*smoothstep(24.,8.,length(vViewPosition)));
       if(uPud>.001){vec2 w=rip(vW.xz,uT)*uRip*.16*smoothstep(26.,3.,length(vViewPosition));
       vec2 wq=vW.xz+(texture2D(noi,vW.xz/19.+uT*.004).rg-.5)*6.;w+=vec2(sin(wq.x*3.1+wq.y*1.7+uT*1.3),cos(wq.y*2.7-wq.x*1.9+uT*1.1))*.011*smoothstep(38.,4.,length(vViewPosition));
       normal=normalize(mix(normal,normalize((viewMatrix*vec4(w.x,1.,w.y,0.)).xyz),gPud));}`)
@@ -147,6 +149,7 @@ export function buildWater(scene) {
   for (let i = 0; i < 40; i++) { const f = i / 40, y = f => 78 + 110 * (2 * f - 1) ** 2, z0 = A[1] + f * 1010, z1 = z0 + 25.4; br.box(-3440, (y(f) + y(f + 1 / 40)) / 2, (z0 + z1) / 2, 1, 0, 5, 5 + Math.abs(y(f) - y(f + 1 / 40)), 26, red); }
   br.box(-3050, 110, 2900, 1, 0, 14, 82, 14, wh); br.box(-3050, 165, 2900, 1, 0, 7, 28, 6, wh); br.box(-3050, 170, 2900, 1, 0, 28, 4, 4, wh);
   const mm = br.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), false); far.add(mm); scene.add(far);
+  scene.userData.agua = { mesh: m, normal: t };
   return dt => { t.offset.x += dt * .012; t.offset.y += dt * .02; };
 }
 

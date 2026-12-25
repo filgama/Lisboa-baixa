@@ -42,6 +42,8 @@ import { gunMaps } from './models/library';
 import { WADE, clockHands, loadSave, wade, type Hero } from '../story/core';
 import { Place, isHeavy, type Host } from '../story/place';
 import { storyAudio } from '../story/audio';
+import { PostFx, type Air, type PostLevel } from './render/post';
+import { clock, softenShadows } from './render/shade';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
 const MELEE_TIME = { axe: 0.52, knife: 0.26 } as const;
@@ -58,6 +60,9 @@ export function detectSoftwareWebGL(gl: WebGLRenderingContext | WebGL2RenderingC
     return false;
   }
 }
+
+/** `?imagem=0|1|2` fixa a qualidade e obriga ao caminho completo, mesmo sem placa gráfica */
+const FORCED = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('imagem');
 
 export class SurvivalHorrorSandbox {
   private container: HTMLElement;
@@ -245,7 +250,7 @@ export class SurvivalHorrorSandbox {
     });
     const gl = this.renderer.getContext();
     this.contextLost = gl.isContextLost();
-    this.isSoftwareGl = detectSoftwareWebGL(gl);
+    this.isSoftwareGl = FORCED === null && detectSoftwareWebGL(gl);
     this.renderer.setPixelRatio(
       this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
     );
@@ -261,7 +266,11 @@ export class SurvivalHorrorSandbox {
     );
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    softenShadows();
+    // os telemóveis começam sem oclusão nem nevoeiro volumétrico
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    if (!this.contextLost) this.post = new PostFx(this.renderer, FORCED !== null ? (Number(FORCED) as PostLevel) : this.isSoftwareGl ? 0 : touch ? 1 : 2, touch ? 2 : 4);
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -352,7 +361,9 @@ export class SurvivalHorrorSandbox {
     this.snapCameraImmediate();
 
     if (!this.isSoftwareGl && !this.contextLost) {
+      if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
       this.renderer.compile(this.scene, this.camera);
+      this.renderer.setRenderTarget(null);
     }
 
     this.bindEvents();
@@ -1557,8 +1568,8 @@ export class SurvivalHorrorSandbox {
       }
 
       this.stepSimulation(rawDt);
-      this.renderer.render(this.scene, this.camera);
-      if (!this.isSoftwareGl) this.easeQuality(rawDt);
+      this.draw();
+      if (!this.isSoftwareGl && FORCED === null) this.easeQuality(rawDt);
 
       if (this.isSoftwareGl) {
         this.afterDraw(tick);
@@ -1567,6 +1578,17 @@ export class SurvivalHorrorSandbox {
       }
     };
     this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private post: PostFx | null = null;
+  private readonly air: Air = { density: 0, colour: new THREE.Color(), floor: 0, time: 0, lamp: null };
+  private draw(): void {
+    clock.value = this.elapsedTime;
+    const a = this.air, full = this.post?.level === 2;
+    // o nevoeiro a sério substitui o cone desenhado
+    this.flashlightBeamMesh.layers.set(full ? 1 : 0);
+    a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
+    if (this.post) this.post.render(this.scene, this.camera, a); else this.renderer.render(this.scene, this.camera);
   }
 
   /** se a imagem não acompanha, baixa a resolução e depois as sombras; nunca volta a subir, para não oscilar */
@@ -1578,7 +1600,10 @@ export class SurvivalHorrorSandbox {
     const fps = this.slowN / this.slowT, now = this.renderer.getPixelRatio();
     this.slowT = this.slowN = 0;
     if (fps > 40) return;
-    if (now > 0.76) this.renderer.setPixelRatio(Math.max(0.75, now * (fps < 24 ? 0.65 : 0.82)));
+    if (now > 1.01) this.renderer.setPixelRatio(Math.max(1, now * (fps < 24 ? 0.65 : 0.82)));
+    else if (this.post?.level === 2) this.post.level = 1;
+    else if (now > 0.76) this.renderer.setPixelRatio(Math.max(0.75, now * (fps < 24 ? 0.65 : 0.82)));
+    else if (this.post?.level) this.post.level = 0;
     else if (this.renderer.shadowMap.enabled) { this.renderer.shadowMap.enabled = false; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach((q) => { q.needsUpdate = true; }); }); }
   }
   private slowT = 0;
@@ -1945,6 +1970,7 @@ export class SurvivalHorrorSandbox {
 
     this.textures.dispose();
     this.envTexture.dispose();
+    this.post?.dispose();
     this.renderer.dispose();
     if (!this.renderer.getContext().isContextLost()) {
       this.renderer.forceContextLoss();

@@ -48,7 +48,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
   const tex = detail();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   mat.userData.u = u;
-  mat.customProgramCacheKey = () => 'organic-v3';
+  mat.customProgramCacheKey = () => 'organic-v4';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { tSkin: { value: tex.skin }, tFungus: { value: tex.fungus }, tCloth: { value: tex.cloth }, tBody: { value: maps.albedo }, tBodyN: { value: maps.normal } });
     s.vertexShader = s.vertexShader
@@ -97,8 +97,27 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         vec3 gg=sign(dd)*(bx*r1+by*r2);float amp=(.0042-.0034*is(1.)-.0022*is(2.))*clamp(1.6-length(vViewPosition)*.12,0.,1.);
         normal=normalize(abs(dd)*normal-gg*amp);
         if(gOwn>.5){vec2 ux=dFdx(vBU),uy=dFdy(vBU);vec3 T=r1*ux.x+r2*uy.x,Bt=r1*ux.y+r2*uy.y;float mx=max(dot(T,T),dot(Bt,Bt));
-        vec2 q=gBody.xy*2.-1.;q.y=-q.y;float iv=mx>0.?faceDirection*inversesqrt(mx):0.;normal=normalize(T*q.x*iv+Bt*q.y*iv+normal*sqrt(max(.05,1.-dot(q,q))));}}`
+        vec2 q=gBody.xy*2.-1.;q.y=-q.y;float iv=mx>0.?faceDirection*inversesqrt(mx):0.;normal=normalize(T*q.x*iv+Bt*q.y*iv+normal*sqrt(max(.05,1.-dot(q,q))));}
+        {float q=dot(normal,normal);if(!(q>.5&&q<2.)||!(dot(vNormal,vNormal)>1e-6)){normal=normalize(vViewPosition);nonPerturbedNormal=normal;}}}`
       )
+      // pele e fungo deixam passar luz; o contraluz desenha o recorte do corpo
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+        float gSss=0.;vec3 gBlood=vec3(1.,.28,.16);
+        void RE_Direct_Pele(const in IncidentLight L,const in vec3 P,const in vec3 N,const in vec3 V,const in vec3 C,const in PhysicalMaterial m,inout ReflectedLight o){
+          RE_Direct_Physical(L,P,N,V,C,m,o);
+          float nl=dot(N,L.direction),rv=dot(N,V),nv=saturate(rv);
+          float wrap=max(0.,pow(saturate((nl+.45)/1.45),2.)-saturate(nl));
+          float thru=pow(saturate(dot(V,-normalize(L.direction+N*.35))),4.);
+          o.directDiffuse+=L.color*m.diffuseColor*RECIPROCAL_PI*gBlood*gSss*(wrap*1.5+thru*1.1);
+          o.directSpecular+=L.color*pow(1.-nv,3.5)*smoothstep(-.15,.9,-dot(L.direction,V))*smoothstep(-.5,.3,nl)*smoothstep(.0,.14,rv)*.3*(1.-uBurn);
+        }
+        #undef RE_Direct
+        #define RE_Direct RE_Direct_Pele`)
+      .replace('#include <lights_fragment_begin>', `{vec3 dc=diffuseColor.rgb;float red=smoothstep(.12,.4,(dc.r-dc.b)/max(dc.r,.02));
+        gSss=(max(is(0.),is(1.)*.9)+is(6.)*red*.8*(1.-metalnessFactor))*(1.-uBurn);gBlood=mix(vec3(1.,.28,.16),vec3(1.,.55,.18),is(1.));}
+        #include <lights_fragment_begin>`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectSpecular+=(irradiance+iblIrradiance)*pow(1.-saturate(dot(normal,geometryViewDir)),3.5)*smoothstep(.0,.14,dot(normal,geometryViewDir))*vec3(.8,.95,1.05)*.1;`)
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>

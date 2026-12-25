@@ -505,7 +505,9 @@ export function buildHospitalEnvironment(
       void main() {
         float horiz = sin(vUv.x * 3.14159);
         float vert = smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
-        gl_FragColor = vec4(uColor, horiz * vert * uOpacity);
+        gl_FragColor = vec4(uColor * 0.4, horiz * vert * uOpacity);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
