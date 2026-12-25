@@ -20,7 +20,7 @@ export class Atrio extends Place {
     this.box('calcada', 0, -0.3, 5, 26, 0.3, 26);
     cabin(this, this.world);
     this.cage = gate(this, this.world, 2.2); this.cage.scale.x = 0.12; this.cage.position.x = -1.45;
-    const t = new THREE.Group(); this.world.add(t); tower(this, t);
+    const t = new THREE.Group(); this.world.add(t); tower(this, t, -3.6, 0);
     // paredes do átrio e fachadas da rua
     this.wall('lioz', -7, 2.6, -1.7, 2.6, 0, 5.2, 0.4); this.wall('lioz', 1.7, 2.6, 7, 2.6, 0, 5.2, 0.4);
     this.box('lioz', 0, 2.75, 2.6, 3.4, 2.45, 0.4);
@@ -30,7 +30,7 @@ export class Atrio extends Place {
     for (const x of [-1, 1]) this.block(x * 1.53, -0.5, 0.44, 3);
     this.sign('ELEVADOR DE SANTA JUSTA', 0, 3.5, 2.83, 3.2, 0.42, 0, '#efe7d2', '#2a241a', 0.2);
     // bilheteira
-    this.solid('madeira', 5.6, 0, 5, 1.6, 2.4, 2.2, 0, '#8d5c33'); this.box(this.glow('#ffcf8a', 1), 4.78, 1.1, 5, 0.03, 0.8, 1.1); this.sign('BILHETES', 4.76, 2.1, 5, 1, 0.24, -Math.PI / 2, '#14130e', '#f4ecd0');
+    this.solid('madeira', 5.6, 0, 5, 1.6, 2.4, 2.2, 0, '#8d5c33'); this.box(this.glow('#8a6a3c', 0.35), 4.78, 1.1, 5, 0.03, 0.8, 1.1); this.sign('BILHETES', 4.76, 2.1, 5, 1, 0.24, -Math.PI / 2, '#14130e', '#f4ecd0');
     this.solid('madeira', -5.6, 0, 6.5, 1.1, 0.8, 2, 0, '#7a4f2c');
     const inc = new THREE.Group(); inc.name = 'incinerator'; inc.position.set(-5.5, 0.92, 6.5); this.world.add(inc);
     for (const z of [-0.14, 0.14]) this.add(this.paint('#8a2f1e', 0.4, 0.4), new THREE.CylinderGeometry(0.11, 0.11, 0.55, 14).rotateZ(Math.PI / 2).translate(0, 0.02, z), null, inc); this.add('ferro', new THREE.CylinderGeometry(0.035, 0.035, 0.9, 10).rotateX(Math.PI / 2).translate(0.32, 0, 0), '#7d8682', inc);

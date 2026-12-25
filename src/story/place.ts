@@ -43,6 +43,8 @@ export interface Host {
   rig(who: Hero): SurvivorRig | null;
   mine(): SurvivorRig | null;
   shot(): number;
+  /** modelo verdadeiro de uma arma, para a pousar no cenário */
+  gun?(w: WeaponId): THREE.Object3D;
 }
 export interface PlaceCtx {
   renderer: THREE.WebGLRenderer | null;
@@ -110,9 +112,10 @@ export abstract class Place implements Level {
   far = 260;
   sky = false;
   fog: [string, number] = ['#0c1214', 0.045];
-  exposure = 1;
+  exposure = 1.25;
   ambient = 0.35;
-  background = '#05080a';
+  /** cor do vazio; nula usa a do nevoeiro */
+  background: string | null = null;
 
   /** câmara: comprimento do braço, altura, ombro e abertura */
   view = { arm: 2.02, height: 1.62, shoulder: 0.56, fov: 54, ceiling: 99 };
@@ -231,7 +234,7 @@ export abstract class Place implements Level {
       f.crossVectors(e1.set(p.getX(i + 1) - p.getX(i), p.getY(i + 1) - p.getY(i), p.getZ(i + 1) - p.getZ(i)), e2.set(p.getX(i + 2) - p.getX(i), p.getY(i + 2) - p.getY(i), p.getZ(i + 2) - p.getZ(i))).normalize();
       const ax = Math.abs(f.x), ay = Math.abs(f.y), az = Math.abs(f.z);
       // paredes oblíquas: mede ao longo da própria parede
-      const l = Math.hypot(f.x, f.z) || 1, tx = -f.z / l, tz = f.x / l;
+      const l = Math.hypot(f.x, f.z) || 1, tx = f.z / l, tz = -f.x / l;
       for (let k = i; k < i + 3; k++) {
         const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
         b.p.push(x, y, z);
@@ -306,7 +309,7 @@ export abstract class Place implements Level {
   glow(colour: string, k = 1): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: k, roughness: 0.4 }); }
   paint(colour: string, rough = 0.7, metal = 0): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, roughness: rough, metalness: metal, side: THREE.DoubleSide }); }
   lamp(x: number, y: number, z: number, colour: string, power: number, dist = 12, parent: THREE.Object3D = this.world): THREE.PointLight { const p = new THREE.PointLight(colour, power, dist, 1.7); p.position.set(x, y, z); parent.add(p); return p; }
-  hemi(top: string, low: string, k: number): THREE.HemisphereLight { const h = new THREE.HemisphereLight(top, low, k); this.root.add(h); return h; }
+  hemi(top: string, low: string, k: number): THREE.HemisphereLight { const h = new THREE.HemisphereLight(top, low, k * 2.1); this.root.add(h); return h; }
   mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = this.world): THREE.Mesh { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !this.ctx.soft; parent.add(o); return o; }
   /** cartaz, painel ou desenho numa parede */
   decal(t: THREE.Texture | null, x: number, y: number, z: number, w: number, h: number, ry = 0, glow = 0, parent: THREE.Object3D = this.world, rx = 0): THREE.Mesh {
@@ -407,7 +410,7 @@ export abstract class Place implements Level {
   // ——— regras do cenário ———
   gate(id: string, segs: Seg[] | null): void { if (segs) this.gates.set(id, segs); else this.gates.delete(id); if (this.nav) this.rebuild(); }
   has(id: string): boolean { return this.gates.has(id); }
-  rebuild(): void { this.nav = new CityNav([...this.nodes, ...[...this.gates.values()].flat()], this.spawn, this.cell); this.pathT = 0; }
+  rebuild(): void { if (!this.nodes.length) this.block(this.spawn.x, this.spawn.z, 6, 6); this.nav = new CityNav([...this.nodes, ...[...this.gates.values()].flat()], this.spawn, this.cell); this.pathT = 0; }
   floor(_x: number, _z: number): number { return 0; }
   height(x: number, z: number): number { return this.floor(x, z); }
   waterAt(x: number, z: number): number { return this.water > -50 && (!this.waterIn || this.waterIn(x, z)) ? this.water : -99; }
@@ -523,16 +526,24 @@ export abstract class Place implements Level {
     if (!this.script || this.done) return;
     if (typeof this.wait === 'number') { if ((this.wait -= dt) > 0) return; } else if (!this.wait()) return;
     const r = this.script.next();
+    // o que o guião criou agora (as pistolas) também tem de aparecer
+    if (this.batches.size) this.flush();
     if (r.done) { this.script = null; return; }
     this.wait = r.value;
   }
   dispose(): void {
+    // as personagens são partilhadas entre lugares: saem antes de se deitar o resto fora
+    for (const n of this.npcs) if (n.rig) n.rig.root.removeFromParent();
     const geo = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>();
     this.root.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) geo.add(m.geometry); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((q) => mats.add(q)); if (o instanceof Reflector) o.dispose(); if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); const l = o as THREE.DirectionalLight; if (l.isLight && l.shadow?.map) l.shadow.map.dispose(); });
-    for (const n of this.npcs) if (n.rig) n.rig.root.removeFromParent();
     this.root.removeFromParent();
     geo.forEach((g) => { if (!g.userData.keep) g.dispose(); });
-    mats.forEach((m) => { if (!m.userData.keep) m.dispose(); });
+    mats.forEach((m) => {
+      if (m.userData.keep) return;
+      const own = m as unknown as Record<string, unknown> & { uniforms?: Record<string, { value: unknown }> };
+      for (const v of [...Object.values(own), ...Object.values(own.uniforms ?? {}).map((u) => u.value)]) { const t = v as THREE.Texture | null; if (t?.isTexture && !t.userData.keep) t.dispose(); }
+      m.dispose();
+    });
   }
 }
 

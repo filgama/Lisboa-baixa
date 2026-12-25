@@ -63,6 +63,7 @@ export function buildGround(data, H, scene, wet = null) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
   const mat = new THREE.MeshStandardMaterial({ roughness: .9 });
   const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: kept.cob ??= cobbles() }, noi: { value: kept.noise ??= noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null } };
+  mat.addEventListener('dispose', () => { mA.dispose(); mB.dispose(); });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
@@ -108,7 +109,7 @@ export function buildGround(data, H, scene, wet = null) {
       if(uPud>.001){vec2 w=rip(vW.xz,uT)*uRip*.16*smoothstep(26.,3.,length(vViewPosition));
       vec2 wq=vW.xz+(texture2D(noi,vW.xz/19.+uT*.004).rg-.5)*6.;w+=vec2(sin(wq.x*3.1+wq.y*1.7+uT*1.3),cos(wq.y*2.7-wq.x*1.9+uT*1.1))*.011*smoothstep(38.,4.,length(vViewPosition));
       normal=normalize(mix(normal,normalize((viewMatrix*vec4(w.x,1.,w.y,0.)).xyz),gPud));}`)
-      .replace('#include <opaque_fragment>', `if(uPud>.001){vec3 nw=inverseTransformDirection(normal,viewMatrix),vd=normalize(vW-cameraPosition),rr=reflect(vd,normalize(mix(vec3(0.,1.,0.),nw,.75)));rr.y=abs(rr.y);
+      .replace('#include <opaque_fragment>', `if(uPud>.001){vec3 nw=inverseTransformDirection(normal,viewMatrix),vd=inverseTransformDirection(normalize(-vViewPosition),viewMatrix),rr=reflect(vd,normalize(mix(vec3(0.,1.,0.),nw,.75)));rr.y=abs(rr.y);
         float fr=.05+.95*pow(1.-max(dot(-vd,nw),0.),4.);vec3 mir=textureCube(uCube,vec3(-rr.x,rr.yz)).rgb;outgoingLight=mix(outgoingLight,mir,clamp(fr*(gPud*.92+(1.-gPud)*.16),0.,.95));}
       #include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=wetR;');

@@ -54,7 +54,7 @@ export class Terreiro extends Place {
     this.world.add(this.key);
     const flash = nightSky(this, { k: 1.2 });
     rain(this);
-    this.hemi('#53727a', '#141a18', 0.5);
+    this.hemi('#6b8c94', '#2a322e', 0.8);
     // o relâmpago vem do rio: a sombra do cavalo cai na fachada norte
     this.lightning([-0.12, 0.32, 1], 4.2, 6, flash);
   }

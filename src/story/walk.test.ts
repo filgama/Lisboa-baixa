@@ -71,3 +71,8 @@ test('nenhuma legenda antes dos cofres revela que as linhas são a mesma noite',
   const s = newSave();
   for (const c of [3, 7]) { const r = run(c, 0, s); assert.ok(r.said.length > 1); assert.ok(!r.said.some((x) => /anos|Tomás/.test(x)), r.said.join(' | ')); }
 });
+test('o ecrã de título abre sem paredes nenhumas', async () => {
+  const { Titulo } = await import('./places/titulo');
+  const s = newSave(), host = { player: new THREE.Vector3(), foes: () => [] } as unknown as Host;
+  assert.ok(new Titulo({ renderer: null, textures: null, data, soft: true, save: s, host, chapter: 0, part: 0, persist() {}, spawnPickup: () => () => {}, beacon: () => new THREE.Group() }).finish().nav);
+});

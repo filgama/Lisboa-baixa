@@ -12,8 +12,8 @@ export class Galerias extends Place {
   constructor(c: PlaceCtx) {
     super(c);
     this.startWeapons = ['pistol', 'axe'];
-    this.fog = ['#100d08', 0.052];
-    this.ambient = 0.1;
+    this.fog = ['#171108', 0.046];
+    this.ambient = 0.2;
     this.view = { arm: 1.6, height: 1.6, shoulder: 0.42, fov: 60, ceiling: 2.5 };
     this.water = 0.86;
     this.tideLine = 1.35;
@@ -68,7 +68,7 @@ export class Galerias extends Place {
     this.box('pano', 9.6, 0.95, 5, 0.34, 0.36, 0.7, 0, '#8a5a28'); this.solid('romano', 10.4, 0, 5, 1.1, 0.95, 1.6);
     for (const [x, z] of [[-6.4, 6], [0.8, -2], [7.4, -13], [-7.4, -13]]) { const g = new THREE.Group(); this.box('madeira', 0, -0.14, 0, 0.6, 0.12, 0.4, 0.4, '#a5835a', g); this.float(g, x, z, 0.02, 0.3); }
     this.sea(0, 0, 26, 36, { mirror: true, colour: '#0a0a06' });
-    this.hemi('#4a3c24', '#0a0906', 0.16);
+    this.hemi('#957a48', '#2a2214', 0.42);
   }
   onShot(): void { this.host.alert(this.player.x, this.player.z, 40); }
   protected *play(): Script {

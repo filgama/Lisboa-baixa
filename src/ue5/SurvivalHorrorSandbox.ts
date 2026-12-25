@@ -36,6 +36,9 @@ import { createBaixaLevel } from '../game/levels/baixa';
 import type { BaixaData } from '../game/levels/baixaPlan';
 import type { Level, LevelId } from '../game/levels/types';
 import { Director, type StoryHud } from '../story/director';
+import { weaponGeometry } from './creatures/weapons';
+import { organicMaterial } from './creatures/material';
+import { gunMaps } from './models/library';
 import { WADE, clockHands, loadSave, wade, type Hero } from '../story/core';
 import { Place, isHeavy, type Host } from '../story/place';
 import { storyAudio } from '../story/audio';
@@ -326,6 +329,7 @@ export class SurvivalHorrorSandbox {
     this.playerRoot = rig.playerRoot;
     this.rig = rig.rig;
     this.rigs.set('tomas', rig.rig);
+    rig.rig.tape.visible = false;
     this.muzzleFlashMesh = rig.muzzleFlashMesh;
     this.muzzleLight = rig.muzzleLight;
     this.inspectFillLight = rig.inspectFillLight;
@@ -365,8 +369,8 @@ export class SurvivalHorrorSandbox {
     this.monsterSystem.level = p;
     this.monsterSystem.clearAll();
     this.scene.add(p.root);
-    this.scene.background = new THREE.Color(p.background);
-    this.scene.environmentIntensity = p.ambient;
+    this.scene.background = new THREE.Color(p.background ?? p.fog[0]);
+    this.scene.environmentIntensity = p.ambient * 1.6;
     this.camera.far = p.far;
     let rig = this.rigs.get(p.hero);
     if (!rig) {
@@ -375,6 +379,9 @@ export class SurvivalHorrorSandbox {
       this.rigs.set(p.hero, rig);
     }
     for (const [who, q] of this.rigs) q.root.visible = who === p.hero && this.phase !== 'title';
+    // a fita e a queimadura só existem depois das 04:08 e das 03:43
+    rig.tape.visible = p.line === 'ferro' || p.line === 'nave';
+    rig.burn.visible = rig.tape.visible || p.ctx.chapter === 10;
     this.rig = rig;
     this.playerRoot = rig.root;
     this.flashlightHead = rig.flashlightHead;
@@ -414,6 +421,7 @@ export class SurvivalHorrorSandbox {
       rig: (who) => new Rig(self.textures, self.isSoftwareGl, new THREE.MeshStandardMaterial({ color: '#fffbf0', emissive: '#fff0cc', emissiveIntensity: 4 }), who),
       mine: () => self.rig ?? null,
       shot: () => self.shotsFired,
+      gun(w) { const g = weaponGeometry(w); g.userData.keep = true; const m = new THREE.Mesh(g, organicMaterial(0.25, gunMaps(w))); m.castShadow = !self.isSoftwareGl; return m; },
     };
   }
   public get storySave() { return this.story?.save ?? null; }
@@ -1400,7 +1408,7 @@ export class SurvivalHorrorSandbox {
       // junto a uma parede o feixe abre menos: evita queimar a imagem
       const fx = this.smoothedFlashlightDir.x, fz = this.smoothedFlashlightDir.z, fl = Math.hypot(fx, fz) || 1;
       const room = this.level.wallDistance(this._flashOrigin.x, this._flashOrigin.z, fx / fl, fz / fl, 9);
-      this.flashlightSpot.intensity += (15 * Math.min(1, 0.3 + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
+      this.flashlightSpot.intensity += (15 * Math.min(1, (this.stage ? 0.12 : 0.3) + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
       this._flashAim.copy(this._flashOrigin).addScaledVector(this.smoothedFlashlightDir, 12);
       this.flashlightTarget.position.copy(this._flashAim);
       this.flashlightTarget.updateMatrixWorld();

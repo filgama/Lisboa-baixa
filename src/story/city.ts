@@ -33,12 +33,23 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
     walls = c.colliders as Seg[];
     if (o.landmarks) buildLandmarks(cut, H, group as any, walls);
     group.children.slice().forEach((m) => weather(m as any));
-    if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: 0.8 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: null } as any);
+    if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
     let last = 0;
     p.tick((_, t, v) => { rainTime.value = t; if (t - last < 0.3 && last) return; last = t; const w = o.follow === false ? [cx, cz] : world(v.player.x, v.player.z); c.update(w[0], w[1], o.reach ?? (p.ctx.soft ? 26 : 55)); });
   }
   const segs = walls.map((s) => [...local(s[0], s[1]), ...local(s[2], s[3])] as Seg).filter((s) => Math.min(Math.hypot(s[0], s[1]), Math.hypot(s[2], s[3])) < r + 60);
   return { floor: (x, z) => H(...world(x, z)), segs, group, local };
+}
+/** reflexo do céu nas poças: um degradê basta à noite */
+let sky6: THREE.CubeTexture | null = null;
+function skyCube(): THREE.CubeTexture {
+  if (sky6) return sky6;
+  const face = (top: string, low: string) => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d') as CanvasRenderingContext2D, q = g.createLinearGradient(0, 0, 0, 32); q.addColorStop(0, top); q.addColorStop(0.5, low); q.addColorStop(1, low); g.fillStyle = q; g.fillRect(0, 0, 32, 32); return c; };
+  const side = () => face('#0d1519', '#222f34');
+  sky6 = new THREE.CubeTexture([side(), side(), face('#0b1216', '#0b1216'), face('#0a0d0e', '#0a0d0e'), side(), side()]);
+  sky6.colorSpace = THREE.SRGBColorSpace;
+  sky6.needsUpdate = true;
+  return sky6;
 }
 const rainTime = { value: 0 };
 

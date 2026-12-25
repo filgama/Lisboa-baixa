@@ -24,18 +24,18 @@ export function lattice(): THREE.Texture | null {
 }
 
 /** a torre inteira, com a base em y=0 e o centro em z=-3.6; serve também o átrio e a descida */
-export function tower(p: Place, parent: THREE.Object3D, z0 = -3.6): void {
+export function tower(p: Place, parent: THREE.Object3D, z0 = -3.6, open = -1): void {
   const lat = new THREE.MeshStandardMaterial({ map: lattice(), alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.5, color: '#9aa39c' });
   const W = 8.5, D = 14.5, quad = (w: number, h: number, x: number, y: number, z: number, ry: number) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * Math.round(w / 4.2)); if (lat.map) lat.map.wrapS = THREE.RepeatWrapping; p.add(lat, g.rotateY(ry).translate(x, y, z), null, parent, true, true); };
   for (let i = 0; i < 6; i++) {
     const m = (i + 0.5) * FH, y = (i + 1) * FH;
-    quad(D, FH, W / 2, m, z0, Math.PI / 2); quad(D, FH, -W / 2, m, z0, Math.PI / 2); quad(W, FH, 0, m, z0 - D / 2, 0); quad(W, FH, 0, m, z0 + D / 2, 0);
+    quad(D, FH, W / 2, m, z0, Math.PI / 2); quad(D, FH, -W / 2, m, z0, Math.PI / 2); quad(W, FH, 0, m, z0 - D / 2, 0); if (i !== open) quad(W, FH, 0, m, z0 + D / 2, 0);
     for (const x of [-W / 2, W / 2]) p.box('ferro', x, y - 0.18, z0, 0.42, 0.36, D + 0.6, 0, IRON, parent);
     for (const z of [-D / 2, D / 2]) p.box('ferro', 0, y - 0.18, z0 + z, W + 0.6, 0.36, 0.42, 0, IRON, parent);
     // arcos em relevo, só nas faces que se veem da cabina
     for (const x of [-W / 2, W / 2]) for (const z of [-3.6, 0, 3.6]) { const c = new THREE.TorusGeometry(1.55, 0.07, 5, 14, Math.PI).scale(1, 1.35, 1).rotateY(Math.PI / 2).translate(x, m + 0.35, z0 + z); p.add('ferro', c, IRON, parent); }
   }
-  for (const x of [-W / 2, 0, W / 2]) for (const z of [-D / 2, 0, D / 2]) if (x || z) p.box('ferro', x, 0, z0 + z, 0.4, TOP, 0.4, 0, IRON, parent);
+  for (const x of [-W / 2, 0, W / 2]) for (const z of [-D / 2, 0, D / 2]) if ((x || z) && !(open >= 0 && !x && z > 0)) p.box('ferro', x, 0, z0 + z, 0.4, TOP, 0.4, 0, IRON, parent);
   // casa das máquinas e passadiço
   p.box('ferro', 0, TOP - 0.1, z0, W + 4, 0.35, D + 3, 0, IRON, parent);
   p.box('ferro', 0, TOP + 4.8, z0, W + 4, 0.35, D + 3, 0, IRON, parent);
@@ -43,13 +43,13 @@ export function tower(p: Place, parent: THREE.Object3D, z0 = -3.6): void {
 
 /** cabina de madeira e latão, com espelhos manchados, banco corrido, manípulo e chapa */
 export function cabin(p: Place, parent: THREE.Object3D, lit = true): THREE.PointLight | null {
-  const wood = '#c08a52', W = 3.6, D = 4.4, H = 2.75;
+  const wood = '#d6cfc0', W = 3.6, D = 4.4, H = 2.75;
   p.box('soalho', 0, -0.12, 0, W + 0.2, 0.12, D + 0.2, 0, '#c89a66', parent);
   p.box('madeira', 0, H, 0, W + 0.3, 0.14, D + 0.3, 0, wood, parent);
   for (const x of [-W / 2, W / 2]) {
     p.box('madeira', x, 0, 0, 0.09, 1.0, D, 0, wood, parent);
     p.box('madeira', x, 2.35, 0, 0.09, 0.4, D, 0, wood, parent);
-    for (const z of [-D / 2, -0.75, 0.75, D / 2]) p.box('madeira', x, 0, z, 0.13, H, 0.13, 0, '#a87443', parent);
+    for (const z of [-D / 2, -0.75, 0.75, D / 2]) p.box('madeira', x, 0, z, 0.13, H, 0.13, 0, '#bfa27a', parent);
     p.box('latao', x, 1.0, 0, 0.14, 0.05, D, 0, null, parent);
     for (const z of [-1.47, 0, 1.47]) for (const k of [-0.24, 0.24]) p.box('latao', x, 1.05, z + k, 0.03, 1.3, 0.03, 0, null, parent);
   }
@@ -57,7 +57,7 @@ export function cabin(p: Place, parent: THREE.Object3D, lit = true): THREE.Point
   const mir = new THREE.MeshStandardMaterial({ color: '#8f9a94', roughness: 0.12, metalness: 0.95 });
   for (const x of [-0.95, 0.95]) { p.box(mir, x, 1.05, -D / 2 + 0.06, 1.45, 1.35, 0.02, 0, null, parent); for (const q of [-0.74, 0.74]) p.box('latao', x + q, 1.03, -D / 2 + 0.07, 0.05, 1.4, 0.03, 0, null, parent); for (const y of [1.02, 2.4]) p.box('latao', x, y, -D / 2 + 0.07, 1.52, 0.05, 0.03, 0, null, parent); }
   // bancos corridos
-  for (const x of [-1, 1]) { p.box('madeira', x * (W / 2 - 0.27), 0.42, -0.5, 0.44, 0.07, 3, 0, '#8d5c33', parent); for (const z of [-1.8, -0.5, 0.8]) p.box('madeira', x * (W / 2 - 0.27), 0, z, 0.3, 0.42, 0.06, 0, '#8d5c33', parent); }
+  for (const x of [-1, 1]) { p.box('madeira', x * (W / 2 - 0.27), 0.42, -0.5, 0.44, 0.07, 3, 0, '#a5865c', parent); for (const z of [-1.8, -0.5, 0.8]) p.box('madeira', x * (W / 2 - 0.27), 0, z, 0.3, 0.42, 0.06, 0, '#a5865c', parent); }
   // manípulo e chapa
   p.cyl('latao', 1.42, 0, 1.75, 0.07, 1.0, null, 12, 0.07, parent);
   p.add('latao', new THREE.CylinderGeometry(0.19, 0.19, 0.07, 20).rotateX(Math.PI / 2).translate(1.42, 1.08, 1.75), null, parent);
@@ -66,7 +66,7 @@ export function cabin(p: Place, parent: THREE.Object3D, lit = true): THREE.Point
   if (!lit) return null;
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), new THREE.MeshStandardMaterial({ color: '#ffd89a', emissive: '#ffc06a', emissiveIntensity: 5 }));
   bulb.position.set(0, H - 0.28, 0); bulb.name = 'lampada'; parent.add(bulb);
-  return p.lamp(0, H - 0.4, 0.2, '#ffbe6a', 9, 11, parent);
+  return p.lamp(0, H - 0.4, 0.2, '#ffd7a0', 10, 11, parent);
 }
 /** grade de fole */
 export function gate(p: Place, parent: THREE.Object3D, z: number): THREE.Group {
@@ -89,7 +89,8 @@ export class Elevador extends Place {
   private want = 0;
   private flicker = 0;
   private out = false;
-  private hits = 0;
+  /** quem subiu antes deste instante larga a grade e cai */
+  private shed = -1;
   constructor(c: PlaceCtx, readonly pass: Pass) {
     super(c);
     this.root.add(this.cab);
@@ -106,7 +107,7 @@ export class Elevador extends Place {
     this.sign('ASCENSOR DE SANTA JUSTA\nLISBOA · 1902 · LOTAÇÃO 25', 0, 2.55, 2.13, 1.5, 0.24, Math.PI, '#8c6d36', '#241a0c', 0.08).removeFromParent();
     const plate = this.sign('SANTA JUSTA · LISBOA · 1902\nLOTAÇÃO 25 PESSOAS', 0, 2.54, -2.12, 1.5, 0.24, 0, '#8c6d36', '#241a0c', 0.08);
     this.cab.add(plate);
-    tower(this, this.world);
+    tower(this, this.world, -3.6, 4);
     cabin(this, this.other, false);
     this.other.position.z = -7.2;
     this.world.add(this.other);
@@ -122,7 +123,7 @@ export class Elevador extends Place {
     if (c.data) { const q = new THREE.Group(); q.position.set(0, base - 7.5, -3.6); this.world.add(q); city(this, -206.3, -124, c.soft ? 80 : 130, { parent: q, follow: false, reach: c.soft ? 0 : 40 }); }
     const flash = nightSky(this);
     rain(this, 2600);
-    this.hemi('#4a5c62', '#1a1712', 0.4);
+    this.hemi('#6b8088', '#26221a', 0.75);
     this.lightning([0.7, 0.6, 0.5], 3.4, 7, flash);
     // paredes da cabina e do patamar
     this.block(0, 0, 3.4, 4.3);
@@ -151,15 +152,16 @@ export class Elevador extends Place {
   /** sombra que trepa pela torre, por fora da grade */
   private climber(x: number, z: number, from: number, speed: number): Foe {
     const f = this.host.spawn(`trepa${x}${this.time}`, 'runner', x, z, true);
-    let y = from, bite = 0;
+    let y = from, bite = 0; const born = this.time;
     f.hp = 40;
     f.script = (m: Foe & { sees?: boolean }, dt) => {
       m.sees = true;
+      if (this.shed >= born) { y -= dt * 11; m.y = y; m.hp = Math.min(m.hp, 1); return 0; }
       const stop = Math.abs(x) < 1.8 ? 0 : 9;
       y = Math.min(stop, y + (speed + (Math.abs(this.want - this.lift) > 0.01 ? -0.3 : 0)) * dt);
       m.x = x; m.z = z; m.y = y; m.yaw = Math.atan2(-x * 0.2, -z);
       if (stop === 0 && y >= -0.05) {
-        if ((bite += dt) > 1.7) { bite = 0; this.flicker = 0.5; storyAudio.clank(0.8); this.host.shake(0.3); this.hits++; if (Math.hypot(this.player.x - x, this.player.z - z) < 1.5) this.host.hurt(9); }
+        if ((bite += dt) > 1.7) { bite = 0; this.flicker = 0.5; storyAudio.clank(0.8); this.host.shake(0.3); if (Math.hypot(this.player.x - x, this.player.z - z) < 1.5) this.host.hurt(9); }
         return 0.4;
       }
       return 1;
@@ -222,7 +224,7 @@ export class Elevador extends Place {
     this.climber(0, 2.75, -11, 1.8);
     yield* this.jam(LANDING);
     this.say(T, 'Patamar. A grade não aguenta.');
-    this.host.foes().forEach((f) => { if (f.script) f.hp = Math.min(f.hp, 1); });
+    this.shed = this.time;
     storyAudio.shout(true);
     yield 1;
     this.gate('grade', null);

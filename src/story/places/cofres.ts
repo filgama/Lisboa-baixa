@@ -29,7 +29,7 @@ export function roundDoor(p: Place, z: number, side: 1 | -1): THREE.MeshStandard
 /** parede com o vão da porta redonda */
 function portal(p: Place, z: number, w: number, h: number): void {
   const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.closePath();
-  const o = new THREE.Path(); o.absarc(0, 1.6, 1.48, 0, 6.2832); s.holes.push(o);
+  const o = new THREE.Path(); o.absarc(0, 1.6, 1.48, 0, Math.PI * 2); s.holes.push(o);
   p.add('marmore', new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: false, curveSegments: 40 }).translate(0, 0, z - 0.25), '#c9c0ac');
   p.seg(-w / 2, z + 0.4, w / 2, z + 0.4); p.seg(-w / 2, z - 0.4, w / 2, z - 0.4);
 }
@@ -98,8 +98,9 @@ export class Cofres extends Place {
     yield () => b.dead || b.state === 'ko' || b.hp <= 0;
     yield () => this.alive() === 0;
     const at = { x: 0, z: DOOR + 1.5 }, his = pistolProp(this, false), hers = pistolProp(this, true);
-    his.visible = false; hers.position.set(-0.55, 0.16, DOOR + 0.5); hers.rotation.set(0, 1.2, 1.5);
+    his.visible = false; hers.position.set(-0.4, 0.075, DOOR + 0.72); hers.rotation.set(0, 1.2, 1.5);
     this.heat = Math.max(this.heat, 0.42);
+    const floorLight = this.lamp(-0.2, 0.75, DOOR + 1.1, '#ffd2a0', 0, 5);
     yield* this.reach({ x: 0, z: -9.4 }, 1.9, 'Ver a porta redonda');
     this.say(T, 'Soldada por fora. Por dentro. Pelo lado de lá.');
     yield* this.use(at, 'Empurrar a porta', { r: 1.5, hold: 0.9, goal: 'Abrir a porta redonda' });
@@ -108,13 +109,13 @@ export class Cofres extends Place {
     this.host.hurt(8);
     const rig = this.host.mine(); if (rig) rig.burn.visible = true;
     this.barehands = true; this.frozen = true;
-    this.host.put(0, DOOR + 1.7, Math.PI);
-    his.visible = true; his.position.set(0.35, 1.2, DOOR + 1.1);
+    this.host.put(0.75, DOOR + 1.75, Math.PI + 0.25);
+    his.visible = true; his.position.set(0.12, 1.2, DOOR + 0.95);
     let v = 0; this.tick((dt) => { if (his.position.y > 0.07) { v += dt * 9; his.position.y = Math.max(0.07, his.position.y - v * dt); his.rotation.set(v, v * 0.7, 1.5); if (his.position.y <= 0.07) storyAudio.clank(0.5); } });
     this.hush();
-    yield* this.film({ from: [0.9, 0.95, DOOR + 1.9], to: [0.7, 0.62, DOOR + 1.6], look: [0.3, 0.8, DOOR + 0.8], lookTo: [-0.1, 0.12, DOOR + 0.7], time: 3.4, fov: 40 });
-    this.say(T, 'Está quente.', 2.2);
-    yield* this.film({ from: [0.1, 0.42, DOOR + 1.15], to: [-0.2, 0.36, DOOR + 1.02], look: [-0.5, 0.1, DOOR + 0.45], time: 4.4, fov: 34 });
+    yield* this.film({ from: [-2.5, 1.5, DOOR + 3.5], to: [-2.2, 1.2, DOOR + 3.1], look: [0.3, 1.25, DOOR + 1], lookTo: [0.2, 0.7, DOOR + 0.8], time: 3.4, fov: 46 });
+    floorLight.intensity = 6; this.say(T, 'Está quente.', 2.2);
+    yield* this.film({ from: [-0.35, 0.8, DOOR + 1.75], to: [-0.3, 0.62, DOOR + 1.3], look: [0, 0.06, DOOR + 0.9], lookTo: [-0.3, 0.06, DOOR + 0.72], time: 4.4, fov: 38 });
     this.cut('silencio');
   }
 }
@@ -151,14 +152,14 @@ export class CofresInes extends Place {
   protected *play(): Script {
     const I = 'INÊS';
     this.host.arm(['axe'], {});
-    const dark = pistolProp(this, false); dark.position.set(0.4, 0.09, DOOR - 0.75); dark.rotation.set(0, 0.8, 1.5); dark.visible = false;
+    const dark = pistolProp(this, false); dark.position.set(0.4, 0.09, DOOR - 0.75); dark.rotation.set(0, 0.8, 1.5); dark.visible = false; const low = this.lamp(0.3, 0.8, DOOR - 1.1, '#ffd2a0', 0, 5);
     storyAudio.shout(true);
     yield* this.film({ from: [-2, 1.5, DOOR - 3.8], to: [-1.4, 1.5, DOOR - 3], look: [0.6, 1.4, DOOR], time: 4.2, fov: 46 });
     this.say(I, 'Isto não foi um Gritador. Foi alguém.', 3.4);
     yield 2.6;
-    dark.visible = true; storyAudio.clank(0.4);
+    dark.visible = true; low.intensity = 5; storyAudio.clank(0.4);
     yield* this.use({ x: 0.3, z: DOOR - 1.6 }, 'Ver o que passou por baixo da porta', { r: 1.6, hold: 0.6, goal: 'Aproximar-se da porta' });
-    yield* this.film({ from: [0.1, 0.55, DOOR - 1.7], to: [0.25, 0.42, DOOR - 1.35], look: [0.4, 0.08, DOOR - 0.75], time: 4.6, fov: 34 });
+    yield* this.film({ from: [0.1, 0.55, DOOR - 1.7], to: [0.25, 0.42, DOOR - 1.35], look: [0.4, 0.06, DOOR - 0.75], time: 4.6, fov: 34 });
     this.say(I, 'Cachas escuras.', 2.4);
     this.say(I, 'Tomás?', 2.2);
     yield 4.8;

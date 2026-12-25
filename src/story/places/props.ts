@@ -51,10 +51,13 @@ export function launch(p: Place): THREE.Group {
   p.tick((_, t) => { l.intensity = 2.5 + 5 * Math.max(0, Math.sin(t * 2.4)); });
   return g;
 }
+/** a pistola do jogo, com cachas claras (Inês) ou escuras (Tomás) */
 export const pistolProp = (p: Place, light: boolean, parent: THREE.Object3D = p.world): THREE.Group => {
   const g = new THREE.Group();
-  p.box(p.paint('#23262a', 0.35, 0.8), 0, 0.02, 0, 0.034, 0.035, 0.22, 0, null, g);
-  p.add(p.paint(light ? '#d8c49a' : '#2f1d12', 0.5), new THREE.BoxGeometry(0.036, 0.12, 0.05).rotateX(0.25).translate(0, -0.035, 0.085), null, g);
+  const real = p.ctx.host.gun?.('pistol');
+  if (real) g.add(real); else p.box(p.paint('#23262a', 0.35, 0.8), 0, 0.02, 0, 0.034, 0.035, 0.22, 0, null, g);
+  const wood = p.paint(light ? '#e2cfa2' : '#24150d', 0.5);
+  for (const s of [-1, 1]) p.add(wood, new THREE.BoxGeometry(0.004, 0.074, 0.038).rotateX(0.24).translate(s * 0.0168, -0.028, -0.014), null, g);
   parent.add(g);
   return g;
 };
@@ -72,7 +75,7 @@ export function wreck(p: Place, x: number, y: number, z: number, ry: number, i: 
   for (let c = 0; c < a.position.count; c += 6) if (R() > 0.13) for (let k = c; k < c + 6; k++) keep.push(k);
   const n = new THREE.BufferGeometry();
   for (const [name, s] of [['position', 3], ['normal', 3], ['uv', 2]] as const) n.setAttribute(name, new THREE.Float32BufferAttribute(keep.flatMap((k) => Array.from({ length: s }, (_, j) => a[name].array[k * s + j])), s));
-  p.add('naufragio', n.rotateY(ry).translate(x, y, z), null, p.world, false, true);
+  p.add('naufragio', n.translate(0, 0, 0.05).rotateY(ry).translate(x, y, z), null, p.world, false, true);
 }
 export function rubble(p: Place, x: number, y: number, z: number, r: number, n = 16, s = 'estuque' as Parameters<Place['add']>[0]): void {
   const R = seeded(Math.round(x * 71 + z * 37));

@@ -180,7 +180,7 @@ export function surface(s: Surface): SurfaceMaps | null {
     out.data[o] = (dx / l) * 127 + 128; out.data[o + 1] = (dy / l) * 127 + 128; out.data[o + 2] = (1 / l) * 127 + 128; out.data[o + 3] = 255;
   }
   h.putImageData(out, 0, 0);
-  const tex = (c: HTMLCanvasElement, colour: boolean) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const tex = (c: HTMLCanvasElement, colour: boolean) => { const t = new THREE.CanvasTexture(c); t.userData.keep = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const maps = { map: tex(a, true), normal: tex(b, false) };
   cache.set(s, maps);
   return maps;

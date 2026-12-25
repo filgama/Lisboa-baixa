@@ -5,7 +5,7 @@ import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { crate } from './props';
 
-const STREET = -16;
+const STREET = -16, ROOF = '#b3aaa0';
 /** plataformas: x, z, largura, fundo, altura; percorrem-se de sul para norte */
 const ROOFS: Array<[number, number, number, number, number]> = [[0, 0, 12, 13, 0], [-1, -16.5, 13, 13, 0.7], [1, -33, 12, 13, 0]];
 const PLANKS: Array<[number, number, number]> = [[-1.8, -6.5, -10], [1, -23, -26.5]];
@@ -24,12 +24,12 @@ export class Telhados extends Place {
       this.box('fachada', x, STREET, z, w, y - STREET - 0.25, d, 0, ['#c9b27a', '#b8c0a8', '#c8a084'][i]);
       this.box('lioz', x, y - 0.25, z, w + 0.5, 0.25, d + 0.4);
       for (const s of [-1, 1]) {
-        const g = new THREE.PlaneGeometry(3.7, d, 1, 1).rotateX(-Math.PI / 2).rotateZ(-s * 0.36).translate(x + s * (w / 2 - 1.55), y + 0.64, z); this.add('telha', g);
+        const g = new THREE.PlaneGeometry(3.7, d, 1, 1).rotateX(-Math.PI / 2).rotateZ(-s * 0.36).translate(x + s * (w / 2 - 1.55), y + 0.64, z); this.add('telha', g, ROOF);
         this.seg(x + s * (w / 2 - 3.2), z - d / 2, x + s * (w / 2 - 3.2), z + d / 2);
       }
       // mansarda e chaminés
       const s = i % 2 ? 1 : -1, mx = x + s * (w / 2 - 1.8);
-      this.box('estuque', mx, y, z + 2, 1.9, 2.1, 1.8, 0, '#d8ccb0'); this.box('telha', mx, y + 2.1, z + 2, 2.3, 0.14, 2.2); this.box(this.paint('#0d1416', 0.15), mx - s * 0.96, y + 0.75, z + 2, 0.03, 1, 0.9);
+      this.box('estuque', mx, y, z + 2, 1.9, 2.1, 1.8, 0, '#d8ccb0'); this.box('telha', mx, y + 2.1, z + 2, 2.3, 0.14, 2.2, 0, ROOF); this.box(this.paint('#0d1416', 0.15), mx - s * 0.96, y + 0.75, z + 2, 0.03, 1, 0.9);
       for (const k of [-3.6, -4.6]) { this.box('estuque', mx, y + 0.4, z + k, 0.6, 2.3, 0.5, 0, '#c9bda0'); this.cyl('tijolo', mx, y + 2.7, z + k, 0.13, 0.35, null, 10); }
       // antena e depósito
       this.bar('ferro', [x - s * (w / 2 - 1.6), y + 0.6, z - 3], [x - s * (w / 2 - 1.6), y + 4.2, z - 3], 0.025, '#aab0ac'); for (let k = 0; k < 6; k++) this.bar('ferro', [x - s * (w / 2 - 1.6) - 0.7 + k * 0.08, y + 4 - k * 0.12, z - 3], [x - s * (w / 2 - 1.6) + 0.7 - k * 0.08, y + 4 - k * 0.12, z - 3], 0.012, '#aab0ac');
@@ -66,9 +66,16 @@ export class Telhados extends Place {
     for (let i = 0; i < 9; i++) for (const s of [-1, 1]) {
       const z = -46 - i * 15.4, h = 13.4 + R() * 3.4, x = s * (6.2 + 7);
       this.box('fachada', x, STREET, z, 14, h, 15, 0, tint[Math.floor(R() * 5)]);
-      for (const q of [-1, 1]) this.add('telha', new THREE.PlaneGeometry(7.8, 15.2).rotateX(-Math.PI / 2).rotateZ(-q * 0.42).translate(x + q * 3.6, STREET + h + 1.5, z));
+      for (const q of [-1, 1]) this.add('telha', new THREE.PlaneGeometry(7.8, 15.2).rotateX(-Math.PI / 2).rotateZ(-q * 0.42).translate(x + q * 3.6, STREET + h + 1.5, z), ROOF);
     }
-    for (let i = 0; i < 90; i++) { const a = R() * 6.28, r = 40 + R() * 130, x = Math.cos(a) * r, z = Math.sin(a) * r - 20; if (Math.abs(x) < 23) continue; const h = 11 + R() * 7, w = 10 + R() * 8; this.box('fachada', x, STREET, z, w, h, 14, 0, tint[Math.floor(R() * 5)]); for (const q of [-1, 1]) this.add('telha', new THREE.PlaneGeometry(w * 0.56, 14.2).rotateX(-Math.PI / 2).rotateZ(-q * 0.42).translate(x + q * w * 0.26, STREET + h + 1.1, z)); }
+    // malha pombalina: quarteirões iguais, ruas direitas, mais escuros ao longe
+    this.box(this.paint('#101614', 0.6), 0, STREET - 0.4, 0, 460, 0.3, 420);
+    for (let i = -8; i <= 8; i++) for (let k = -11; k <= 9; k++) {
+      const x = i * 25, z = k * 17 + 8, h = 12.5 + R() * 3.4; if (Math.abs(x) < 30 && (i === 0 || z < -36)) continue; if (z > 150) continue;
+      this.box('fachada', x, STREET, z, 17, h, 16.4, 0, tint[Math.floor(R() * 5)]);
+      for (const q of [-1, 1]) this.add('telha', new THREE.PlaneGeometry(9.6, 16.6).rotateX(-Math.PI / 2).rotateZ(-q * 0.42).translate(x + q * 4.3, STREET + h + 1.7, z), ROOF);
+      for (const q of [-1, 1]) this.box('estuque', x, STREET + h - 0.4, z + q * 8, 9, 2.6, 0.3, 0, '#8d8570');
+    }
     // castelo, a nascente; o Tejo, a sul, acima da rua
     const hill = this.paint('#141c18', 1);
     this.add(hill, new THREE.SphereGeometry(95, 24, 12, 0, 6.3, 0, 1.2).scale(1, 0.5, 1).translate(230, STREET - 6, -60));

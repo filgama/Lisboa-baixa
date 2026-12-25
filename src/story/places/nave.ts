@@ -34,7 +34,7 @@ export class Nave extends Place {
     this.arch('lioz', 0, 0, 25.4, 3, 3.6, 13, 25, 1, 0, true); this.seg(-12.5, 25, 12.5, 25);
     this.box('madeira', 0, 0, 25.6, 3, 5.2, 0.2, 0, '#5a3d24');
     for (const [x, w] of [[0, 7], [-8.4, 4.4], [8.4, 4.4]]) this.arch('lioz', x, 0, -25.4, w, w > 5 ? 7.4 : 4, w > 5 ? 15 : 11, w > 5 ? 9.8 : 7.6, 0.9, 0, true);
-    this.box('lioz', 0, 0, -31, 9.6, 12, 0.6); for (const s of [-1, 1]) this.box('lioz', s * 4.6, 0, -28.2, 0.6, 12, 5.6); this.box('lioz', 0, 12, -28.2, 9.8, 0.5, 6.2);
+    this.box('lioz', 0, 0, -31, 9.6, 14.4, 0.6); for (const s of [-1, 1]) this.box('lioz', s * 4.6, 0, -28.2, 0.6, 14.4, 5.6); this.box('lioz', 0, 14.4, -28.2, 9.8, 0.5, 6.2);
     for (const s of [-1, 1]) this.box('lioz', s * 8.4, 0, -26.4, 7, 9, 0.5);
     this.seg(-12.5, -25, -3.5, -25); this.seg(3.5, -25, 12.5, -25); this.seg(-3.5, -25, -3.5, -30.4); this.seg(3.5, -25, 3.5, -30.4); this.seg(-3.5, -30.4, 3.5, -30.4);
     // pilares, cada um numa peça, para poderem cair

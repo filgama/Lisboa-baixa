@@ -40,6 +40,17 @@ export class Rua extends Place {
     for (let i = 0; i < 5; i++) { const z = 96 - i * 44, a = (R() - 0.5) * 6; this.bar('ferro', [-5, y(-5, z) + 5.6, z], [a, y(a, z - 5) + 0.05, z - 5], 0.02, '#4a4f4c'); this.bar('ferro', [a, y(a, z - 5) + 0.05, z - 5], [a + 1.4, y(a, z - 9) + 0.05, z - 9], 0.02, '#4a4f4c'); }
     const stone = this.paint('#16181a', 0.6), pale = this.paint('#c6bfac', 0.7);
     for (let i = 0; i < 6; i++) { const z = 90 - i * 36; for (let n = 0; n < 40; n++) { const t = n / 40, x = (t < 0.6 ? (n % 2 ? 0.12 : -0.12) : (n % 2 ? 1 : -1) * (1 - t) * 2), q = z + 1.6 - t * 3.4; this.box(n % 7 === 6 ? pale : stone, x + (R() - 0.5) * 0.1, y(x, q) + 0.002, q, 0.12, 0.035, 0.12, R() * 3); } }
+    // montras de madeira encostadas às fachadas, com o que ficou lá dentro
+    const side = (z: number, s: number): number => { let d = 14; for (const [ax, az, bx, bz] of this.town.segs) { if (az > z === bz > z) continue; const x = (ax + ((z - az) / (bz - az)) * (bx - ax)) * s; if (x > 0.5 && x < d) d = x; } return d; };
+    const shops: Array<[string, number, number, string]> = [['LUVARIA', 58, 1, '#8a6a4a'], ['OURIVESARIA', 12, -1, '#b08a3c'], ['LIVRARIA', -30, 1, '#6d7f8a'], ['RELOJOARIA', -74, -1, '#c9b27a']];
+    for (const [name, z, s, tint] of shops) {
+      const w = Math.min(14, side(z, s)); if (w > 13) continue;
+      const g = new THREE.Group(), wood = '#5a4632'; g.position.set(s * (w - 0.12), y(s * (w - 1), z), z); g.rotation.y = -s * Math.PI / 2; this.root.add(g);
+      this.box('madeira', 0, 0, 0, 3.4, 0.6, 0.6, 0, wood, g); this.box('madeira', 0, 2.5, 0, 3.4, 0.5, 0.6, 0, wood, g); for (const q of [-1, 1]) this.box('madeira', q * 1.63, 0.6, 0, 0.14, 1.9, 0.6, 0, wood, g);
+      this.box(this.glow('#ffc37a', 0.22), 0, 0.6, -0.24, 3.1, 1.9, 0.04, 0, null, g); this.box('madeira', 0, 1.45, -0.05, 3.1, 0.05, 0.36, 0, wood, g);
+      const thing = this.paint(tint, 0.6); for (let i = 0; i < 9; i++) for (const h of [0.6, 1.5]) if (R() > 0.3) this.box(thing, -1.35 + i * 0.33, h, -0.05, 0.1 + R() * 0.12, 0.16 + R() * 0.4, 0.14, R(), null, g);
+      const label = this.sign(name, 0, 2.75, 0.32, 2.4, 0.34, 0, '#1d1710', '#d9bf80', 0.4); g.add(label);
+    }
     // o rio: frente de espuma e massa de água atrás
     const m = new THREE.MeshStandardMaterial({ color: '#2a423c', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.93 }), foam = new THREE.MeshStandardMaterial({ color: '#c9d2c4', roughness: 0.9 });
     const body = new THREE.Mesh(new THREE.PlaneGeometry(46, 260, 20, 60).rotateX(-Math.PI / 2).translate(0, 0, 131), m), crest = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 46, 9, 40).rotateZ(Math.PI / 2).scale(1, 1, 1.5), m); crest.position.set(0, -0.55, 0.7);

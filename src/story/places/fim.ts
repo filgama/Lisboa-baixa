@@ -32,7 +32,6 @@ export class Fim extends Place {
     this.tick((dt, t) => { const p = bub.geometry.attributes.position; for (let i = 0; i < n; i++) { let y = p.getY(i) + dt * (0.5 + (i % 7) * 0.12 + this.blast * 1.6); if (y > 8.6) y = -7; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.1); } p.needsUpdate = true; if (this.late) return; this.blast = this.blast > 0 ? Math.min(1, this.blast + dt * 0.28) : 0; const k = this.blast, soft = this.ctx.save.softFlash ? 0.4 : 1; sun.scale.setScalar(0.01 + 34 * Math.sqrt(k)); (sun.material as THREE.MeshBasicMaterial).opacity = k ? 0.95 * (1 - k * 0.75) : 0; light.intensity = k ? 2600 * soft * (1 - k) * Math.min(1, k * 9) : 0; });
     this.hemi('#6fa598', '#07130f', 0.8);
     this.face();
-    this.block(0, 60, 6, 6);
   }
   /** o relógio: inteiro se se salvou Tomás, de vidro partido se se salvou Inês */
   private face(): void {

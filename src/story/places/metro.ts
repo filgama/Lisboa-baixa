@@ -54,7 +54,7 @@ export class Metro extends Place {
     // saída do Chiado soldada
     const doors = this.ctx.save.doors;
     for (const s of [-1, 1]) this.box('ferro', -3 + s * 0.98, 0, -34.75, 1.92, 2.7, 0.12, 0, '#8d9490');
-    this.box(this.glow('#6a2410', 0.35), -3, 0, -34.66, 0.05, 2.7, 0.03); this.arch('lioz', -3, 0, -34.75, 3.9, 2.75, 3.3, 4.7, 0.3, 0, false);
+    this.box(this.glow('#6a2410', 0.35), -3, 0, -34.66, 0.05, 2.7, 0.03); for (const s of [-1, 1]) this.box('lioz', -3 + s * 2.15, 0, -34.72, 0.36, 3.05, 0.3); this.box('lioz', -3, 2.7, -34.72, 4.66, 0.35, 0.3);
     this.chalk(doors.chiado ?? 'traco', -3.9, 1.55, -34.6, 0, 0.8);
     // porta de serviço, com a marca que Inês lá deixou
     this.box('ferro', -7.32, 0, -22, 0.1, 2.2, 1.1, 0, '#6d7a74'); this.sign('SERVIÇO', -7.25, 2.4, -22, 0.9, 0.22, Math.PI / 2, '#14181a', '#e8e6da');

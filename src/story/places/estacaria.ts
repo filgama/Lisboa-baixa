@@ -17,8 +17,8 @@ export class Estacaria extends Place {
   constructor(c: PlaceCtx) {
     super(c);
     this.startWeapons = ['pistol', 'axe'];
-    this.fog = ['#0c0a06', 0.058];
-    this.ambient = 0.1;
+    this.fog = ['#171108', 0.05];
+    this.ambient = 0.2;
     this.view = { arm: 1.6, height: 1.6, shoulder: 0.42, fov: 60, ceiling: 2.7 };
     this.water = 0.12;
     this.tideLine = 0.75;
@@ -41,7 +41,7 @@ export class Estacaria extends Place {
     for (let i = 0; i < 7; i++) { const x = (R() - 0.5) * 24, z = (R() - 0.5) * 34, p: V3[] = [[x, 0.1, z], [x + 1 + R(), 0.35, z + 1.5], [x + 1.5, 1.4, z + 2.6], [x + 2.4, 3, z + 3.4]]; this.root3(p, 0.06); }
     for (const [x, z] of [[2, 9], [-7, -4], [6, -14]]) { const g = new THREE.Group(); this.box('madeira', 0, -0.1, 0, 1.3, 0.1, 0.22, 0.3, '#7d5c38', g); this.float(g, x, z, 0, 0.3); }
     this.sea(0, -2, 58, 74, { mirror: true, colour: '#080704' });
-    this.hemi('#463822', '#090806', 0.16);
+    this.hemi('#a08450', '#33291a', 0.5);
     // brilho do maçarico ao fundo
     const far = this.lamp(0, 1.4, -20, '#9fd0ff', 0, 14);
     this.tick((dt, t) => { this.water += Math.sign(this.want - this.water) * Math.min(Math.abs(this.want - this.water), dt * 0.22); far.intensity = this.welding ? 20 + Math.sin(t * 60) * 12 : 2.5; });
