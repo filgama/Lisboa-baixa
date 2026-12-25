@@ -56,6 +56,8 @@ export class Rua extends Place {
       for (const q of [-1, 1]) this.box('estuque', X(0.3), f, z + q * 1.98, 0.12, 3, 1.25, 0, '#a99b7c'); this.box('estuque', X(0.3), f + 2.6, z, 0.12, 0.4, 2.7, 0, '#a99b7c');
       for (const q of [-1, 1]) this.box('madeira', X(0), f - 0.1, z + q * 1.41, 0.9, 2.8, 0.14, 0, wood); this.box('madeira', X(0), f + 2.56, z, 0.9, 0.16, 2.96, 0, wood);
       this.sign(name, X(-0.5), f + 2.95, z, 2.3, 0.36, -s * Math.PI / 2, '#1d1710', '#d9bf80', 0.5);
+      // soleira de pedra, da calçada até ao soalho
+      this.box('lioz', X(-0.32), f - 0.8, z, 1.3, 0.815, 2.96, 0, '#c8bfa8');
       // balcão ao lado, prateleiras no fundo
       this.box('madeira', X(3), f, z - 1.5, 0.6, 0.95, 1.8, 0, wood); this.box('marmore', X(3), f + 0.95, z - 1.5, 0.7, 0.05, 1.9, 0, '#b8ae98');
       const thing = this.paint(tint, 0.6);
@@ -76,13 +78,13 @@ export class Rua extends Place {
     this.root.add(this.wave);
     const car = tram(this); this.wave.add(car); const lamp = this.lamp(0, 1.6, -1, '#ffce86', 16, 15, this.wave);
     this.tick((dt, t, v) => {
-      if (this.go) { const gap = this.front - v.player.z, k = gap > 34 ? 8.6 : gap > 16 ? 4.9 : 3.7; this.front = Math.max(END - 8, this.front - dt * k); }
+      if (this.go) { const gap = this.front - v.player.z, k = gap > 34 ? 8.6 : gap > 16 ? 4.9 : gap > 2 ? 3.7 : 2.2; this.front = Math.max(END - 8, this.front - dt * k); }
       this.wave.position.set(0, this.level(), this.front);
       const p = body.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(base[i * 3] * 0.7 + t * 3) * 0.08 + Math.sin(base[i * 3 + 2] * 0.5 - t * 4) * 0.1); p.needsUpdate = true;
       tufts.forEach((o) => { o.position.y = Math.sin(t * 6 + o.userData.s) * 0.22 + 0.1; o.rotation.x = t * 2 + o.userData.s; });
       car.position.set(Math.sin(t * 0.7) * 1.2, -0.55 + Math.sin(t * 1.7) * 0.14, 7); car.rotation.set(Math.sin(t * 1.3) * 0.07, 0.25 + Math.sin(t * 0.5) * 0.25, Math.sin(t * 1.1) * 0.12); lamp.position.set(car.position.x, 1.2, 2.4);
       this.dread = this.go ? Math.min(1, 1.2 - (this.front - v.player.z) / 50) : 0.4;
-      if (this.go && this.front < v.player.z - 1.4 && (this.bite -= dt) <= 0) { this.bite = 0.5; this.host.hurt(9); this.host.shake(0.35); }
+      if (this.go && this.front < v.player.z - 1.4 && (this.bite -= dt) <= 0) { this.bite = 0.8; this.host.hurt(7); this.host.shake(0.35); }
     });
     const flash = nightSky(this, { k: 1.2 });
     rain(this, 3600);
@@ -111,7 +113,8 @@ export class Rua extends Place {
   indoors(x: number, z: number): boolean { return !!this.shop(x, z); }
   private level(): number { return Math.max(7.5, this.floor(0, this.front) + 1.1); }
   floor(x: number, z: number): number { return this.shop(x, z)?.f ?? (this.town ? this.town.floor(x, z) : 6); }
-  waterAt(x: number, z: number): number { return z > this.front ? Math.min(this.level(), this.floor(x, z) + 1.25) : -99; }
+  /** a espuma da frente é baixa: quem é apanhado ainda pode fugir */
+  waterAt(x: number, z: number): number { return z > this.front ? Math.min(this.level(), this.floor(x, z) + Math.min(1.25, 0.15 + (z - this.front) * 0.22)) : -99; }
   protected *play(): Script {
     const T = 'TOMÁS', y = this.floor(0, START);
     this.host.arm(['axe', 'shotgun'], { shotgun: [5, 6] });

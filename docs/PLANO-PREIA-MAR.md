@@ -1,6 +1,6 @@
 # Preia-Mar: plano de jogo, arquitetura e imagem
 
-> **Estado, 25 de dezembro de 2026:** os 12 capítulos estão feitos em `src/story/`. A lancha vem ao elevador, joga-se com Inês e as vozes ficam em texto. Falta medir a fluidez num telemóvel e numa placa gráfica reais e pôr pessoas a testar a viragem dos cofres e o tiro dos telhados. As lojas da Rua do Ouro têm montras, não interiores.
+> **Estado, 25 de dezembro de 2026:** os 12 capítulos estão feitos em `src/story/`. A lancha vem ao elevador, joga-se com Inês e as vozes ficam em texto. Falta medir a fluidez num telemóvel e numa placa gráfica reais e pôr pessoas a testar a viragem dos cofres e o tiro dos telhados. Quatro lojas da Rua do Ouro abrem-se e têm interior.
 
 A história transforma-se em 12 capítulos curtos, passados em 12 lugares da Baixa, cada um com arquitetura, luz e nível de água próprios. A noite é uma só. O jogador só percebe isso quando Tomás queima a mão.
 

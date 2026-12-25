@@ -105,7 +105,7 @@ export class Metro extends Place {
     yield* this.use({ x: -6.5, z: -22 }, 'Tentar a porta de serviço', { r: 1.6, hold: 0.8, goal: 'Procurar outra saída' });
     storyAudio.clank(0.8);
     this.say(T, `Também esta. ${note(d.servico)}`);
-    this.foe('clicker', -3, 8, true); this.foe('runner', -5, 14, true);
+    this.foe('clicker', -3, 8, true); this.foe('runner', -5, 14, true); this.foe('runner', -1, 2, true);
     yield 1;
     this.off = 44;
     this.say(T, 'As luzes. Está a apagar-se tudo.');

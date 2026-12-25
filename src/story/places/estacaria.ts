@@ -85,7 +85,7 @@ export class Estacaria extends Place {
         this.say(I, i ? 'Outra vez. Está a subir depressa.' : 'As estacas estão a queixar-se. Vem aí água.');
         yield 5;
         this.want = i ? 0.98 : 0.5; storyAudio.water(0.8); this.host.shake(0.4);
-        if (i) { this.foe('clicker', -8, -9, true); this.foe('runner', 0, 12, true); } else { this.foe('clicker', 8, -2); this.foe('runner', -8, 8, true); }
+        if (i) { this.foe('clicker', -8, -9, true); this.foe('runner', 0, 12, true); this.foe('runner', 3, -14, true); } else { this.foe('clicker', 8, -2); this.foe('runner', -8, 8, true); }
       }
     }
     this.welding = false;

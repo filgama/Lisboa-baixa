@@ -107,7 +107,7 @@ export class Nave extends Place {
     const T = 'TOMÁS', I = 'INÊS';
     this.host.arm(['flamethrower', 'axe', 'shotgun'], { flamethrower: [70, 100], shotgun: [6, 12] });
     const ines = this.npc('ines', -1.9, -26.8, 0.3); ines.crouch = true;
-    this.spawnPickup('n1', 'medkit', 'estojo médico', -8, 20); this.spawnPickup('n2', 'ammo_shotgun', 'cartuchos', 8, 19); this.spawnPickup('n3', 'ammo_fuel', 'combustível', 8, -18); this.spawnPickup('n4', 'medkit', 'estojo médico', 8.2, 6);
+    this.spawnPickup('n1', 'medkit', 'estojo médico', -8, 20); this.spawnPickup('n5', 'medkit', 'estojo médico', -8.2, 2); this.spawnPickup('n2', 'ammo_shotgun', 'cartuchos', 8, 19); this.spawnPickup('n3', 'ammo_fuel', 'combustível', 8, -18); this.spawnPickup('n4', 'medkit', 'estojo médico', 8.2, 6);
     yield* this.film({ from: [0, 1.4, 24], to: [0, 2.6, 19], look: [0, 9, -8], lookTo: [0, 12, -8], time: 6, fov: 62 });
     this.strike(1);
     this.say(T, 'Inês!', 1.2); this.say(I, 'Não olhes para mim. Olha para cima.', 3);

@@ -80,7 +80,8 @@ export class Terreiro extends Place {
     this.say(T, 'Chave do relógio. Se há vista para tudo, é dali.');
     this.strike(1);
     yield 1.6;
-    for (const [x, z] of [[-14, -14], [12, -22], [0, 26]]) this.foe('runner', x, z, true);
+    for (const [x, z] of [[-14, -14], [12, -22], [0, 26], [-4, -16]]) this.foe('runner', x, z, true);
+    this.foe('spitter', 9, -8, true);
     yield* this.use(at, 'Abrir a porta do Arco', { r: 2.4, hold: 1.4, goal: 'Atravessar a praça até à porta do Arco' });
     storyAudio.clank(1.2);
     this.cut('tranca');

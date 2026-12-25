@@ -156,7 +156,7 @@ export class Elevador extends Place {
     f.hp = 40;
     f.script = (m: Foe & { sees?: boolean }, dt) => {
       m.sees = true;
-      if (this.shed >= born) { y -= dt * 11; m.y = y; m.hp = Math.min(m.hp, 1); return 0; }
+      if (this.shed >= born) { y -= dt * 11; m.y = y; m.hp = Math.min(m.hp, 1); if (y < -45) { m.hp = 0; m.dead = true; } return 0; }
       const stop = Math.abs(x) < 1.8 ? 0 : 9;
       y = Math.min(stop, y + (speed + (Math.abs(this.want - this.lift) > 0.01 ? -0.3 : 0)) * dt);
       m.x = x; m.z = z; m.y = y; m.yaw = Math.atan2(-x * 0.2, -z);

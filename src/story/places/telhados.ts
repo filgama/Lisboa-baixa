@@ -107,18 +107,20 @@ export class Telhados extends Place {
     yield 0.6;
     this.say(T, 'Há alguém na rua. Vai a correr.');
     // vulto e perseguidores; de costas, no nevoeiro
-    const who = this.npc('ines', -1, -58, Math.PI); who.y = STREET; who.speed = 2.5; who.bare = true; who.torch = true; who.target = { x: 1, z: -150 };
+    const who = this.npc('ines', -1, -58, Math.PI); who.y = STREET; who.speed = 1.9; who.bare = true; who.torch = true; who.target = { x: 1, z: -150 };
     const pack: Foe[] = [];
     for (let i = 0; i < 3; i++) {
       const f = this.host.spawn(`rua${i}`, 'runner', -1.6 + i * 1.6, -50 + i * 2.4, true);
       f.hp = 30; let z = -50 + i * 2.4;
-      f.script = (m: Foe, dt) => { z -= dt * (2.9 + i * 0.12); m.x = -1.6 + i * 1.6 + Math.sin(this.time + i) * 0.5; m.z = Math.max(z, who.z + 1.7); m.y = STREET; m.yaw = Math.PI; return 1; };
+      f.script = (m: Foe, dt) => { z -= dt * (2.2 + i * 0.1); m.x = -1.6 + i * 1.6 + Math.sin(this.time + i) * 0.5; m.z = Math.max(z, who.z + 1.7); m.y = STREET; m.yaw = Math.PI; return 1; };
       pack.push(f);
     }
     this.goal('Parar os que o perseguem', { x: 0, z: -56 });
     const down = () => pack.filter((f) => f.dead || f.state === 'ko' || f.hp <= 0).length;
     const t0 = this.time;
-    yield () => down() === 3 || this.time - t0 > 38;
+    // ficar sem balas não pode ser um beco sem saída
+    let spent = this.host.shot() + 14; this.tick(() => { if (!this.done && this.host.shot() >= spent && down() < 3) { spent += 10; this.host.arm(['pistol', 'axe', 'shotgun', 'rifle'], { rifle: [5, 5] }); storyAudio.clank(0.3); this.say(T, 'Ainda há cartuchos no murete.', 2); } });
+    yield () => down() === 3 || this.time - t0 > 60;
     if (down() < 3) { this.say(T, 'Não os apanhei a todos.'); this.host.hurt(1000); yield 5; return; }
     this.goal('');
     yield 0.8;
