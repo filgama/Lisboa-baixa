@@ -1,6 +1,6 @@
 /** Ficheiros dos modelos; módulo à parte para só descarregar quando o jogo começa. */
 import { readModel, type ModelFile } from './format';
-import type { BodyId, BodyMeta, GunId } from './library';
+import type { BodyId, BodyMeta, GunId, PropId } from './library';
 import brute from '../../assets/models/brute.bin?inline';
 import bruteA from '../../assets/models/brute_a.webp';
 import bruteN from '../../assets/models/brute_n.webp';
@@ -37,9 +37,34 @@ import axeN from '../../assets/models/axe_n.webp';
 import flamethrower from '../../assets/models/flamethrower.bin?inline';
 import flamethrowerA from '../../assets/models/flamethrower_a.webp';
 import flamethrowerN from '../../assets/models/flamethrower_n.webp';
+import p_carmo from '../../assets/props/carmo.bin?inline';
+import p_carmoA from '../../assets/props/carmo_a.webp';
+import p_hera from '../../assets/props/hera.bin?inline';
+import p_heraA from '../../assets/props/hera_a.webp';
+import p_heraN from '../../assets/props/hera_n.webp';
+import p_radio from '../../assets/props/radio.bin?inline';
+import p_radioA from '../../assets/props/radio_a.webp';
+import p_radioN from '../../assets/props/radio_n.webp';
+import p_relogio from '../../assets/props/relogio.bin?inline';
+import p_relogioA from '../../assets/props/relogio_a.webp';
+import p_relogioN from '../../assets/props/relogio_n.webp';
+import p_cogumelo from '../../assets/props/cogumelo.bin?inline';
+import p_cogumeloA from '../../assets/props/cogumelo_a.webp';
+import p_lampada from '../../assets/props/lampada.bin?inline';
+import p_lampadaA from '../../assets/props/lampada_a.webp';
+import p_lampadaN from '../../assets/props/lampada_n.webp';
+import p_candeeiro from '../../assets/props/candeeiro.bin?inline';
+import p_candeeiroA from '../../assets/props/candeeiro_a.webp';
+import p_candeeiroN from '../../assets/props/candeeiro_n.webp';
+import p_ramos from '../../assets/props/ramos.bin?inline';
+import p_ramosA from '../../assets/props/ramos_a.webp';
+import p_ramosN from '../../assets/props/ramos_n.webp';
+import p_boia from '../../assets/props/boia.bin?inline';
+import p_boiaA from '../../assets/props/boia_a.webp';
+import p_boiaN from '../../assets/props/boia_n.webp';
 
-interface Source<M> { read: () => ModelFile<M>; albedo: string; normal: string }
-const data = <M>(bin: string, albedo: string, normal: string): Source<M> => ({ read: () => readModel<M>(bin), albedo, normal });
+interface Source<M, N = string> { read: () => ModelFile<M>; albedo: string; normal: N }
+const data = <M, N>(bin: string, albedo: string, normal: N): Source<M, N> => ({ read: () => readModel<M>(bin), albedo, normal });
 
 export const BODIES: Record<BodyId, Source<BodyMeta>> = {
   runner: data(runner, runnerA, runnerN),
@@ -56,4 +81,15 @@ export const GUNS: Record<GunId, Source<object>> = {
   rifle: data(rifle, rifleA, rifleN),
   axe: data(axe, axeA, axeN),
   flamethrower: data(flamethrower, flamethrowerA, flamethrowerN),
+};
+export const PROPS: Record<PropId, Source<object, string | null>> = {
+  carmo: data(p_carmo, p_carmoA, null),
+  hera: data(p_hera, p_heraA, p_heraN),
+  radio: data(p_radio, p_radioA, p_radioN),
+  relogio: data(p_relogio, p_relogioA, p_relogioN),
+  cogumelo: data(p_cogumelo, p_cogumeloA, null),
+  lampada: data(p_lampada, p_lampadaA, p_lampadaN),
+  candeeiro: data(p_candeeiro, p_candeeiroA, p_candeeiroN),
+  ramos: data(p_ramos, p_ramosA, p_ramosN),
+  boia: data(p_boia, p_boiaA, p_boiaN),
 };

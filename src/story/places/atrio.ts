@@ -53,13 +53,16 @@ export class Atrio extends Place {
     yield* this.use({ x: 0, z: 10.3 }, 'Arrancar a fita amarela', { r: 2, hold: 0.8, goal: 'Entrar no átrio' });
     this.gate('fita', null);
     this.world.children.forEach((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry.type === 'PlaneGeometry' && !m.frustumCulled) m.visible = false; });
-    const rig = this.host.mine(); if (rig) rig.tape.visible = true;
-    this.say(T, 'Ficou-me presa à mochila. Deixa estar.');
+    this.say(T, 'Mais fita. Já trago uma ponta comigo desde a praça.');
     yield* this.use({ x: -4.6, z: 6.5 }, 'Apanhar o Incinerator', { r: 1.7, hold: 0.8, goal: 'Ver a mesa do átrio' });
     const inc = this.world.getObjectByName('incinerator'); if (inc) inc.visible = false;
     this.host.give('flamethrower'); this.host.arm(['flamethrower', 'axe', 'shotgun'], { flamethrower: [100, 0], shotgun: [4, 2] });
-    this.say(T, 'Depósito cheio. O coldre vazio. A pistola ficou nos cofres.');
-    yield 2;
+    this.say(T, 'Depósito cheio. O coldre vazio. A minha ficou nos cofres.');
+    yield* this.use({ x: 4.2, z: 5 }, 'Arrancar a pistola da gaveta do guarda', { r: 1.8, hold: 0.9, goal: 'Ver a bilheteira' });
+    storyAudio.clank(0.9);
+    this.host.arm(['flamethrower', 'pistol', 'axe', 'shotgun'], { pistol: [10, 4], shotgun: [4, 2] });
+    this.say(T, 'Igual à minha. Riscou-se toda na corrediça.');
+    yield 1;
     storyAudio.shout();
     for (const [x, z] of [[-2.6, 13], [-1.8, 12.8], [-3.2, 12.8], [2, 12.6]]) { this.foe('runner', x, z, true); yield 0.7; }
     this.goal('Queimar o que vem da rua', { x: -2.4, z: 11 });

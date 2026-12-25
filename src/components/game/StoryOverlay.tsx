@@ -43,6 +43,9 @@ const Magazine: React.FC<{ m: NonNullable<StoryHud['mag']> }> = ({ m }) => {
 
 interface Props { hud: GameHudSnapshot; story: StoryHud; onPause: () => void; onSkip: () => void; onWatch: () => void }
 export const StoryOverlay: React.FC<Props> = ({ hud, story: s, onPause, onSkip, onWatch }) => {
+  // depois de um corte seco a imagem volta sem transição
+  const last = React.useRef(s.fade), dry = s.fade === 'cut' || last.current === 'cut';
+  React.useEffect(() => { last.current = s.fade; }, [s.fade]);
   const hurt = Math.max(0, 1 - hud.hp / hud.maxHp);
   return (
     <div className="fixed inset-0 z-20 pointer-events-none overflow-hidden text-white">
@@ -58,13 +61,13 @@ export const StoryOverlay: React.FC<Props> = ({ hud, story: s, onPause, onSkip, 
       )}
       {s.swim && <div className="absolute inset-x-0 bottom-0 h-1/3" style={{ background: 'linear-gradient(transparent, rgba(10,34,30,.75))' }} />}
 
-      {!s.film && !s.help && hud.aiming && (
+      {!s.film && !s.help && !s.clean && hud.aiming && (
         <div className={`absolute left-1/2 top-1/2 w-[7px] h-[7px] -ml-[3px] -mt-[3px] rounded-full border border-black/70 ${hud.hitMarker !== 'none' ? 'bg-[#ff7a4a]' : 'bg-white/85'}`} />
       )}
       {(s.watch || s.timer !== null) && !s.film && <Watch s={s} />}
       {s.mag && !s.help && <Magazine m={s.mag} />}
 
-      {!s.help && !s.film && (
+      {!s.help && !s.film && !s.clean && (
         <div className="absolute inset-x-0 top-6 text-center px-16 text-[15px] text-[#dfe6e0]" style={{ textShadow: sombra }} role="status">{hud.statusBanner}</div>
       )}
       {!s.film && !s.help && hud.nearbyPrompt && s.hold === 0 && (
@@ -82,8 +85,8 @@ export const StoryOverlay: React.FC<Props> = ({ hud, story: s, onPause, onSkip, 
       )}
 
       {/* cinema */}
-      <div className="absolute inset-x-0 top-0 bg-black transition-[height] duration-700" style={{ height: s.film ? '9%' : 0 }} />
-      <div className="absolute inset-x-0 bottom-0 bg-black transition-[height] duration-700" style={{ height: s.film ? '9%' : 0 }} />
+      <div className="absolute inset-x-0 top-0 bg-black transition-[height] duration-700" style={{ height: s.film && !s.clean ? '9%' : 0 }} />
+      <div className="absolute inset-x-0 bottom-0 bg-black transition-[height] duration-700" style={{ height: s.film && !s.clean ? '9%' : 0 }} />
       {s.card && (
         <div className="absolute left-[7vw] top-[20vh] historia-cartao" style={{ ...lapide, color: TINT[s.line], textShadow: sombra }}>
           <div className="text-[clamp(64px,13vw,150px)] leading-none">{s.card.hour}</div>
@@ -101,10 +104,13 @@ export const StoryOverlay: React.FC<Props> = ({ hud, story: s, onPause, onSkip, 
 
       <div className="absolute right-3 top-3 flex gap-2 pointer-events-auto">
         {s.film && <button type="button" onClick={onSkip} className="h-10 px-4 text-[13px] rounded-sm bg-black/55 text-white/85 hover:text-white cursor-pointer">Saltar</button>}
-        {!s.film && !s.help && <button type="button" onClick={onWatch} className="h-10 px-3 text-[13px] rounded-sm bg-black/45 text-white/80 hover:text-white cursor-pointer">Horas</button>}
+        {!s.film && !s.help && !s.clean && <button type="button" onClick={onWatch} className="h-10 px-3 text-[13px] rounded-sm bg-black/45 text-white/80 hover:text-white cursor-pointer">Horas</button>}
         {!s.help && <button type="button" onClick={onPause} aria-label="Pausa" className="w-10 h-10 grid place-items-center rounded-sm bg-black/45 text-white/80 hover:text-white cursor-pointer"><Pause className="w-4 h-4" /></button>}
       </div>
-      <div className="absolute inset-0" style={{ background: s.fade === 'white' ? '#dfe9ee' : '#000', opacity: s.fade === 'none' ? 0 : 1, transition: `opacity ${s.fade === 'none' ? 900 : s.fade === 'white' ? 90 : 220}ms` }} />
+      <div className="absolute inset-0" style={{ background: s.fade === 'white' ? '#dfe9ee' : '#000', opacity: s.fade === 'none' ? 0 : 1, transition: dry ? 'none' : `opacity ${s.fade === 'none' ? 900 : s.fade === 'white' ? 90 : 220}ms` }} />
+      {s.plate && <div className="absolute inset-0 grid place-items-center text-[clamp(17px,2.2vw,26px)] tracking-[.18em] text-white" style={lapide}>{s.plate}</div>}
+      {s.banner && <div className="absolute inset-x-0 top-[34%] text-center text-[clamp(44px,8vw,96px)] leading-none text-white/90 historia-cartao" style={{ ...lapide, textShadow: sombra }}>{s.banner}</div>}
+      {s.fade === 'cut' && <button type="button" onClick={onSkip} className="absolute right-3 top-3 h-10 px-4 text-[13px] text-white/45 hover:text-white pointer-events-auto cursor-pointer">Saltar</button>}
     </div>
   );
 };

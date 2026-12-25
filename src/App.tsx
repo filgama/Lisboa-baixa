@@ -328,7 +328,7 @@ export function App() {
       {hud.phase === 'playing' && !studioOpen && hud.story && (
         <StoryOverlay hud={hud} story={hud.story} onPause={() => engineRef.current?.setPhase('paused')} onSkip={() => engineRef.current?.skipFilm()} onWatch={() => engineRef.current?.raiseWatch()} />
       )}
-      {hud.phase === 'playing' && !studioOpen && (!hud.story || (hud.story.help && !hud.story.film)) && (
+      {hud.phase === 'playing' && !studioOpen && (!hud.story || (hud.story.help && !hud.story.film && !hud.story.clean)) && (
         <PlayingHudOverlay
           hud={hud}
           minimap={level === 'preia' ? <></> : level === 'baixa' && baixaData ? <BaixaMinimap data={baixaData} hud={hud} /> : null}
@@ -344,7 +344,7 @@ export function App() {
         />
       )}
 
-      {hud.phase === 'playing' && !studioOpen && !hud.story?.film && <TouchControls engine={engineRef} hud={hud} />}
+      {hud.phase === 'playing' && !studioOpen && !hud.story?.film && hud.story?.fade !== 'cut' && <TouchControls engine={engineRef} hud={hud} />}
 
       {/* Single Focused Modal for Paused / Victory / Game Over */}
       {!studioOpen && (

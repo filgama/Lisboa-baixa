@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import type { Place, V3 } from '../place';
 import { seeded } from '../place';
+import { propMesh, prop, type PropId } from '../../ue5/models/library';
+import { tramModel } from '../../baixa/environment.js';
 
 export function crate(p: Place, x: number, y: number, z: number, s = 0.7, ry = 0, solid = true): void {
   p.box('madeira', x, y, z, s, s, s, ry, '#b08a5c');
@@ -80,4 +82,62 @@ export function wreck(p: Place, x: number, y: number, z: number, ry: number, i: 
 export function rubble(p: Place, x: number, y: number, z: number, r: number, n = 16, s = 'estuque' as Parameters<Place['add']>[0]): void {
   const R = seeded(Math.round(x * 71 + z * 37));
   for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r, k = 0.08 + R() * 0.24; p.add(s, new THREE.BoxGeometry(k, k * 0.7, k * 1.2).rotateX(R() * 3).rotateY(R() * 3).translate(x + Math.cos(a) * q, y + k * 0.25, z + Math.sin(a) * q), null); }
+}
+
+/** cópias de um adereço; cada uma leva posição, rotação e escala */
+export type Spray = [x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number];
+export function many(p: Place, id: PropId, part: string, list: Spray[], parent: THREE.Object3D = p.world): void {
+  const q = prop(id, part);
+  if (!q || !list.length) return;
+  const m = new THREE.InstancedMesh(q.geo, q.mat, list.length), o = new THREE.Object3D();
+  o.rotation.order = 'YXZ';
+  list.forEach(([x, y, z, rx, ry, rz, s], i) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+  m.castShadow = m.receiveShadow = !p.ctx.soft;
+  m.computeBoundingSphere();
+  parent.add(m);
+}
+/** hera a cobrir um pano de parede: canto, direção na horizontal, largura e altura; mais densa em baixo */
+export function hera(p: Place, x: number, y: number, z: number, ry: number, w: number, h: number, n: number, seed = 1, parent?: THREE.Object3D): void {
+  const R = seeded(seed), a: Spray[] = [], b: Spray[] = [], c = Math.cos(ry), s = Math.sin(ry);
+  for (let i = 0; i < n; i++) { const u = (R() - 0.5) * w, v = h * R() ** 1.35, out = 0.05 + R() * 0.16; (R() < 0.68 ? b : a).push([x + u * c + out * s, y + v, z - u * s + out * c, Math.PI / 2 + (R() - 0.5) * 0.5, ry + (R() - 0.5) * 0.5, R() * 6.28, 0.7 + R() * 0.8]); }
+  many(p, 'hera', 'viva', b, parent); many(p, 'hera', 'seca', a, parent);
+}
+/** tufos de musgo a escorrer */
+export function moss(p: Place, at: V3[], size: number, seed = 3, parent?: THREE.Object3D): void {
+  const R = seeded(seed);
+  for (const [x, y, z] of at) for (let k = 0; k < 4; k++) { const r = size * (0.35 + R() * 0.5); p.add('lodo', new THREE.IcosahedronGeometry(r, 1).scale(1, 0.5 + R() * 0.7, 0.8).translate(x + (R() - 0.5) * size * 2.2, y - k * size * 0.2, z + (R() - 0.5) * size), R() < 0.5 ? '#6f8f3c' : '#4c6a2e', parent); }
+  many(p, 'hera', 'viva', at.map(([x, y, z]) => [x, y - size * 0.5, z, 1.3 + R() * 0.5, R() * 6.28, R() * 6.28, size * 1.9]), parent);
+}
+/** raiz grossa que levanta a calçada */
+export function root(p: Place, pts: V3[], r: number, seed = 5): void {
+  const c = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), n = Math.max(10, Math.round(c.getLength() * 2)), g = new THREE.TubeGeometry(c, n, r, 9), a = g.attributes.position, R = seeded(seed), w = Array.from({ length: n + 1 }, (_, i) => (0.25 + Math.sin((Math.min(1, (i / n) * 1.25)) * Math.PI) ** 0.6) * (0.85 + R() * 0.3)), o = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) { c.getPointAt(i / n, o); for (let k = 0; k <= 9; k++) { const j = i * 10 + k, f = w[i] * (1 + Math.sin(k * 2.1 + i * 0.4) * 0.14); a.setXYZ(j, o.x + (a.getX(j) - o.x) * f, o.y + (a.getY(j) - o.y) * f, o.z + (a.getZ(j) - o.z) * f); } }
+  g.computeVertexNormals();
+  p.add('lodo', g, '#a08763');
+}
+/** pedras da calçada arrancadas */
+export function cobbles(p: Place, x: number, y: number, z: number, r: number, n: number): void {
+  const R = seeded(Math.round(x * 13 + z * 7));
+  for (let i = 0; i < n; i++) { const a = R() * 6.283, d = Math.sqrt(R()) * r, s = 0.09 + R() * 0.09; p.add('lioz', new THREE.BoxGeometry(s, s * 0.8, s).rotateX(R() * 2).rotateY(R() * 3).translate(x + Math.cos(a) * d, y + s * 0.3, z + Math.sin(a) * d), R() < 0.3 ? '#5c5a55' : '#cfc7b5'); }
+}
+/** o 28 descarrilado: sujo, sem luz, com ferro retorcido à frente */
+export function tram(p: Place, x: number, y: number, z: number, yaw: number, solid = true): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z); g.rotation.set(0.1, yaw, 0.24, 'YXZ');
+  p.world.add(g);
+  if (typeof document !== 'undefined') {
+    const t = tramModel() as THREE.Group;
+    t.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m?.color) return; m.color.multiplyScalar(m.color.r > 0.8 && m.color.b < 0.4 ? 0.62 : 0.5); m.roughness = Math.min(0.9, m.roughness + 0.25); m.emissiveIntensity = 0; });
+    g.add(t);
+    hera(p, 1.18, 0.7, 0.4, Math.PI / 2, 6, 1.6, 34, 11, g); hera(p, -1.18, 0.7, -0.6, -Math.PI / 2, 5, 1.2, 20, 12, g);
+    for (let i = 0; i < 5; i++) p.bar('ferro', [-0.8 + i * 0.35, 0.5, 4.1], [-1 + i * 0.5, 0.9 + (i % 3) * 0.35, 4.8 + (i % 2) * 0.4], 0.025, '#7a4a2c', false, g);
+  }
+  if (solid) p.block(x, z, 2.7, 8.6, yaw);
+  return g;
+}
+/** adereço único, pousado */
+export function put(p: Place, id: PropId, part: string, x: number, y: number, z: number, ry = 0, s = 1, rx = 0, rz = 0): THREE.Mesh | null {
+  const m = propMesh(id, part);
+  if (m) { m.position.set(x, y, z); m.rotation.set(rx, ry, rz, 'YXZ'); m.scale.setScalar(s); p.world.add(m); }
+  return m;
 }

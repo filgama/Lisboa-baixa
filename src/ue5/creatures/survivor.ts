@@ -141,13 +141,25 @@ function build(soft: boolean): THREE.BufferGeometry {
   // ligaduras nos pulsos e nas palmas
   both((m, left) => {
     const fist = left ? FIST_L : mir(FIST_R), W = J[B.handL], E = J[B.foreL];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (left ? 4 : 7); i++) {
       const t = i < 4 ? 0.86 + i * 0.045 : 1, q = i < 4 ? lerp3(E, W, t) : add(W, norm(fist), 0.012 + (i - 4) * 0.017), tl = (i % 2 ? 1 : -1) * 0.01, c = i % 2 ? WR : lerp3(WR, [0.1, 0.08, 0.06], 0.35);
       S.strap(Array.from({ length: 15 }, (_, k) => { const a = (k / 14) * 6.283; return { from: m([q[0] + Math.sin(a) * 0.09, q[1] + Math.sin(a) * tl, q[2] + Math.cos(a) * 0.09]), to: m(q) }; }), 0.021, 0.003, c, { frayed: 0.25 });
     }
   });
   watch(S, J);
-  return S.geometry();
+  return glove(S.geometry());
+}
+/** luva de couro na mão esquerda: é ela que se queima às 03:43 */
+function glove(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const c = g.attributes.color, i = g.attributes.skinIndex, w = g.attributes.skinWeight, q = g.attributes.aSurf;
+  for (let v = 0; v < c.count; v++) {
+    let k = 0;
+    for (let n = 0; n < 4; n++) if (i.getComponent(v, n) === B.handL) k += w.getComponent(v, n);
+    if (k < 0.55) continue;
+    c.setXYZ(v, c.getX(v) * 0.2, c.getY(v) * 0.13, c.getZ(v) * 0.1);
+    q.setY(v, 0.42);
+  }
+  return g;
 }
 /** almofada: caixa de cantos moles */
 function pillow(w: number, h: number, d: number): THREE.BufferGeometry {

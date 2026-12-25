@@ -59,14 +59,25 @@ class SurvivalGameAudio {
     }
   }
   /** silêncio total durante `sec` segundos */
-  public silence(sec: number): void {
+  public silence(sec: number, ramp = 0.25): void {
     const c = this.context();
     if (!c) return;
     const t = c.ctx.currentTime, g = c.bus.gain;
     g.cancelScheduledValues(t);
     g.setValueAtTime(0.0001, t);
     g.setValueAtTime(0.0001, t + sec);
-    g.linearRampToValueAtTime(1, t + sec + 0.25);
+    g.linearRampToValueAtTime(1, t + sec + ramp);
+  }
+
+  /** o ouvido fecha-se depois de um tiro num sítio pequeno e volta devagar */
+  public deafen(sec: number): void {
+    const c = this.context();
+    if (!c) return;
+    const t = c.ctx.currentTime + 0.14, g = c.bus.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(1, t);
+    g.linearRampToValueAtTime(0.3, t + 0.05);
+    g.linearRampToValueAtTime(1, t + sec);
   }
 
   private getNoise(ctx: AudioContext): AudioBuffer {

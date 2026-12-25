@@ -239,7 +239,7 @@ export function buildStreetLife(data, H, scene, wallLamps, { people = true, tram
   return { update, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0; tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
 }
 
-function tramModel() {
+export function tramModel() {
   const g = new THREE.Group(), M = o => new THREE.MeshStandardMaterial(o), y = M({ color: '#f2b61c', roughness: .35 }), w = M({ color: '#f4eedd', roughness: .4 }), d = M({ color: '#23211f', roughness: .6 }), gl = M({ color: '#39464a', roughness: .08, metalness: .3, emissive: '#ffc37a', emissiveIntensity: 0 });
   const add = (mat, ...l) => { const m = new THREE.Mesh(merge(l), mat); m.castShadow = true; m.receiveShadow = true; g.add(m); };
   const hullS = (W, L, r) => { const s = new THREE.Shape(); s.moveTo(-W, -L + r); s.quadraticCurveTo(-W, -L, 0, -L - .25); s.quadraticCurveTo(W, -L, W, -L + r); s.lineTo(W, L - r); s.quadraticCurveTo(W, L, 0, L + .25); s.quadraticCurveTo(-W, L, -W, L - r); return s; };

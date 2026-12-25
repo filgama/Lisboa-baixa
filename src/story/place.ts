@@ -16,7 +16,7 @@ import { storyAudio } from './audio';
 
 export type V3 = [number, number, number];
 export type Script = Generator<number | (() => boolean), void, void>;
-export type Cut = 'relampago' | 'corrente' | 'pendulo' | 'gota' | 'grade' | 'feixe' | 'eco' | 'tranca' | 'escuro' | 'silencio' | 'subida' | 'explosao' | 'morte';
+export type Cut = 'relampago' | 'corrente' | 'pendulo' | 'gota' | 'grade' | 'feixe' | 'eco' | 'tranca' | 'escuro' | 'silencio' | 'subida' | 'explosao' | 'morte' | 'calar' | 'passo';
 
 export interface Foe {
   x: number; y: number; z: number; yaw: number; hp: number; maxHp: number; speed: number; damage: number; state: string; dead: boolean; alerted: boolean; archetype: EnemyArchetype;
@@ -45,6 +45,11 @@ export interface Host {
   rig(who: Hero): SurvivorRig | null;
   mine(): SurvivorRig | null;
   shot(): number;
+  /** balas da arma, para o guião as poder contar */
+  ammo?(w: WeaponId): { mag: number; reserve: number };
+  hp?(): number;
+  /** onde a câmara fica quando o jogador tem o controlo */
+  eye?(): { from: V3; look: V3; fov: number };
   /** modelo verdadeiro de uma arma, para a pousar no cenário */
   gun?(w: WeaponId): THREE.Object3D;
 }
@@ -62,7 +67,7 @@ export interface PlaceCtx {
   spawnPickup(place: Place): (id: string, kind: WorldPickupKind, label: string, x: number, z: number, y?: number) => void;
   beacon(root: THREE.Object3D): THREE.Group;
 }
-export interface Shot { from: V3; to?: V3; look: V3; lookTo?: V3; time: number; fov?: number }
+export interface Shot { from: V3; to?: V3; look: V3; lookTo?: V3; time: number; fov?: number; fovTo?: number }
 export interface Say { who: string; text: string }
 interface Use { spot: Spot; r: number; prompt: string; hold: number; run: () => void; once: boolean; when?: () => boolean }
 interface Floater { o: THREE.Object3D; x: number; z: number; lift: number; seed: number; drift: number; ground: number }
@@ -125,6 +130,20 @@ export abstract class Place implements Level {
   frozen = false;
   barehands = false;
   mask = false;
+  /** ecrã limpo: nem mira, nem objetivo, nem ajudas escritas */
+  clean = false;
+  /** sítio pequeno: o tiro ensurdece */
+  closed = false;
+  /** pano por cima da imagem, posto pelo guião; 'cut' abre de repente */
+  veil: 'none' | 'black' | 'white' | 'cut' = 'none';
+  /** letras brancas sobre o preto, e o título sobre a chuva */
+  plate: string | null = null;
+  banner: string | null = null;
+  /** ergue o pulso para se verem as horas */
+  wrist = 0;
+  hurry = false;
+  /** o que se vê na mochila; nulo mostra as armas que não estão nas mãos */
+  pack: WeaponId[] | null = null;
   /** 0..1, para os sons e para o ecrã */
   dread = 0;
   dark = 0;
@@ -438,6 +457,10 @@ export abstract class Place implements Level {
   sync(): void { /* sem missão antiga */ }
   /** um tiro ouviu-se */
   onShot(_w: WeaponId): void { /* cada lugar decide */ }
+  /** o gatilho não deu nada */
+  onDry(): void { /* idem */ }
+  /** corrente que empurra quem está dentro de água, em m/s */
+  current(_x: number, _z: number): [number, number] { return [0, 0]; }
 
   // ——— guião ———
   tick(f: (dt: number, t: number, v: LevelView) => void): void { this.ticks.push(f); }
@@ -450,7 +473,38 @@ export abstract class Place implements Level {
   *use(spot: Spot, prompt: string, o: { r?: number; hold?: number; goal?: string } = {}): Script { let ok = false; this.goal(o.goal ?? prompt, spot); this.offer(spot, prompt, () => { ok = true; }, o); yield () => ok; }
   *reach(spot: Spot, r = 2, text?: string): Script { if (text) this.goal(text, spot); else this.goalSpot = spot; yield () => Math.hypot(this.player.x - spot.x, this.player.z - spot.z) <= r; }
   *film(...shots: Shot[]): Script { this.cine = { shots, i: 0, t: 0 }; yield () => !this.cine; }
-  skip(): void { if (this.cine && this.cine.t > 0.6) this.cine = null; }
+  /** espera que se pode saltar */
+  *pause(sec: number): Script { let t = 0; this.tick((dt) => { t += dt; }); yield () => t >= sec || this.hurry; }
+  /** fio de fumo a sair de um sítio que se mexe */
+  smoke(at: () => THREE.Vector3 | null, n = 9): void {
+    if (typeof document === 'undefined') return;
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d') as CanvasRenderingContext2D, q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    q.addColorStop(0, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c), puffs = Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: '#8d9290', transparent: true, depthWrite: false, opacity: 0 })); this.root.add(s); return { s, t: i / n, x: 0 }; });
+    this.tick((dt) => { const o = at(); for (const p of puffs) { p.t += dt / 1.9; if (p.t >= 1) { p.t %= 1; p.x = Math.random() - 0.5; if (o) p.s.position.copy(o); } p.s.visible = !!o; p.s.position.y += dt * 0.34; p.s.position.x += dt * p.x * 0.12; p.s.scale.setScalar(0.04 + p.t * 0.24); (p.s.material as THREE.SpriteMaterial).opacity = 0.34 * Math.sin(p.t * Math.PI); } });
+  }
+  skip(): void { this.hurry = true; if (this.cine && this.cine.t > 0.6) this.cine = null; }
+  /** olha para o relógio sem tirar o jogador do sítio */
+  *hours(time = 1.9): Script {
+    const e = this.host.eye?.();
+    if (!e) return;
+    this.wrist = 1; this.frozen = true;
+    yield 0.5;
+    const a = this.wristShot();
+    yield* this.film({ from: e.from, to: a.from, look: e.look, lookTo: a.look, time: 0.7, fov: e.fov, fovTo: 30 }, { ...a, time, fov: 30 }, { from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 0.8, fov: 30, fovTo: e.fov });
+    this.wrist = 0; this.frozen = false;
+  }
+  /** plano fechado do punho esquerdo, de frente para o mostrador */
+  wristShot(): { from: V3; look: V3 } {
+    const w = this.host.mine()?.watchHands[0]?.parent, p = this.player;
+    if (!w) return { from: [p.x, p.y + 1.6, p.z], look: [p.x, p.y + 1.3, p.z + 0.3] };
+    w.updateWorldMatrix(true, false);
+    const c = new THREE.Vector3().setFromMatrixPosition(w.matrixWorld), n = new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 2), h = new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 1);
+    c.addScaledVector(h, -0.035);
+    const f = c.clone().addScaledVector(n, 0.3).add(new THREE.Vector3(0, 0.05, 0));
+    return { from: [f.x, f.y, f.z], look: [c.x, c.y, c.z] };
+  }
   npc(who: Hero, x: number, z: number, yaw = 0): Npc { const rig = this.host.rig(who); if (rig) this.root.add(rig.root); const n = new Npc(rig, x, z, yaw); this.npcs.push(n); return n; }
   foe(a: EnemyArchetype, x: number, z: number, alert = false): Foe { const p = this.nav.snap(x, z, a === 'brute' || a === 'chimera' ? 0.8 : 0.5); return this.host.spawn(`${a}${this.time.toFixed(2)}${x}`, a, p.x, p.z, alert); }
   alive(): number { return this.host.foes().filter((m) => !m.dead && m.state !== 'ko' && !m.script).length; }
@@ -481,7 +535,8 @@ export abstract class Place implements Level {
     const s = this.cine.shots[this.cine.i], k = smooth(this.cine.t / s.time), m = (a: V3, b: V3 = a): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
     pos.set(...m(s.from, s.to));
     look.set(...m(s.look, s.lookTo));
-    return s.fov ?? 46;
+    const f = s.fov ?? 46;
+    return f + ((s.fovTo ?? f) - f) * k;
   }
 
   update(dt: number, time: number, v: LevelView): void {

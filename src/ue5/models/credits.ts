@@ -14,6 +14,12 @@ export const CREDITS: Credit[] = [
   cc('Hunter-06', 'Kar98k', 'I_Live', 'c383b7ac23854314989773776e6c76ff'),
   cc('Vanguard', 'Fire Axe', 'kegor', 'd1fc9213f66c4440ad16b2e2862e2b09'),
   cc('Incinerator MK-I', 'Apocalyptic Flamethrower', 'Nazareno_rojas', '3f3ed85845574db48b4c943161469d14'),
+  cc('Portal da nave do Carmo', 'Pórtico Lateral, Convento do Carmo', 'Artur Coelho', '8a1bd901fc7344e0b552da92034ba4db'),
+  cc('Hera', 'Ivy For Games for Free', 'Nicholas-3D', 'fa1fdd0f3f754ed8973426b2ec972b7d'),
+  cc('Rádio de peito', 'Walkie Talkie', 'barism09', '5d57f97915a844f584157cb86a474eba'),
+  cc('Relógio de pulso', 'Old Wrist Watch DH', 'TwilightFox', '438651fc63e84a8aaf5f58202a79c157'),
+  cc('Cogumelos nas colunas', 'Shelf Mushroom', 'Xuuya', '7da70e1dfdab4d69b505e3983bdc624e'),
+  { use: 'Lâmpada da cabina, candeeiros, ramos e boia', title: 'Industrial Wall Lamp, Street Lamp 01, Dry Branches Medium 01, Lifebuoy', author: 'Poly Haven', url: 'https://polyhaven.com/models', licence: 'CC0' },
   { use: 'Sobrevivente e roupa dos infetados', title: 'Microsoft Rocketbox Avatar Library', author: 'Microsoft', url: 'https://github.com/microsoft/Microsoft-Rocketbox', licence: 'MIT' },
 ];
 export const CHANGES = 'Todos os modelos foram alterados: pose, cores, texturas, menos polígonos e peças novas por cima.';

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { nightSky, rain } from '../city';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
-import { pistolProp, rubble } from './props';
+import { hera, moss, pistolProp, put, rubble } from './props';
 
 const BAYS = [16, 8, 0, -8, -16], X = 5.4;
 interface Fire { x: number; z: number; on: boolean }
@@ -22,7 +22,9 @@ export class Nave extends Place {
     this.ambient = 0.3;
     this.view = { arm: 2.6, height: 1.72, shoulder: 0.6, fov: 64, ceiling: 99 };
     this.box('lioz', 0, -0.4, -2, 30, 0.4, 62, 0, '#9a917e');
-    this.box(this.paint('#2c3a1e', 1), 0, 0, 0, 7.4, 0.03, 44);
+    // laje molhada: a água da chuva faz espelho entre os pilares
+    this.water = 0.012; this.tideLine = 0.03;
+    this.sea(0, -2, 24.6, 54, { mirror: true, colour: '#0d1112' });
     // paredes das naves laterais, com janelas ogivais
     for (const s of [-1, 1]) {
       this.seg(s * 12.4, -27, s * 12.4, 27);
@@ -51,8 +53,9 @@ export class Nave extends Place {
     for (const z of BAYS) for (const s of [-1, 1]) this.rib(s * X, 7.6, z, s * 12.4, 6.4, z, 3.6, 0.26);
     // túmulos, lápides, pedra solta
     for (const [x, z, r] of [[-9.6, 12, 0], [9.8, 14, 0.1], [9.4, -6, 0], [-9.8, -3, -0.1]]) { this.solid('lioz', x, 0, z, 1.3, 0.95, 2.6, r); this.box('lioz', x, 0.95, z, 1.45, 0.16, 2.75, r); this.add('lioz', new THREE.CapsuleGeometry(0.26, 1.3, 5, 10).rotateX(Math.PI / 2).scale(1, 0.6, 1).rotateY(r).translate(x, 1.18, z)); }
-    for (const [x, z] of [[-11.4, 6], [11.4, 7], [-11.4, -18], [11.4, -14]]) { this.solid('lioz', x, 0, z, 0.4, 1.7, 1.1); }
+    for (const [x, z] of [[11.4, 7], [-11.4, -18], [11.4, -14]]) { this.solid('lioz', x, 0, z, 0.4, 1.7, 1.1); }
     rubble(this, 2.4, 0, 12, 1.4, 22, 'lioz'); rubble(this, -2.6, 0, -4, 1.2, 18, 'lioz'); rubble(this, 9, 0, 3, 1.4, 20, 'lioz');
+    this.ruin();
     this.host2(); this.trap();
     // válvula de gás na capela-mor
     this.valve.position.set(0, 0, -28.4); this.world.add(this.valve);
@@ -74,6 +77,21 @@ export class Nave extends Place {
     rain(this, 5200);
     this.hemi('#7d949a', '#2a2118', 0.7);
     this.lightning([-0.3, 0.7, -0.9], 5, 5, flash);
+  }
+  /** hera, musgo, bancos caídos e o pórtico verdadeiro do convento */
+  private ruin(): void {
+    put(this, 'carmo', 'hi', -12.35, 0, 4, Math.PI / 2, 0.62);
+    let k = 0;
+    for (const z of BAYS) for (const s of [-1, 1]) {
+      const g = (this.pillars.get(`${s}|${z}`) as Pillar).g; k++;
+      for (const a of [0, 2.1, 4.2]) hera(this, Math.sin(a) * 0.82, 0.1, Math.cos(a) * 0.82, a, 1.3, 5 + (k % 4) * 0.9, 22, k * 5 + a, g);
+      moss(this, [[0.6, 0.75, 0.6], [-0.7, 0.7, 0.5]], 0.24, k, g);
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) hera(this, s * 12.3, 0.1, 20 - i * 8 + 3.4, -s * Math.PI / 2, 2.6, 8, 60, 200 + i * 2 + s);
+    hera(this, 0, 0.1, 24.4, Math.PI, 20, 9, 160, 230);
+    for (const z of BAYS) hera(this, 0, 13.6, z + 0.45, 0, 7, 3.4, 40, 240 + z);
+    for (const [x, z, r, t] of [[-3.4, 14, 0.2, 0], [3.2, 17, -0.3, 1.2], [2.8, 5, 0.5, 0], [-2.9, -8, -0.4, 1.4]]) { const g = new THREE.Group(); g.position.set(x, t ? 0.22 : 0, z); g.rotation.set(0, r, t); this.world.add(g); this.box('madeira', 0, 0.42, 0, 2.2, 0.07, 0.4, 0, '#7a5636', g); this.box('madeira', 0, 0.62, -0.2, 2.2, 0.4, 0.05, 0, '#7a5636', g); for (const e of [-0.9, 0.9]) this.box('madeira', e, 0, 0, 0.08, 0.42, 0.38, 0, '#5d4028', g); this.block(x, z, 2.2, 0.5, r); }
+    for (const [x, z, i, r] of [[1.2, 10, 0, 0.6], [-1.6, 7, 1, 2.2], [2.2, -1, 2, 4], [-2, -13, 0, 1], [-8, 9, 1, 3], [8, -9, 2, 5]]) put(this, 'ramos', `r${i}`, x, 0.04, z, r, 1.4);
   }
   /** nervura ogival entre dois pontos */
   private rib(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, rise: number, r: number): void {
@@ -105,6 +123,7 @@ export class Nave extends Place {
 
   protected *play(): Script {
     const T = 'TOMÁS', I = 'INÊS';
+    this.pack = [];
     this.host.arm(['flamethrower', 'axe', 'shotgun'], { flamethrower: [70, 100], shotgun: [6, 12] });
     const ines = this.npc('ines', -1.9, -26.8, 0.3); ines.crouch = true;
     this.spawnPickup('n1', 'medkit', 'estojo médico', -8, 20); this.spawnPickup('n5', 'medkit', 'estojo médico', -8.2, 2); this.spawnPickup('n2', 'ammo_shotgun', 'cartuchos', 8, 19); this.spawnPickup('n3', 'ammo_fuel', 'combustível', 8, -18); this.spawnPickup('n4', 'medkit', 'estojo médico', 8.2, 6);
@@ -155,13 +174,13 @@ export class Nave extends Place {
     this.choice = { a: 'Pousar a mão na válvula', b: 'Aceitar a pistola' };
     this.goal('A válvula ou a pistola', { x: 0.2, z: -26.4 });
     let pick: 'tomas' | 'ines' | null = null;
-    this.offer({ x: 1.1, z: -27.4 }, 'Pousar a mão na válvula', () => { pick = 'tomas'; }, { r: 1.45, hold: 1.4, when: () => !pick });
+    this.offer({ x: 1.1, z: -27.4 }, 'Pousar a mão na válvula', () => { pick = 'tomas'; }, { r: 1.7, hold: 1.4, when: () => !pick });
     this.offer({ x: -1.5, z: -25.9 }, 'Aceitar a pistola', () => { pick = 'ines'; }, { r: 1.35, hold: 1.4, when: () => !pick });
     yield () => !!pick;
     this.choice = null; this.goal('');
     this.ctx.save.ending = pick; this.ctx.persist();
     gun.visible = false; storyAudio.clank(0.6);
-    if (pick === 'tomas') { this.say(T, 'Vai tu. Esta mão já não sente nada.', 3.4); this.say(I, 'A lancha soltou-se. Está na base da torre. Tomás...', 3.6); this.say(T, 'Noventa segundos. Corre.', 2.4); } else { this.say(I, 'Eu sei quando ela canta. Tu não.', 3); this.say(T, 'Inês.', 1.4); this.say(I, 'A lancha soltou-se. Está na base da torre. Noventa segundos, mano.', 4.2); }
+    if (pick === 'tomas') { this.say(T, 'Vai tu. Esta mão já não sente nada.', 3.4); this.say(I, 'O barqueiro largou às quatro e quinze. A lancha da base da torre ainda pega. Tomás...', 3.6); this.say(T, 'Noventa segundos. Corre.', 2.4); } else { this.say(I, 'Eu sei quando ela canta. Tu não.', 3); this.say(T, 'Inês.', 1.4); this.say(I, 'O barqueiro já largou. Há uma lancha na base da torre. Noventa segundos, mano.', 4.2); }
     yield* this.film({ from: [0.9, 1.35, -26.9], to: [0.55, 1.25, -27.3], look: [0, 1.12, -28.1], time: 5, fov: 34 });
     yield () => !this.talking;
     this.cut('relampago');

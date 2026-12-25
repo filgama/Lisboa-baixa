@@ -22,6 +22,7 @@ export type BodyFile = ModelFile<BodyMeta>;
 export type GunId = Exclude<WeaponId, 'knife'>;
 
 interface Entry<M> { file: ModelFile<M>; maps: BodyMaps }
+const props = new Map<string, ModelFile<object>>(), propMats = new Map<string, THREE.MeshStandardMaterial>();
 const bodies = new Map<string, Entry<BodyMeta>>(), guns = new Map<string, Entry<object>>();
 
 function texture(url: string, colour: boolean): Promise<THREE.Texture> {
@@ -37,13 +38,46 @@ function texture(url: string, colour: boolean): Promise<THREE.Texture> {
 let loading: Promise<void> | null = null;
 export function loadLibrary(): Promise<void> {
   return (loading ??= (async () => {
-    const { BODIES, GUNS } = await import('./data');
+    const { BODIES, GUNS, PROPS } = await import('./data');
+    const scenery = Object.entries(PROPS).map(async ([id, d]) => {
+      const [map, normalMap] = await Promise.all([texture(d.albedo, true), d.normal ? texture(d.normal, false) : null]), q = LOOK[id as PropId];
+      const m = new THREE.MeshStandardMaterial({ map, normalMap, roughness: q[0], metalness: q[1], ...(id === 'hera' ? { alphaTest: 0.4, side: THREE.DoubleSide } : {}) });
+      m.userData.keep = true;
+      props.set(id, d.read()); propMats.set(id, m);
+    });
     const fill = <M,>(from: Record<string, { read: () => ModelFile<M>; albedo: string; normal: string }>, to: Map<string, Entry<M>>) => Object.entries(from).map(async ([id, d]) => {
       const [albedo, normal] = await Promise.all([texture(d.albedo, true), texture(d.normal, false)]);
       to.set(id, { file: d.read(), maps: { albedo, normal } });
     });
-    await Promise.all([...fill(BODIES, bodies), ...fill(GUNS, guns)]);
+    await Promise.all([...fill(BODIES, bodies), ...fill(GUNS, guns), ...scenery]);
   })().catch((e) => { loading = null; throw e; }));
+}
+/** adereços do cenário: rugosidade e metal de cada um */
+export type PropId = 'carmo' | 'hera' | 'radio' | 'relogio' | 'cogumelo' | 'lampada' | 'candeeiro' | 'ramos' | 'boia';
+const LOOK: Record<PropId, [number, number]> = { carmo: [0.8, 0], hera: [0.55, 0], radio: [0.6, 0.1], relogio: [0.3, 0.5], cogumelo: [0.6, 0], lampada: [0.45, 0.6], candeeiro: [0.45, 0.6], ramos: [0.75, 0], boia: [0.5, 0] };
+const propGeos = new Map<string, THREE.BufferGeometry>();
+/** geometria e material de um adereço, partilhados; nulo sem modelos carregados (testes) */
+export function prop(id: PropId, part = 'hi'): { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } | null {
+  const f = props.get(id), mat = propMats.get(id), p = f?.parts[part];
+  if (!p || !mat) return null;
+  let g = propGeos.get(`${id}.${part}`);
+  if (!g) {
+    g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
+    g.setIndex(new THREE.BufferAttribute(p.idx as Uint32Array, 1));
+    g.userData.keep = true;
+    propGeos.set(`${id}.${part}`, g);
+  }
+  return { geo: g, mat };
+}
+export function propMesh(id: PropId, part = 'hi', mat?: THREE.Material): THREE.Mesh | null {
+  const p = prop(id, part);
+  if (!p) return null;
+  const m = new THREE.Mesh(p.geo, mat ?? p.mat);
+  m.castShadow = m.receiveShadow = true;
+  return m;
 }
 function need<M>(from: Map<string, Entry<M>>, id: string): Entry<M> {
   const b = from.get(id);

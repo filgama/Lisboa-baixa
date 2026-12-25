@@ -16,7 +16,7 @@ const part = (place: PlaceId, hour: string, hero: Hero = 'tomas'): Part => ({ pl
 export const CHAPTERS: Chapter[] = [
   { n: 1, hour: '04:11', line: 'ferro', title: 'Elevador de Santa Justa', parts: [part('elevador1', '04:11')] },
   { n: 2, hour: '22:17', line: 'agua', title: 'Cais das Colunas', parts: [part('cais', '22:17')] },
-  { n: 3, hour: '23:40', line: 'agua', title: 'Terreiro do Paço', parts: [part('terreiro', '23:40'), part('relogio', '23:58')] },
+  { n: 3, hour: '22:31', line: 'agua', title: 'Terreiro do Paço', parts: [part('terreiro', '22:31'), part('relogio', '23:58')] },
   { n: 4, hour: '03:17', line: 'subsolo', title: 'Galerias Romanas', parts: [part('galerias', '03:17', 'ines')] },
   { n: 5, hour: '04:12', line: 'ferro', title: 'Elevador de Santa Justa', parts: [part('elevador2', '04:12')] },
   { n: 6, hour: '01:10', line: 'agua', title: 'Rua dos Correeiros, por dentro', parts: [part('pombalino', '01:10')] },

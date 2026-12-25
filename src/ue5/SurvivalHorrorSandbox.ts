@@ -390,9 +390,9 @@ export class SurvivalHorrorSandbox {
       this.rigs.set(p.hero, rig);
     }
     for (const [who, q] of this.rigs) q.root.visible = who === p.hero && this.phase !== 'title';
-    // a fita e a queimadura só existem depois das 04:08 e das 03:43
-    rig.tape.visible = p.line === 'ferro' || p.line === 'nave';
-    rig.burn.visible = rig.tape.visible || p.ctx.chapter === 10;
+    // o equipamento diz a hora: a fita vem do Terreiro, a queimadura dos cofres
+    rig.tape.visible = p.hero === 'tomas' && p.minute > 22;
+    rig.burn.visible = p.line === 'ferro' || p.line === 'nave' || p.ctx.chapter === 10;
     this.rig = rig;
     this.playerRoot = rig.root;
     this.flashlightHead = rig.flashlightHead;
@@ -432,6 +432,9 @@ export class SurvivalHorrorSandbox {
       rig: (who) => new Rig(self.textures, self.isSoftwareGl, new THREE.MeshStandardMaterial({ color: '#fffbf0', emissive: '#fff0cc', emissiveIntensity: 4 }), who),
       mine: () => self.rig ?? null,
       shot: () => self.shotsFired,
+      ammo: (w) => self.weapons[w],
+      hp: () => self.hp,
+      eye() { self.snapCameraImmediate(); const p = self.camera.position, d = self.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(p); return { from: [p.x, p.y, p.z], look: [d.x, d.y, d.z], fov: self.stage?.view.fov ?? 54 }; },
       gun(w) { const g = weaponGeometry(w); g.userData.keep = true; const m = new THREE.Mesh(g, organicMaterial(0.25, gunMaps(w))); m.castShadow = !self.isSoftwareGl; return m; },
     };
   }
@@ -743,9 +746,10 @@ export class SurvivalHorrorSandbox {
     if (!spec.isMelee) {
       if (wState.mag <= 0) {
         gameAudio.play('empty_click');
+        this.stage?.onDry();
         if (wState.reserve > 0) {
           this.triggerReload();
-        } else {
+        } else if (!this.stage?.clean) {
           this.showBanner(`Sem munição para ${spec.name}! Muda de arma ou procura caixas.`);
         }
         return;
@@ -790,6 +794,7 @@ export class SurvivalHorrorSandbox {
     // Alert nearby monsters to gunfire noise
     this.monsterSystem.alertMonstersInRadius(this.playerPos.x, this.playerPos.z, spec.noiseRadius);
     this.stage?.onShot(weaponId);
+    if (this.stage?.closed && !spec.isMelee) storyAudio.ring();
 
     // Hit resolution
     let anyHit = false;
@@ -1287,7 +1292,9 @@ export class SurvivalHorrorSandbox {
       if (this.story.finished) { this.story.finished = false; this.completeMissionVictory(); }
       const p = this.story.place, h = clockHands(p.minute), sunk = Math.min(1, this.depth / 1.6);
       if (isPlaying) storyAudio.update(dt, Math.min(1, p.dread + sunk * 0.4 + Math.min(0.5, this.monsterSystem.monsters.filter((m) => m.alerted && m.state !== 'ko').length * 0.09)), this.hp, p.mask);
-      this.rig.watchHands.forEach((o, i) => { o.rotation.z = -(i ? h.minute : h.hour); });
+      this.rig.watchHands.forEach((o, i) => { o.rotation.z = -(i === 2 ? Math.floor((p.minute * 60) % 60) * Math.PI / 30 : i ? h.minute : h.hour); });
+      this.rig.carry(p.pack ?? this.owned, p.barehands ? null : this.activeWeapon);
+      this.rig.slide(this.weapons.pistol.mag <= 0 && this.reloadTimer <= 0);
     }
     if ((this.streetTimer -= dt) <= 0) {
       this.streetTimer = 0.5;
@@ -1350,12 +1357,16 @@ export class SurvivalHorrorSandbox {
         if (stage && !this.crouching && (this.sprinting || this.depth > 0.03)) this.monsterSystem.alertMonstersInRadius(this.playerPos.x, this.playerPos.z, (this.sprinting ? 7 : 3.4) * wadeNow.noise * (stage.sky ? 0.6 : 1));
       }
     }
+    if (stage && isPlaying && this.depth > 0.12 && !stage.locked) {
+      const c = stage.current(this.playerPos.x, this.playerPos.z);
+      if (c[0] || c[1]) { const r = stage.slide(this.playerPos.x, this.playerPos.z, c[0] * simDt, c[1] * simDt, 0.36); this.playerPos.x = r.x; this.playerPos.z = r.z; }
+    }
     this.rig.pose({
       walkPhase: this.walkPhase, moving: this.isMoving, backwards: this.backwards, sprinting: this.sprinting, crouching: this.crouching,
       aiming: this.aiming || this.fireCooldownTimer > 0.02 && !WEAPON_SPECS[this.activeWeapon].isMelee && !this.sprinting,
       weapon: this.activeWeapon, melee: this.meleeSwingTimer > 0 ? this.meleeWeapon : null, meleeT: 1 - this.meleeSwingTimer / MELEE_TIME[this.meleeWeapon],
       recoil: this.recoilKick, reload: this.reloadDuration > 0 ? 1 - this.reloadTimer / this.reloadDuration : 0,
-      pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime,
+      pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime, wrist: stage?.wrist,
     }, dt);
     if (this.muzzleFlashTimer > 0) {
       this.rig.muzzle.getWorldPosition(this.muzzleFlashMesh.position);
@@ -1769,7 +1780,7 @@ export class SurvivalHorrorSandbox {
     }
 
     if (this.phase !== 'playing') return;
-    if (this.stage?.cine && !e.repeat && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { e.preventDefault(); this.stage.skip(); return; }
+    if (this.stage && (this.stage.cine || this.stage.veil !== 'none') && !e.repeat && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { e.preventDefault(); this.stage.skip(); return; }
 
     if (
       e.code === 'Space' ||

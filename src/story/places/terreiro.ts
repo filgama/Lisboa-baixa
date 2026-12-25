@@ -3,14 +3,16 @@ import * as THREE from 'three';
 import { city, nightSky, rain, type City } from '../city';
 import { Place, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
-import { bags, cot, crate, tent } from './props';
+import { bags, cobbles, cot, crate, hera, many, put, root, tent, tram, type Spray } from './props';
 
 export class Terreiro extends Place {
   spawn = { x: 0, z: 44, yaw: Math.PI };
   private readonly town: City;
   private readonly key: THREE.Group;
-  /** a porta do Arco, em coordenadas do lugar */
+  /** centro do Arco, em coordenadas do lugar; a rua fica para lá, em -z */
   private readonly door: [number, number];
+  private readonly strip = new THREE.Group();
+  private readonly rag = { x: 7.8, z: -39.6 };
   constructor(c: PlaceCtx) {
     super(c);
     this.cell = 1;
@@ -19,16 +21,18 @@ export class Terreiro extends Place {
     this.far = 800;
     this.ambient = 0.3;
     this.view.fov = 60;
+    this.clean = true;
+    // água das sarjetas a subir pela praça
+    this.water = 4.26; this.tideLine = 4.5;
     const nav = c.renderer || typeof document !== 'undefined';
     this.town = city(this, 43, 372, 210, { landmarks: true, reach: nav && !c.soft ? 60 : 0 });
     this.nodes.push(...this.town.segs);
     this.door = this.town.local(15.8, 284.2);
     const [dx, dz] = this.door, y = (x: number, z: number) => this.floor(x, z);
-    // barreira na frente de rio
-    for (let i = -20; i <= 20; i++) { const x = i * 3.4, z = 52; this.box('ferro', x, y(x, z) - 0.2, z, 3.3, 5.6, 0.22, 0, i % 2 ? '#8c9490' : '#7d8682'); this.bar('ferro', [x, y(x, z) + 4, z - 0.1], [x, y(x, z), z - 3.4], 0.1, '#6d7370'); }
+    // a barreira, do lado de dentro, com a brecha por onde se entra
+    for (let i = -20; i <= 20; i++) { if (Math.abs(i) <= 2) continue; const x = i * 3.4, z = 52; this.box('ferro', x, y(x, z) - 0.2, z, 3.3, 5.6, 0.22, 0, i % 2 ? '#8c9490' : '#7d8682'); this.bar('ferro', [x, y(x, z) + 4, z - 0.1], [x, y(x, z), z - 3.4], 0.1, '#6d7370'); }
     this.seg(-70, 51.6, 70, 51.6);
-    for (const x of [-20, -8, 9, 22]) bags(this, x, y(x, 50), 50, 7, 4);
-    this.sign('PORTA 3', 0, y(0, 52) + 2.2, 51.82, 1.4, 0.4, Math.PI, '#d9b21c', '#14130e');
+    for (const x of [-20, 22]) bags(this, x, y(x, 50), 50, 7, 4);
     // triagem: tendas, macas, cadeiras em fila
     for (const [x, z, r] of [[-27, 20, 0.1], [-27, 11, 0], [-26, 2, -0.1], [22, 14, Math.PI], [23, 4, Math.PI]]) tent(this, x, y(x, z), z, 5, 5, r);
     for (const [x, z, r] of [[-28, 20.5, 0.1], [-26, 20, 0], [-28, 10.5, 0], [-26.2, 11.4, 0.25], [21.4, 14, 0], [23.6, 3.6, 0.1]]) cot(this, x, y(x, z), z, r);
@@ -37,8 +41,8 @@ export class Terreiro extends Place {
     this.solid('madeira', -26, y(-26, 2), 2, 1.8, 0.8, 0.8, 0, '#a98b62');
     this.sign('TRIAGEM', -26, y(-26, 4) + 2.35, 4.6, 2.6, 0.5, 0, '#1d5b3a');
     this.sign('AGUARDE A SUA VEZ', -18, y(-18, 24) + 1.5, 24, 1.8, 0.4, 0, '#ece7d6', '#28241c');
-    for (const [a, b] of [[[-12, 30], [12, 32]], [[-14, 6], [-14, 25]], [[12, 2], [14, 24]], [[dx - 7, dz + 9], [dx + 7, dz + 9]]]) { this.tape([a[0], y(a[0], a[1]) + 1.05, a[1]], [b[0], y(b[0], b[1]) + 1.05, b[1]]); for (const q of [a, b]) this.cyl('ferro', q[0], y(q[0], q[1]), q[1], 0.05, 1.2, '#c9a21c'); }
-    crate(this, -10, y(-10, 36), 36, 0.9, 0.2); crate(this, 13, y(13, 28), 28, 0.8, 0.6); crate(this, 8, y(8, -14), -14, 0.9, 1);
+    for (const [a, b] of [[[-12, 30], [12, 32]], [[-14, 6], [-14, 25]], [[14, -8], [15, 12]]]) { this.tape([a[0], y(a[0], a[1]) + 1.05, a[1]], [b[0], y(b[0], b[1]) + 1.05, b[1]]); for (const q of [a, b]) this.cyl('ferro', q[0], y(q[0], q[1]), q[1], 0.05, 1.2, '#c9a21c'); }
+    crate(this, -10, y(-10, 36), 36, 0.9, 0.2); crate(this, 13, y(13, 28), 28, 0.8, 0.6); crate(this, -8, y(-8, -52), -52, 0.9, 1);
     // projetores caídos a varrer a praça
     for (const [x, z, s] of [[10, 36, 1], [-9, 2, -1]]) {
       this.bar('ferro', [x, y(x, z) + 0.1, z], [x + s * 2.4, y(x, z) + 0.35, z - 0.6], 0.05, '#c9a21c');
@@ -47,42 +51,118 @@ export class Terreiro extends Place {
       this.tick((_, t) => l.target.position.set(l.position.x + Math.sin(t * 0.3 * s + z) * 16 - s * 12, 4.6, l.position.z - 18));
     }
     this.lamp(-26, y(-26, 3) + 2.1, 3, '#ffcf8a', 12, 12);
-    this.door3(dx, dz);
+    this.wild(dx, dz);
+    this.street(dx, dz);
     this.key = new THREE.Group();
     this.box('latao', 0, 0, 0, 0.05, 0.02, 0.2, 0, null, this.key); this.add('latao', new THREE.TorusGeometry(0.06, 0.014, 6, 14).rotateX(Math.PI / 2).translate(0, 0.01, -0.14), null, this.key);
-    this.key.position.set(-26, y(-26, 2) + 0.83, 2);
+    this.key.position.set(dx - 4.4, y(dx - 4.4, dz - 26) + 0.85, dz - 26);
     this.world.add(this.key);
     const flash = nightSky(this, { k: 1.2 });
     rain(this);
     this.hemi('#6b8c94', '#2a322e', 0.8);
+    this.sea(0, -18, 150, 150, { mirror: true, colour: '#0d1715' });
     // o relâmpago vem do rio: a sombra do cavalo cai na fachada norte
     this.lightning([-0.12, 0.32, 1], 4.2, 6, flash);
   }
   private readonly chair = this.paint('#2f5f8a', 0.6);
-  private door3(x: number, z: number): void {
-    const y = this.floor(x, z + 3);
-    this.box('madeira', x, y, z + 1, 1.5, 2.6, 0.14, 0, '#4d6a50');
-    this.arch('lioz', x, y - 0.05, z + 1, 1.5, 2, 3.2, 2.3, 0.35);
-    this.sign('SALA DO RELÓGIO', x, y + 2.95, z + 1.2, 1.5, 0.28, 0, '#e7dfc9', '#28241c');
+  /** a praça que a Convergência tomou: raízes, hera, micélio, cabos, o 28 atravessado */
+  private wild(dx: number, dz: number): void {
+    const y = (x: number, z: number) => this.floor(x, z), F = dz + 6.5;
+    for (const [i, q] of ([
+      [[-16, 30], [-9, 27], [-3, 24], [3, 27], [9, 23], [17, 25]], [[-14, 2], [-8, -3], [-1, -1], [5, -6], [12, -5], [20, -10]], [[-20, -22], [-12, -19], [-5, -24], [1, -20], [6, -24]],
+      [[-13, -62], [-8, -57], [-2, -60], [4, -55], [12, -58], [18, -54]], [[dx - 9, F + 2], [-7, -72], [-3, -66], [-4, -58], [-9, -50]], [[dx + 9, F + 2], [8, -74], [5, -68], [9, -61], [16, -57]], [[-3, F + 3], [-1, -76], [2, -70], [0, -63]],
+    ] as Array<Array<[number, number]>>).entries()) root(this, q.map(([x, z], k) => [x, y(x, z) + (k % 2 ? 0.24 : 0.02), z]), i < 3 ? 0.42 : 0.3, 20 + i);
+    for (const [x, z, k] of [[3, 25, 3], [-4, -2, 3], [-6, -22, 2.6], [2, -57, 3.4], [-5, -66, 3], [8, -66, 3], [0, -74, 2.6]]) cobbles(this, x, y(x, z), z, k, 60);
+    // colunas do Arco: hera até acima, cogumelos em prateleira
+    const caps: Spray[] = [];
+    for (const [i, c] of [-8.9, -5.6, 5.6, 8.9].entries()) for (const f of [1, -1]) {
+      const z = dz + f * 7.25, b = y(dx + c, z);
+      hera(this, dx + c, b + 0.2, z + f * 0.8, f > 0 ? 0 : Math.PI, 1.9, 13, 90, 50 + i * 3 + f);
+      for (const e of [-1, 1]) hera(this, dx + c + e * 0.7, b + 0.2, z, e * Math.PI / 2, 1.5, 9, 34, 70 + i * 3 + f + e);
+      for (let k = 0; k < 8; k++) { const a = (k * 2.4) % 6.283; caps.push([dx + c + Math.sin(a) * 0.62, b + 2.6 + k * 0.95, z + Math.cos(a) * 0.62, 0, a, 0, 1.3 + (k % 3) * 0.6]); }
+    }
+    many(this, 'cogumelo', 'hi', caps);
+    hera(this, dx, y(dx, F) + 9.4, F + 0.35, 0, 18, 6.5, 170, 91); for (const e of [-1, 1]) hera(this, dx + e * 4.05, y(dx, dz) + 0.1, dz, -e * Math.PI / 2, 12, 7.5, 130, 95 + e);
+    // fachadas norte, de cada lado do Arco
+    for (const e of [-1, 1]) for (const [x, w, h, n] of [[17, 12, 11, 170], [31, 14, 8, 130]]) hera(this, dx + e * x, y(dx + e * x, F), F - 0.9, 0, w, h, n, 100 + x + e);
+    // micélio cor de laranja a subir
+    for (const [x, z] of [[dx - 6.5, F + 1.6], [dx + 7.4, F + 1.7], [dx + 4.3, dz + 3], [-15, F + 1], [16, F + 0.8]]) this.growth(x, y(x, z), z, 1.1, 34, Math.round(x * 3 + 60));
+    for (const [x, z, t] of [[-7, 34, 0.02], [8, -14, 0.14], [-11, -44, -0.1], [13, -70, 0.05], [-13, -76, -0.22]]) { put(this, 'candeeiro', 'hi', x, y(x, z), z, 0, 1.15, 0, t); this.round(x, z, 0.25); }
+    for (const [x, z, k] of [[-4, 33, 0], [6, -9, 1], [-7, -36, 2], [4, -47, 0], [-3, -70, 1], [7, -78, 2]]) put(this, 'ramos', `r${k}`, x, y(x, z) + 0.05, z, x * 1.7, 1.5);
+    // o 28
+    tram(this, 10.5, y(10, -36) - 0.42, -36, 0.7 + Math.PI);
+    this.bar('ferro', [8.2, y(8, -39) + 0.2, -39.2], [this.rag.x, y(8, -39) + 1.35, this.rag.z], 0.03, '#7a4a2c');
+    const cloth = this.paint('#e0b81c', 0.6), g = new THREE.PlaneGeometry(0.62, 0.075, 10, 1), q = g.attributes.position;
+    this.strip.add(new THREE.Mesh(g, cloth)); this.strip.position.set(this.rag.x - 0.3, y(8, -39) + 1.3, this.rag.z); this.world.add(this.strip);
+    this.tick((_, t) => { for (let i = 0; i < q.count; i++) { const u = 0.31 - q.getX(i); q.setZ(i, Math.sin(u * 14 - t * 9) * 0.07 * u * 2); } q.needsUpdate = true; });
+    // catenária caída, ainda com corrente
+    const wire = this.paint('#0d0e0f', 0.5);
+    for (const l of [[[13, 9, -20], [11, 4.6, -30], [6, 4.4, -34], [-2, 4.35, -31], [-12, 4.5, -36]], [[-14, 8.4, -44], [-9, 5, -48], [-3, 4.5, -50], [3, 4.5, -47]], [[dx + 10, 15, F], [9, 7, -76], [4, 4.7, -73], [-1, 4.6, -75]]] as Array<Array<[number, number, number]>>) this.add(wire, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map((k) => new THREE.Vector3(...k))), 40, 0.024, 5));
+    const spark = this.lamp(-12, 4.9, -36, '#a8d0ff', 0, 12); let next = 2;
+    this.tick((dt) => { spark.intensity = Math.max(0, spark.intensity - dt * 160); if ((next -= dt) < 0) { next = 0.3 + Math.random() * 3.4; spark.intensity = 34; this.host.sparks(-12, 4.6, -36, 14, '#cfe6ff', 3); if (Math.hypot(this.player.x + 12, this.player.z + 36) < 26) storyAudio.sizzle(0.35); } });
+  }
+  /** para lá do Arco: posto de socorro, barricada e a porta da Sala do Relógio */
+  private street(dx: number, dz: number): void {
+    const y = (x: number, z: number) => this.floor(x, z), N = dz - 6.5, x = dx + 7.25;
+    this.box('madeira', x, y(x, N) - 0.05, N - 0.12, 1.4, 2.5, 0.14, 0, '#4d6a50');
+    for (const e of [-1, 1]) this.box('lioz', x + e * 0.76, y(x, N) - 0.05, N - 0.14, 0.14, 2.7, 0.26);
+    this.box('lioz', x, y(x, N) + 2.5, N - 0.14, 1.66, 0.2, 0.28);
+    this.sign('SALA DO RELÓGIO', x, y(x, N) + 2.95, N - 0.2, 1.5, 0.28, Math.PI, '#e7dfc9', '#28241c');
+    this.lamp(x, y(x, N) + 3.3, N - 1.2, '#ffcf8a', 9, 10);
+    const h = dz - 26; this.solid('madeira', dx - 4.4, y(dx - 4.4, h), h, 1.8, 0.8, 0.8, 0, '#a98b62'); this.lamp(dx - 4.4, y(dx, h) + 2.1, h, '#ffcf8a', 10, 11);
+    this.sign('POSTO DE SOCORRO', dx - 4.4, y(dx, h) + 2.3, h - 0.5, 1.9, 0.36, 0, '#1d5b3a');
+    for (const e of [-1, 1]) this.bar('ferro', [dx - 4.4 + e * 0.95, y(dx, h), h - 0.5], [dx - 4.4 + e * 0.95, y(dx, h) + 2.5, h - 0.5], 0.03, '#c4c8c4');
+    // barricadas nos cruzamentos e a meio da rua
+    for (const e of [-1, 1]) { for (let i = 0; i < 6; i++) this.box('ferro', dx + e * 24, y(dx, N) - 0.2, N - 1 - i * 3.3, 0.22, 4.6, 3.2, 0, i % 2 ? '#8c9490' : '#7d8682'); this.seg(dx + e * 23.6, N + 6, dx + e * 23.6, N - 22); }
+    for (let i = -5; i <= 5; i++) this.box('ferro', dx + i * 3.3, y(dx, N - 42) - 0.2, N - 42, 3.2, 4.8, 0.22, 0, i % 2 ? '#8c9490' : '#7d8682');
+    this.seg(dx - 24, N - 41.6, dx + 24, N - 41.6); bags(this, dx + 3, y(dx, N - 40), N - 40.4, 6, 4);
   }
   floor(x: number, z: number): number { return this.town ? this.town.floor(x, z) : 4; }
   protected *play(): Script {
-    const T = 'TOMÁS', [dx, dz] = this.door, h = this.floor(0, 0), at = this.nav.snap(dx, dz + 2.4, 0.5);
+    const T = 'TOMÁS', [dx, dz] = this.door, col = { x: dx + 5.6, z: dz + 10 }, rig = this.host.mine();
     this.host.arm(['pistol', 'axe'], { pistol: [7, 21] });
-    yield* this.film({ from: [-20, h + 1.2, 46], to: [-14, h + 1.6, 40], look: [6, h + 9, -40], time: 6, fov: 48 });
-    this.say(T, 'Aqui fizeram a triagem. As cadeiras ainda estão em fila.');
-    this.offer({ x: -17.7, z: 24 }, 'Ler a senha no chão', () => this.say(T, 'Senha 318. O mostrador parou na 317.'), { r: 2 });
-    this.spawnPickup('t1', 'ammo_pistol', 'balas de pistola', -9, 34); this.spawnPickup('t2', 'medkit', 'estojo médico', 22, 6); this.spawnPickup('t3', 'ammo_pistol', 'balas de pistola', 9, -12);
-    for (const [x, z] of [[-20, 6], [18, 18], [-6, 12], [6, -20]]) this.foe('runner', x, z);
-    const goal = this.nav.snap(-24.4, 3.4, 0.5);
-    yield* this.use(goal, 'Tirar a chave do gancho', { r: 2.2, goal: 'Procurar a chave do Arco no posto de triagem' });
+    if (rig) rig.tape.visible = false;
+    yield 2;
+    this.goalSpot = { x: 0, z: 30 };
+    yield () => this.player.z < 34;
+    // ninguém lhe mexeu: o rádio do peito acorda numa frequência antiga
+    storyAudio.static(1.4); if (rig?.radio) this.host.sparks(this.player.x, this.player.y + 1.35, this.player.z, 2, '#ff5a3a', 0.4);
+    this.say('INÊS, NO RÁDIO', '...três oito, sete um, dois... norte. Nove, zero oito... quatro zero... oeste.', 5.4);
+    yield 5.6;
+    storyAudio.static(0.8);
+    this.say('INÊS, NO RÁDIO', '...o Carmo. Repito: junto ao Carmo, a parede da... três oito, sete um...', 4.6);
+    yield 4.4;
+    storyAudio.dead();
+    // a fita no ferro do elétrico
+    let got = false;
+    const tie = () => { got = true; this.strip.visible = false; storyAudio.creak(0.3); if (rig) rig.tape.visible = true; };
+    this.offer({ x: this.rag.x - 0.8, z: this.rag.z - 0.6 }, 'Atar a fita à mochila', tie, { r: 2.6, hold: 0.8, when: () => !got });
+    this.goalSpot = { x: this.rag.x - 0.8, z: this.rag.z - 0.6 };
+    yield () => got || this.player.z < dz + 18;
+    this.goalSpot = col;
+    yield () => Math.hypot(this.player.x - dx, this.player.z - (dz + 12)) < 9;
+    if (!got) tie();
+    // mais dois centímetros sobre a calçada; as estacas de 1755 a ranger
+    const from = this.water; let k = 0; this.tick((dt) => { if (k < 1) { k = Math.min(1, k + dt / 4); this.water = from + k * 0.02; } });
+    storyAudio.creak(1.4); this.host.shake(0.25);
+    const p = this.player, h = this.floor(p.x, p.z);
+    yield* this.film({ from: [p.x - 1.5, h + 0.42, p.z - 2.6], to: [p.x - 1.2, h + 0.36, p.z - 2.1], look: [p.x + 0.6, h + 0.7, p.z + 6], lookTo: [p.x + 0.8, h + 0.5, p.z + 9], time: 4.4, fov: 44 });
+    storyAudio.creak(0.8);
+    yield* this.reach({ x: dx, z: dz - 9 }, 3);
+    this.banner = '04:17'; storyAudio.toll();
+    yield 5;
+    this.banner = null; this.clean = false;
+    this.spawnPickup('t1', 'ammo_pistol', 'balas de pistola', dx + 5, dz - 20); this.spawnPickup('t2', 'medkit', 'estojo médico', dx - 5.6, dz - 29); this.spawnPickup('t3', 'ammo_pistol', 'balas de pistola', dx + 2, dz - 38);
+    for (const [x, z] of [[dx - 3, dz - 40], [dx + 5, dz - 34]]) this.foe('runner', x, z, true);
+    const at = { x: dx + 7.25, z: dz - 9.4 }, hook = this.nav.snap(dx - 4.4, dz - 24.6, 0.5);
+    this.say(T, 'Sala do Relógio. Se há vista para tudo, é dali.');
+    yield* this.use(hook, 'Tirar a chave do gancho', { r: 2.2, goal: 'Procurar a chave do Arco no posto de socorro' });
     this.key.visible = false; storyAudio.clank(0.4);
-    this.say(T, 'Chave do relógio. Se há vista para tudo, é dali.');
     this.strike(1);
-    yield 1.6;
-    for (const [x, z] of [[-14, -14], [12, -22], [0, 26], [-4, -16]]) this.foe('runner', x, z, true);
-    this.foe('spitter', 9, -8, true);
-    yield* this.use(at, 'Abrir a porta do Arco', { r: 2.4, hold: 1.4, goal: 'Atravessar a praça até à porta do Arco' });
+    yield 1.2;
+    for (const [x, z] of [[dx - 16, dz - 12], [dx + 16, dz - 14], [dx + 2, dz - 44], [dx - 6, dz - 42]]) this.foe('runner', x, z, true);
+    this.foe('spitter', dx + 1, dz + 2, true);
+    yield* this.use(at, 'Abrir a porta do Arco', { r: 2.2, hold: 1.4, goal: 'Voltar à porta do Arco' });
     storyAudio.clank(1.2);
     this.cut('tranca');
   }

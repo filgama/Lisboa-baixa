@@ -19,7 +19,10 @@ export interface StoryHud {
   mag: { left: number; size: number; reserve: number } | null;
   mask: boolean;
   dark: number;
-  fade: 'none' | 'black' | 'white' | 'slow';
+  fade: 'none' | 'black' | 'white' | 'slow' | 'cut';
+  clean: boolean;
+  plate: string | null;
+  banner: string | null;
   hold: number;
   timer: number | null;
   choice: { a: string; b: string } | null;
@@ -39,6 +42,10 @@ const CUTS: Record<Cut, { fade: StoryHud['fade']; out: number; black: number; so
   eco: { fade: 'black', out: 0.35, black: 0.7, sound: () => storyAudio.thunder(0.7) },
   tranca: { fade: 'black', out: 0.12, black: 0.5, sound: () => storyAudio.clank(1.6) },
   escuro: { fade: 'black', out: 0.1, black: 1.4, sound: () => {} },
+  /** o clarão com que o prólogo se cala */
+  calar: { fade: 'white', out: 0.22, black: 0.1, sound: () => {} },
+  /** passa-se de um lado para o outro a andar */
+  passo: { fade: 'black', out: 0.35, black: 0.05, sound: () => {} },
   silencio: { fade: 'black', out: 0.05, black: 2, sound: () => storyAudio.hush(2) },
   subida: { fade: 'black', out: 0.6, black: 0.4, sound: () => storyAudio.motor(true) },
   explosao: { fade: 'white', out: 0.5, black: 0.3, sound: () => storyAudio.blast() },
@@ -72,7 +79,7 @@ export class Director {
   load(card = true): void {
     const { chapter, part } = this.save, id = CHAPTERS[chapter].parts[part].place;
     this.open(PLACES[id](this.full(chapter, part)));
-    this.cardT = card && part === 0 ? 4.6 : 0;
+    this.cardT = card && part === 0 && !this.place.clean ? 4.6 : 0;
   }
   private open(p: Place): void {
     this.finished = false;
@@ -111,7 +118,7 @@ export class Director {
     const p = this.place, c = CHAPTERS[this.save.chapter];
     return {
       ...x, chapter: this.save.chapter, line: p.line, card: this.cardT > 0 ? { hour: c.hour, line: LINE_NAMES[c.line], title: c.title } : null,
-      subtitle: p.subtitle, minute: p.minute, clock: clockText(p.minute), goal: p.goalText, broken: p.hero === 'ines', mask: p.mask, dark: p.dark, fade: this.fade, hold: p.hold, timer: p.timer, choice: p.choice, film: !!p.cine, help: this.save.help,
+      subtitle: p.subtitle, minute: p.minute, clock: clockText(p.minute), goal: p.goalText, broken: p.hero === 'ines', mask: p.mask, dark: p.dark, fade: this.fade !== 'none' ? this.fade : p.veil, clean: p.clean, plate: p.plate, banner: p.banner, hold: p.hold, timer: p.timer, choice: p.choice, film: !!p.cine, help: this.save.help,
     };
   }
 }

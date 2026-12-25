@@ -3,17 +3,17 @@ import * as THREE from 'three';
 import { city, nightSky, rain } from '../city';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
-import { bags, crate, launch } from './props';
+import { bags, cobbles, crate, hera, launch, put, root, tram } from './props';
 
 const LAND = 3.4;
 export class Cais extends Place {
-  spawn = { x: 0.6, z: 15.8, yaw: Math.PI };
+  spawn = { x: 0.6, z: 17.9, yaw: Math.PI };
   private readonly boat = new THREE.Group();
-  private readonly ropes: THREE.Line;
   private loose = 0;
   constructor(c: PlaceCtx) {
     super(c);
-    this.startWeapons = ['pistol'];
+    this.startWeapons = ['pistol', 'axe'];
+    this.clean = true;
     this.fog = ['#0e191b', 0.016];
     this.far = 700;
     this.ambient = 0.3;
@@ -46,16 +46,24 @@ export class Cais extends Place {
     for (let i = 0; i < 260; i++) { const z = 7 + R() * 12, x = (R() - 0.5) * 16.4, y = this.floor(x, z); if (y > 2.6) continue; if (R() < 0.55) this.add('lodo', new THREE.SphereGeometry(0.03 + R() * 0.05, 5, 4).scale(1, 0.6, 1).translate(x, y + 0.01, z), '#c9c4ae'); else { const h = 0.1 + R() * 0.3; this.add('lodo', new THREE.PlaneGeometry(0.05, h, 1, 3).rotateX(-1.2 + R() * 0.5).rotateY(R() * 6).translate(x, y + 0.04, z), '#7fa04a'); } }
     // argolas
     for (const s of [-1, 1]) { this.add('ferro', new THREE.TorusGeometry(0.2, 0.035, 8, 20).rotateY(Math.PI / 2).translate(s * 8.36, 2.7, 9.6), '#8a6a4a'); this.add('ferro', new THREE.SphereGeometry(0.07, 8, 6).translate(s * 8.38, 2.9, 9.6), '#8a6a4a'); }
-    // barreira: chapa de aço, escoras, sacos, porta
-    for (let i = -11; i <= 11; i++) { if (i === 0) continue; const x = i * 3.4; this.box('ferro', x, LAND, -13, 3.3, 5.4, 0.22, 0, i % 2 ? '#8c9490' : '#7d8682'); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f'); }
-    this.box('ferro', 0, LAND + 2.6, -13, 3.4, 2.8, 0.22, 0, '#8c9490');
-    this.box('ferro', 0, LAND, -12.95, 1.9, 2.55, 0.16, 0, '#a08a3a');
-    this.sign('ZONA DE QUARENTENA\nNÃO ATRAVESSAR', 0, LAND + 3.6, -12.83, 2.8, 0.9, 0, '#d9b21c', '#14130e');
-    this.sign('PORTA 3', 0, LAND + 2.05, -12.84, 0.9, 0.28, 0, '#d9b21c', '#14130e');
-    this.seg(-45, -12.7, 45, -12.7);
-    for (const [x, w] of [[-6, 7], [6.4, 7], [-16, 8], [17, 8]]) bags(this, x, LAND, -11.6, w, 4);
-    crate(this, 4.4, LAND, -8.6, 0.9, 0.3); crate(this, 5.2, LAND, -7.9, 0.7, 0.8); crate(this, -7.6, LAND, -3.4, 0.8, 0.5);
-    this.solid('madeira', -3.2, LAND, 1.6, 1.8, 0.45, 0.45, 0.1, '#8d6a42');
+    // barreira da quarentena: o rio já levou o meio, e pela brecha vê-se a praça
+    for (let i = -11; i <= 11; i++) {
+      const x = i * 3.4, c = i % 2 ? '#8c9490' : '#7d8682';
+      if (Math.abs(i) <= 2) { this.add('ferro', new THREE.BoxGeometry(3.2, 0.12, 5.2).rotateX(0.05 + (i & 1) * 0.06).rotateY(i * 0.31).translate(x * 1.25, LAND + 0.16, -14.5 - Math.abs(i) * 0.8), c); continue; }
+      this.box('ferro', x, LAND, -13, 3.3, 5.4, 0.22, 0, c); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
+    }
+    this.sign('ZONA DE QUARENTENA\nNÃO ATRAVESSAR', 11.9, LAND + 3.6, -12.83, 2.8, 0.9, 0, '#d9b21c', '#14130e');
+    this.seg(-45, -12.7, -8.6, -12.7); this.seg(8.6, -12.7, 45, -12.7); this.seg(-8.6, -12.7, -8.6, -29); this.seg(8.6, -12.7, 8.6, -29); this.seg(-8.6, -29, 8.6, -29);
+    for (const [x, w] of [[-13, 7], [13.4, 7], [-22, 8], [23, 8]]) bags(this, x, LAND, -11.6, w, 4);
+    root(this, [[-8, LAND - 0.1, -19], [-4, LAND + 0.25, -14], [1, LAND + 0.05, -10], [6, LAND + 0.3, -7], [13, LAND - 0.1, -6]], 0.3); root(this, [[4, LAND - 0.2, -22], [2, LAND + 0.22, -17], [-3, LAND + 0.1, -11], [-10, LAND - 0.1, -8]], 0.22, 8);
+    cobbles(this, 0, LAND, -10.5, 4.5, 90);
+    for (const s of [-1, 1]) hera(this, s * 6.2, this.floor(6.2, 13.6) + 0.7, 13.6, s > 0 ? -1.2 : 1.2, 1.1, 5, 26, 40 + s);
+    put(this, 'boia', 'hi', 8.2, 3.1, 9.6, -Math.PI / 2, 0.9);
+    for (const x of [-9.4, 9.4]) put(this, 'candeeiro', 'hi', x, LAND, 1.4, 0, 1.05);
+    put(this, 'ramos', 'r1', -4.6, LAND, -3.2, 0.7, 1.4); put(this, 'ramos', 'r2', 5.4, LAND, -1.4, 2.4, 1.3);
+    // o elétrico no lugar onde vai estar na praça
+    tram(this, 17.2, LAND + 0.5, -128, 0.7 + Math.PI, false);
+    crate(this, -7.6, LAND, -3.4, 0.8, 0.5);
     this.solid('madeira', 11, LAND, -4, 2.2, 0.45, 0.5, 1.2, '#8d6a42');
     this.tape([-7, LAND + 1, 3.8], [7, LAND + 1.1, 3.8]); this.tape([-8.6, LAND + 1, 4], [-12, LAND + 1.2, -8]);
     for (const x of [-7, 7]) this.cyl('ferro', x, LAND, 3.8, 0.05, 1.2, '#c9a21c');
@@ -66,24 +74,22 @@ export class Cais extends Place {
     // lancha
     this.boat.add(launch(this));
     this.boat.rotation.y = Math.PI;
-    this.float(this.boat, 0.4, 21.6, 0.1, 0.12);
-    const rope = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(13 * 3), 3));
-    this.ropes = new THREE.Line(rope, new THREE.LineBasicMaterial({ color: '#b9a57a' }));
-    this.ropes.visible = false; this.ropes.frustumCulled = false;
-    this.world.add(this.ropes);
+    this.boat.position.set(0.4, 0.1, 22.4); this.world.add(this.boat);
     if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { parent: q, ground: false, landmarks: true, follow: false, reach: 0 }); }
     const flash = nightSky(this, { k: 1.25 });
     rain(this, 3600);
     this.hemi('#53727a', '#121a17', 0.55);
-    this.lamp(3.6, LAND + 3.4, -11.6, '#ffb05a', 16, 17);
-    this.box(this.glow('#ffb05a', 4), 3.6, LAND + 3.4, -12.7, 0.5, 0.2, 0.2);
+    this.lamp(-9.4, LAND + 3.4, 1.4, '#ffb05a', 12, 15);
     this.lightning([-0.7, 0.75, 0.9], 3.6, 7, flash);
-    this.gate('barco', [[-1.4, 17.9, 2.2, 17.9]]);
-    this.tick((dt) => {
-      if (this.loose > 0) { this.loose += dt; this.boat.position.x -= this.loose * 0.9; this.boat.position.z += this.loose * 1.5; this.boat.rotation.y += this.loose * 0.06; }
-      if (this.ropes.visible) { const p = this.ropes.geometry.attributes.position, a = [8.3, 2.55, 9.6], b = [this.boat.position.x + 0.3, this.boat.position.y + 0.8, this.boat.position.z - 3]; for (let i = 0; i < 13; i++) { const k = i / 12; p.setXYZ(i, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * 0.9, a[2] + (b[2] - a[2]) * k); } p.needsUpdate = true; }
+    this.tick((dt, t) => {
+      if (this.loose > 0) { this.loose += dt; const v = Math.min(5.5, this.loose * 1.3); this.boat.position.z += dt * v; this.boat.position.x -= dt * v * 0.12; this.boat.rotation.y = Math.min(this.boat.rotation.y + dt * 0.9, Math.PI * 2 - 0.12); this.boat.visible = this.boat.position.z < 95; }
+      this.boat.position.y = 0.1 + Math.sin(t * 1.4) * 0.07; this.boat.rotation.z = Math.sin(t * 1.1) * 0.05;
+      this.water = this.swell + Math.sin(t * 0.72) * 0.07;
     });
   }
+  private swell = 0;
+  /** a vazante puxa pelos tornozelos, de volta ao rio */
+  current(x: number, z: number): [number, number] { return z > 12 ? [Math.sin(this.time * 0.5 + x) * 0.12, 0.34 + Math.sin(this.time * 0.72) * 0.2] : [0, 0]; }
   private ferry(): void {
     const g = new THREE.Group(), white = this.paint('#c9ccc0', 0.6), or = this.paint('#a8481c', 0.6), h = new THREE.Shape();
     h.moveTo(-13, 0); h.quadraticCurveTo(-15.5, 1.5, -15.5, 3.2); h.lineTo(15.5, 3.2); h.quadraticCurveTo(15.5, 1.5, 13, 0); h.closePath();
@@ -100,32 +106,30 @@ export class Cais extends Place {
   }
   floor(x: number, z: number): number { return z < 5 || Math.abs(x) > 8.5 ? LAND : z > 19 ? -0.6 : Math.max(-0.6, LAND - 0.2 * Math.ceil((z - 5) / 0.7)); }
   protected *play(): Script {
-    const T = 'TOMÁS', I = 'INÊS, NO RÁDIO', argola = { x: 7.5, z: 9.6 };
-    yield* this.film({ from: [0.5, 2.1, 37], to: [0.5, 2.6, 27], look: [0, 4.4, 5], time: 6, fov: 40 });
-    this.host.arm(['pistol'], { pistol: [7, 14] });
-    this.say(T, 'Baixa-mar. O cais está a descoberto até à última pedra.');
-    yield* this.use(argola, 'Amarrar a lancha à argola', { r: 1.5, hold: 1.4 });
-    this.ropes.visible = true;
-    storyAudio.chain();
-    this.say(T, 'Aguenta aí. Volto antes da maré.');
-    yield* this.use({ x: -3.2, z: 1.6 }, 'Tirar o machado da caixa', { r: 1.7, goal: 'Procurar material nos caixotes' });
-    this.host.give('axe');
-    yield* this.use({ x: 4.4, z: -8.6 }, 'Ligar o rádio da quarentena', { r: 1.9, hold: 0.8 });
-    storyAudio.static(1.6);
-    this.say(I, 'Se alguém ouvir isto: não venham pela rua. Venham por cima.', 4.6);
-    this.say(I, 'Às quatro e dezassete isto acaba. Mano, se fores tu, traz a tua.', 5);
-    this.say(T, 'É a voz dela. É a gravação de sempre.', 3.4);
-    yield 3;
-    this.foe('runner', -13, -6, true); this.foe('runner', 14, -7, true);
-    yield 5;
-    this.foe('runner', -4, 6.5, true);
-    this.goal('Afastar os Espreitadores');
-    yield () => this.alive() === 0;
-    this.say(T, 'Pela porta três. Depois, a praça.');
-    yield* this.use({ x: 0, z: -12 }, 'Destrancar a porta da barreira', { r: 1.8, hold: 1.8 });
-    storyAudio.clank(1.3); storyAudio.creak();
-    this.loose = 0.01; this.ropes.visible = false;
-    yield* this.film({ from: [6.6, 3.2, 11.5], to: [6.2, 2.7, 13], look: [1, 0.8, 21], lookTo: [-3, 0.6, 26], time: 4.4, fov: 38 });
-    this.cut('corrente');
+    const B = 'BARQUEIRO, NO RÁDIO';
+    this.veil = 'cut'; this.frozen = true;
+    this.host.arm(['pistol', 'axe'], { pistol: [7, 21] });
+    this.host.lantern(false);
+    this.plate = 'A ÁGUA — 22:17';
+    this.hurry = false;
+    yield* this.pause(2);
+    this.plate = null; this.veil = 'none'; this.frozen = false;
+    this.loose = 0.01;
+    this.strike(1);
+    storyAudio.outboard(9);
+    let surf = 0.35; this.tick((dt) => { if ((surf -= dt) < 0) { surf = 2.6 + Math.random() * 2; storyAudio.wave(this.player.z > 6 ? 1 : 0.4); } });
+    // a primeira vez que a lanterna sobe, vê-se a hora
+    let up = false; const T0 = this.time;
+    yield 2.6;
+    storyAudio.static(0.5);
+    this.say(B, 'Às quatro e dezassete a preia-mar fecha a barra, Tomás.', 4);
+    this.say(B, 'Se não estiveres nestes degraus às quatro e quinze, eu largo sem ti.', 4.4);
+    let told = false;
+    yield () => { if (!told && this.time - T0 > 11.4) { told = true; storyAudio.static(1.3); } up = this.host.lantern() || this.host.aiming() || this.player.z < 11 || this.time - T0 > 40; if (told && !this.talking && !this.goalSpot) this.goalSpot = { x: 0, z: -20 }; return up && told && !this.talking; };
+    this.host.lantern(true);
+    yield 0.5;
+    yield* this.hours(2);
+    yield* this.reach({ x: 0, z: -20 }, 5);
+    this.cut('passo');
   }
 }
