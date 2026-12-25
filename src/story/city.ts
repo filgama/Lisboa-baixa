@@ -70,5 +70,33 @@ export function rain(p: Place, n = 4200): void {
   p.sky = true;
   if (typeof document === 'undefined') return;
   const f = buildRain(p.root as any, p.ctx.soft ? Math.round(n / 4) : n);
-  p.tick((_, t, v) => f(t, v.camera.position));
+  const drops = p.root.children[p.root.children.length - 1];
+  // debaixo de telha não chove
+  p.tick((_, t, v) => { f(t, v.camera.position); drops.visible = !p.indoors(v.player.x, v.player.z); });
+}
+
+/** abre buracos nas fachadas: nada da cidade se desenha dentro destas caixas */
+export function carve(town: City, boxes: Array<{ min: [number, number, number]; max: [number, number, number] }>): void {
+  if (typeof document === 'undefined' || !boxes.length) return;
+  const lo = boxes.map((b) => new THREE.Vector3(...b.min)), hi = boxes.map((b) => new THREE.Vector3(...b.max)), done = new Set<THREE.Material>(), n = boxes.length;
+  town.group.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (!m?.isMeshStandardMaterial || done.has(m)) return;
+    done.add(m);
+    const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.onBeforeCompile = (sh, r) => {
+      prev.call(m, sh, r);
+      sh.uniforms.furoA = { value: lo }; sh.uniforms.furoB = { value: hi };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFuro;').replace('#include <project_vertex>', `#include <project_vertex>
+        {vec4 q=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+        q=instanceMatrix*q;
+        #endif
+        vFuro=(modelMatrix*q).xyz;}`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vFuro;uniform vec3 furoA[${n}],furoB[${n}];`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nfor(int i=0;i<${n};i++)if(all(greaterThan(vFuro,furoA[i]))&&all(lessThan(vFuro,furoB[i])))discard;`);
+    };
+    m.customProgramCacheKey = () => `${key}furo${n}`;
+    m.needsUpdate = true;
+  });
 }

@@ -178,6 +178,8 @@ export abstract class Place implements Level {
   protected get host(): Host { return this.ctx.host; }
   protected get player(): THREE.Vector3 { return this.ctx.host.player; }
 
+  /** dentro de casa, num lugar ao ar livre */
+  indoors(_x: number, _z: number): boolean { return false; }
   /** fecha a construção: junta a geometria e calcula os caminhos */
   finish(): this {
     this.flush();

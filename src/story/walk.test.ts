@@ -76,3 +76,14 @@ test('o ecrã de título abre sem paredes nenhumas', async () => {
   const s = newSave(), host = { player: new THREE.Vector3(), foes: () => [] } as unknown as Host;
   assert.ok(new Titulo({ renderer: null, textures: null, data, soft: true, save: s, host, chapter: 0, part: 0, persist() {}, spawnPickup: () => () => {}, beacon: () => new THREE.Group() }).finish().nav);
 });
+test('entra-se nas quatro lojas da Rua do Ouro e o caminho continua livre', () => {
+  const s = newSave(), player = new THREE.Vector3(), got: Array<[number, number]> = [];
+  const host = { player, foes: () => [], arm() {}, shake() {}, turn() {}, hurt() {}, spawn() { return {}; } } as unknown as Host;
+  const p = PLACES.rua({ renderer: null, textures: null, data, soft: true, save: s, host, chapter: 10, part: 0, persist() {}, spawnPickup: () => (_id: string, _k: string, _l: string, x: number, z: number) => { got.push([x, z]); }, beacon: () => new THREE.Group() } as never).finish();
+  player.set(p.spawn.x, 0, p.spawn.z);
+  p.begin();
+  const view = { player, camera: { position: new THREE.Vector3() }, playing: true } as never;
+  for (let t = 0; t < 8 && got.length < 4; t += 0.05) p.update(0.05, t, view);
+  assert.equal(got.length, 4);
+  for (const [x, z] of got) { assert.ok(p.indoors(x, z)); assert.ok(p.nav.reachable(x, z), `loja em ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+});

@@ -1558,6 +1558,7 @@ export class SurvivalHorrorSandbox {
 
       this.stepSimulation(rawDt);
       this.renderer.render(this.scene, this.camera);
+      if (!this.isSoftwareGl) this.easeQuality(rawDt);
 
       if (this.isSoftwareGl) {
         this.afterDraw(tick);
@@ -1567,6 +1568,21 @@ export class SurvivalHorrorSandbox {
     };
     this.rafId = window.requestAnimationFrame(tick);
   }
+
+  /** se a imagem não acompanha, baixa a resolução e depois as sombras; nunca volta a subir, para não oscilar */
+  private easeQuality(dt: number): void {
+    // mudanças de lugar e separadores escondidos não contam
+    if (dt > 0.2 || document.hidden) { this.slowT = this.slowN = 0; return; }
+    this.slowT += dt; this.slowN++;
+    if (this.slowT < 2.5) return;
+    const fps = this.slowN / this.slowT, now = this.renderer.getPixelRatio();
+    this.slowT = this.slowN = 0;
+    if (fps > 40) return;
+    if (now > 0.76) this.renderer.setPixelRatio(Math.max(0.75, now * (fps < 24 ? 0.65 : 0.82)));
+    else if (this.renderer.shadowMap.enabled) { this.renderer.shadowMap.enabled = false; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach((q) => { q.needsUpdate = true; }); }); }
+  }
+  private slowT = 0;
+  private slowN = 0;
 
   private handleResize = (): void => {
     if (this.disposed || this.contextLost || this.renderer.getContext().isContextLost()) return;
