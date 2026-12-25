@@ -48,7 +48,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
   const tex = detail();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   mat.userData.u = u;
-  mat.customProgramCacheKey = () => 'organic-v4';
+  mat.customProgramCacheKey = () => 'organic-v7';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { tSkin: { value: tex.skin }, tFungus: { value: tex.fungus }, tCloth: { value: tex.cloth }, tBody: { value: maps.albedo }, tBodyN: { value: maps.normal } });
     s.vertexShader = s.vertexShader
@@ -61,7 +61,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         varying vec2 vSurf;varying vec3 vBP;varying vec3 vBN;varying vec2 vBU;
         uniform sampler2D tBody,tBodyN;vec3 gBody;float gOwn;
         uniform sampler2D tSkin,tFungus,tCloth;uniform float uFlash,uTele,uBurn,uWet;uniform vec3 uTeleColor;
-        float gLum;float gMat;
+        float gLum;float gMat;vec3 gHairT;
         vec3 tri(sampler2D t,vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=(w.x+w.y+w.z);return texture2D(t,p.zy).rgb*w.x+texture2D(t,p.xz).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}
         float is(float m){return clamp(1.-abs(gMat-m)*3.,0.,1.);}
         float hh(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}`
@@ -77,8 +77,9 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         if(is(5.)>0.){float g=sin(vBP.x*420.+sin(vBP.z*21.)*2.4+vBP.y*260.)*.5+.5;dt*=mix(1.,.74+.34*g,is(5.));}
         if(is(4.)>0.){vec3 g=tri(tCloth,vBP*5.5,bn);float wear=smoothstep(.30,.52,g.r);dt*=mix(1.,.55+.75*wear,is(4.));}
         gBody=texture2D(tBodyN,vBU).rgb;
-        gOwn=max(is(6.),is(7.));
-        dt=mix(dt,texture2D(tBody,vBU).rgb,gOwn);
+        gOwn=max(max(is(6.),is(7.)),is(8.));
+        vec4 own=texture2D(tBody,vBU);dt=mix(dt,own.rgb,gOwn);
+        if(is(8.)>.5&&own.a<.42)discard;
         if(is(7.)>.5){float cut=(vSurf.y-.5)*.25+(dot(tri(tCloth,vBP*9.,bn),vec3(.33))-.3)*.05;if(cut>0.)discard;dt*=mix(.45,1.,smoothstep(0.,-.012,cut));}
         gLum=mix(dot(dt,vec3(.33)),.5,gOwn);
         diffuseColor.rgb*=dt;
@@ -96,28 +97,34 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dd=dot(sx,r1);
         vec3 gg=sign(dd)*(bx*r1+by*r2);float amp=(.0042-.0034*is(1.)-.0022*is(2.))*clamp(1.6-length(vViewPosition)*.12,0.,1.);
         normal=normalize(abs(dd)*normal-gg*amp);
-        if(gOwn>.5){vec2 ux=dFdx(vBU),uy=dFdy(vBU);vec3 T=r1*ux.x+r2*uy.x,Bt=r1*ux.y+r2*uy.y;float mx=max(dot(T,T),dot(Bt,Bt));
+        gHairT=vec3(0.);
+        if(gOwn>.5){vec2 ux=dFdx(vBU),uy=dFdy(vBU);vec3 T=r1*ux.x+r2*uy.x,Bt=r1*ux.y+r2*uy.y;float mx=max(dot(T,T),dot(Bt,Bt));if(is(8.)>.5&&dot(T,T)>0.)gHairT=normalize(T);
         vec2 q=gBody.xy*2.-1.;q.y=-q.y;float iv=mx>0.?faceDirection*inversesqrt(mx):0.;normal=normalize(T*q.x*iv+Bt*q.y*iv+normal*sqrt(max(.05,1.-dot(q,q))));}
         {float q=dot(normal,normal);if(!(q>.5&&q<2.)||!(dot(vNormal,vNormal)>1e-6)){normal=normalize(vViewPosition);nonPerturbedNormal=normal;}}}`
       )
       // pele e fungo deixam passar luz; o contraluz desenha o recorte do corpo
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
-        float gSss=0.;vec3 gBlood=vec3(1.,.28,.16);
+        float gSss=0.;vec3 gHair=vec3(0.);vec3 gBlood=vec3(1.,.28,.16);
         void RE_Direct_Pele(const in IncidentLight L,const in vec3 P,const in vec3 N,const in vec3 V,const in vec3 C,const in PhysicalMaterial m,inout ReflectedLight o){
           RE_Direct_Physical(L,P,N,V,C,m,o);
+          if(dot(gHair,gHair)>.5){vec3 hv=normalize(L.direction+V);
+            float a=dot(normalize(gHair+N*.12),hv),b2=dot(normalize(gHair-N*.16),hv),lit=smoothstep(-.35,.7,dot(N,L.direction));
+            float s1=pow(sqrt(max(0.,1.-a*a)),90.),s2=pow(sqrt(max(0.,1.-b2*b2)),18.);
+            o.directSpecular+=L.color*lit*(s1*.045+s2*m.diffuseColor*.42);
+            o.directDiffuse+=L.color*m.diffuseColor*RECIPROCAL_PI*pow(saturate(dot(V,-L.direction)),6.)*1.6*(1.-uBurn);}
           float nl=dot(N,L.direction),rv=dot(N,V),nv=saturate(rv);
           float wrap=max(0.,pow(saturate((nl+.45)/1.45),2.)-saturate(nl));
           float thru=pow(saturate(dot(V,-normalize(L.direction+N*.35))),4.);
           o.directDiffuse+=L.color*m.diffuseColor*RECIPROCAL_PI*gBlood*gSss*(wrap*1.5+thru*1.1);
-          o.directSpecular+=L.color*pow(1.-nv,3.5)*smoothstep(-.15,.9,-dot(L.direction,V))*smoothstep(-.5,.3,nl)*smoothstep(.0,.14,rv)*.3*(1.-uBurn);
+          o.directSpecular+=L.color*(1.-.8*dot(gHair,gHair))*pow(1.-nv,3.5)*smoothstep(-.15,.9,-dot(L.direction,V))*smoothstep(-.5,.3,nl)*smoothstep(.0,.14,rv)*.3*(1.-uBurn);
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Pele`)
-      .replace('#include <lights_fragment_begin>', `{vec3 dc=diffuseColor.rgb;float red=smoothstep(.12,.4,(dc.r-dc.b)/max(dc.r,.02));
-        gSss=(max(is(0.),is(1.)*.9)+is(6.)*red*.8*(1.-metalnessFactor))*(1.-uBurn);gBlood=mix(vec3(1.,.28,.16),vec3(1.,.55,.18),is(1.));}
+      .replace('#include <lights_fragment_begin>', `gHair=gHairT;{vec3 dc=diffuseColor.rgb;float red=smoothstep(.12,.4,(dc.r-dc.b)/max(dc.r,.02));
+        gSss=(max(is(0.),is(1.)*.9)+is(6.)*step(.25,vSurf.y)*red*.8*(1.-metalnessFactor))*(1.-uBurn);gBlood=mix(vec3(1.,.28,.16),vec3(1.,.55,.18),is(1.));}
         #include <lights_fragment_begin>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        reflectedLight.indirectSpecular+=(irradiance+iblIrradiance)*pow(1.-saturate(dot(normal,geometryViewDir)),3.5)*smoothstep(.0,.14,dot(normal,geometryViewDir))*vec3(.8,.95,1.05)*.1;`)
+        reflectedLight.indirectSpecular+=(irradiance+iblIrradiance)*(1.-.8*is(8.))*pow(1.-saturate(dot(normal,geometryViewDir)),3.5)*smoothstep(.0,.14,dot(normal,geometryViewDir))*vec3(.8,.95,1.05)*.1;`)
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
