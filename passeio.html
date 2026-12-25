@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Baixa a pé</title>
+<meta name="claude:search" content="Passeio 3D em primeira pessoa pela Baixa de Lisboa, do Rossio ao Cais das Colunas, à altura de uma pessoa. Caminha-se com teclado, rato ou toque, segue-se um passeio guiado, muda-se a luz entre manhã, tarde e noite e consulta-se uma planta. Semelhante a um Street View modelado em 3D ou a um walking simulator, com placas de rua em azulejo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Marcellus&display=swap">
+<style>
+:root{color-scheme:light;--tile:#fbfaf5;--blue:#234a92;--ink:#1c2740;--red:#b8352a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#b9cfdb;color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0;cursor:grab}
+#stage:active{cursor:grabbing}
+.plate{background:var(--tile);border-radius:3px;box-shadow:inset 0 0 0 4px var(--tile),inset 0 0 0 6px var(--blue),0 2px 10px #0004}
+#name{position:fixed;left:16px;top:16px;padding:14px 24px 15px;max-width:calc(100vw - 172px);pointer-events:none;text-align:center;color:var(--blue)}
+h1{margin:0;font:400 clamp(20px,3.2vw,32px)/1.1 Marcellus,Georgia,serif;text-wrap:balance}
+#aka{margin:3px 0 0;font-size:15px;line-height:1.2}#aka:empty{display:none}
+#map{position:fixed;right:16px;top:16px;width:clamp(112px,17vw,184px);aspect-ratio:1;border-radius:50%;border:4px solid var(--tile);outline:2px solid var(--blue);box-shadow:0 2px 10px #0004;cursor:crosshair}
+#bar2{position:fixed;left:50%;bottom:16px;translate:-50% 0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:12px;width:max-content;max-width:calc(100vw - 32px)}
+button,select{font:600 15px/1 Figtree,system-ui,sans-serif;color:var(--blue);background:transparent;border:1px solid #234a9255;border-radius:3px;min-height:44px;padding:0 14px;cursor:pointer}
+select{font-size:16px;max-width:210px}
+button:hover,select:hover{background:#234a9214}
+button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+#tour{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#stage:focus-visible{outline:0}
+.set{display:flex}.set button{border-radius:0;margin-left:-1px}.set button:first-child{border-radius:3px 0 0 3px;margin:0}.set button:last-child{border-radius:0 3px 3px 0}
+details{position:fixed;right:16px;top:calc(clamp(112px,17vw,184px) + 34px);max-width:min(350px,calc(100vw - 32px));text-align:right}
+summary{display:inline-grid;place-items:center;list-style:none;min-height:44px;padding:0 16px;font-weight:600;font-size:15px;color:var(--blue);cursor:pointer}
+summary::-webkit-details-marker{display:none}
+#about{margin-top:6px;padding:18px 20px;text-align:left;font-size:15px;max-height:calc(100vh - 380px);min-height:180px;overflow:auto}
+#about p{margin:0 0 10px}#about p:last-child{margin:0}#about a{color:var(--blue)}
+#stick{display:none;position:fixed;left:18px;bottom:150px;width:112px;height:112px;border-radius:50%;background:#fbfaf566;border:2px solid var(--tile);touch-action:none;place-items:center}
+#stick i{width:46px;height:46px;border-radius:50%;background:var(--tile);box-shadow:inset 0 0 0 2px var(--blue)}
+@media(pointer:coarse){#stick{display:grid}}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;padding:16px;background:#d9b25a}
+#load div{padding:34px 44px;text-align:center;color:var(--blue);max-width:460px}
+#load h2{margin:0 0 6px;font:400 44px/1.05 Marcellus,Georgia,serif}#load p{margin:0 0 16px}
+progress{width:100%;height:8px;appearance:none;border:0;background:#234a9222}progress::-webkit-progress-bar{background:#234a9222}progress::-webkit-progress-value{background:var(--blue)}progress::-moz-progress-bar{background:var(--blue)}
+@media(max-width:700px){button,select{padding:0 10px}#bar2{padding:10px;gap:5px}#name{padding:12px 18px}}
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="Vista 3D da Baixa de Lisboa à altura de uma pessoa"></canvas>
+<div id="hud" hidden>
+  <div id="name" class="plate" aria-live="polite"><h1 id="street">Baixa de Lisboa</h1><p id="aka"></p></div>
+  <canvas id="map" width="368" height="368" role="img" aria-label="Planta com a sua posição. Clique para ir para esse ponto."></canvas>
+  <details><summary class="plate">Ajuda e fontes</summary><div id="about" class="plate">
+    <p><b>Andar:</b> W A S D. <b>Olhar:</b> arrastar, ou setas. <b>Correr:</b> Shift. Duplo clique prende o rato; Esc solta. Clique na planta para saltar para esse ponto.</p>
+    <p><b>De cima:</b> F liga e desliga, E sobe, Q desce. <b>Passeio:</b> T.</p>
+    <p><b>É real:</b> plantas dos edifícios, ruas, carris, árvores, nomes das lojas e cor dos telhados vista por satélite.</p>
+    <p><b>É aproximado:</b> o relevo, a altura dos pisos e o número de pisos onde falta no mapa.</p>
+    <p><b>É gerado:</b> janelas, sacadas, cores e cantarias, segundo a tipologia pombalina. Os monumentos são modelos simplificados.</p>
+    <p>© Colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). OrtoSat2023, <a href="https://www.dgterritorio.gov.pt/">Direção-Geral do Território</a>. Relevo: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>.</p>
+    <label><b>Detalhe</b> <select id="qual"><option value="leve">Leve</option><option value="media">Médio</option><option value="alta">Alto</option></select></label>
+  </div></details>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="bar2" class="plate">
+    <button id="tour" aria-pressed="false">Passeio guiado</button>
+    <select id="go" aria-label="Ir para"></select>
+    <span class="set" role="group" aria-label="Luz"><button data-light="manha">Manhã</button><button data-light="tarde">Tarde</button><button data-light="noite">Noite</button></span>
+    <button id="fly" aria-pressed="false">Ver de cima</button>
+  </div>
+</div>
+<div id="load"><div class="plate"><h2>Baixa a pé</h2><p id="msg">A carregar a planta da cidade</p><progress id="bar" max="1" value="0"></progress></div></div>
+<script type="module" src="/src/baixa/main.js"></script>
+</body>
+</html>

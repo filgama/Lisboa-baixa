@@ -1,0 +1,48 @@
+# Baixa sem luz
+
+Jogo de sobrevivência na terceira pessoa passado na Baixa de Lisboa. As ruas são as verdadeiras: o jogador vai do Rossio ao Cais das Colunas, devolve a luz ao bairro, tira a insulina de uma farmácia e enfrenta a Quimera no Terreiro do Paço.
+
+O repositório junta três coisas:
+
+| O quê | Onde |
+| --- | --- |
+| Jogo na Baixa (cenário principal) | `index.html`, `src/game/levels/baixa.ts` |
+| Hospital São Lázaro, o cenário do repositório `jogo-zombies` | `src/game/levels/hospital.ts` |
+| "Baixa a pé", passeio pela mesma cidade sem infetados | `passeio.html`, `src/baixa/` |
+
+## Correr
+
+```sh
+bun install
+bun run dev      # http://localhost:3000
+bun run test
+bun run lint
+bun run build    # versão estática em dist/
+```
+
+`?level=baixa` ou `?level=hospital` escolhe o cenário; `&autostart=1` salta o ecrã inicial.
+
+## Comandos
+
+WASD anda, Shift corre, C agacha, o rato aponta, o botão direito ou L faz mira, clique ou Espaço dispara, 1 a 6 troca de arma, V dá um golpe rápido, R recarrega, E interage, H cura e F liga a lanterna. No telemóvel aparecem controlos táteis.
+
+## O que é real e o que não é
+
+- **Medido:** plantas dos edifícios, nomes e traçado das ruas, praças, relevo e margem do rio. O número de pisos vem do OpenStreetMap quando existe.
+- **Aproximado:** alturas sem dados no mapa, cores e desenho das fachadas, que seguem regras do estilo pombalino. Os monumentos foram modelados à mão.
+- **Inventado:** montras, hera, carros abandonados, poças, infetados e a história.
+
+Os dados estão em `public/baixa.json` e são gerados por `tools/build_data.py`.
+
+## Fontes
+
+- Edifícios e ruas: © contribuidores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL.
+- Relevo: Terrain Tiles (Mapzen/AWS Open Data).
+- Imagem aérea usada para tirar cores: OrtoSat2023, Direção-Geral do Território.
+
+## Organização
+
+- `src/ue5/SurvivalHorrorSandbox.ts`: motor do jogo (câmara, combate, missão).
+- `src/game/`: regras, colisões e procura de caminho, com testes.
+- `src/ue5/creatures/`: sobrevivente, infetados e armas, gerados por código.
+- `src/baixa/`: cidade, monumentos, chão, céu e sinais de abandono.
