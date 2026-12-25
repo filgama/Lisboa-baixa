@@ -1,3 +1,4 @@
+import { CHANGES, CREDITS } from '../../ue5/models/credits';
 import React from 'react';
 import { BookOpen, Play } from 'lucide-react';
 import type { LevelId } from '../../game/levels/types';
@@ -132,6 +133,17 @@ export const TitleScreenOverlay: React.FC<TitleScreenOverlayProps> = ({
               Passear sem infetados
             </a>
           </div>
+          <details className="text-[13px] text-[#c2ced6]">
+            <summary className="cursor-pointer py-1 hover:text-white">Créditos dos modelos 3D</summary>
+            <ul className="mt-2 max-h-[26vh] overflow-y-auto space-y-1 pr-2">
+              {CREDITS.map((c) => (
+                <li key={c.url}>
+                  {c.use}: <a href={c.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{c.title}</a>, {c.author} ({c.licence})
+                </li>
+              ))}
+              <li>{CHANGES}</li>
+            </ul>
+          </details>
         </div>
       </div>
 

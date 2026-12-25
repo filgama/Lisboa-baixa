@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { WeaponId } from '../../game/gameRules';
 import { organicMaterial } from '../creatures/material';
+import { gunMaps } from '../models/library';
 import { weaponGeometry } from '../creatures/weapons';
 
 export type WorldPickupKind =
@@ -154,7 +155,7 @@ export function createPickupSpawner(
       );
       itemRoot.add(box, c1, c2);
     } else if (kind.startsWith('weapon_')) {
-      const gun = new THREE.Mesh(weaponGeometry(kind.slice(7) as WeaponId), organicMaterial(0.2));
+      const gun = new THREE.Mesh(weaponGeometry(kind.slice(7) as WeaponId), organicMaterial(0.2, gunMaps(kind.slice(7) as WeaponId)));
       gun.rotation.set(0.25, 0, 0);
       gun.position.set(0, 0.45, -0.3);
       gun.castShadow = true;

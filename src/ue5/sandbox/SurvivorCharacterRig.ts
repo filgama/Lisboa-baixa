@@ -5,6 +5,7 @@ import type { WeaponId } from '../../game/gameRules';
 import { B, makeSkeleton, solveArm } from '../creatures/biped';
 import { organicMaterial, organicU } from '../creatures/material';
 import { FIST_L, FIST_R, SURVIVOR_J, survivorGeometry } from '../creatures/survivor';
+import { bodyMaps, gunMaps } from '../models/library';
 import { MUZZLE, SUPPORT, weaponGeometry } from '../creatures/weapons';
 
 export interface FlashlightBeamUniforms {
@@ -46,7 +47,7 @@ export class SurvivorRig {
   readonly root = new THREE.Group();
   readonly flashlightHead = new THREE.Object3D();
   readonly muzzle = new THREE.Object3D();
-  readonly material = organicMaterial(0.55);
+  readonly material = organicMaterial(0.35, bodyMaps('survivor'));
   private readonly bones: THREE.Bone[];
   private readonly mesh: THREE.SkinnedMesh;
   private readonly held = new Map<WeaponId, THREE.Mesh>();
@@ -67,9 +68,9 @@ export class SurvivorRig {
   private readonly e = new THREE.Euler();
 
   constructor(textures: SandboxTextureBundle, soft: boolean, lensMat: THREE.Material) {
-    const { bones, skeleton } = makeSkeleton(SURVIVOR_J);
+    const body = survivorGeometry(soft), { bones, skeleton } = makeSkeleton(SURVIVOR_J);
     this.bones = bones;
-    this.mesh = new THREE.SkinnedMesh(survivorGeometry(soft), this.material);
+    this.mesh = new THREE.SkinnedMesh(body, this.material);
     this.mesh.add(bones[0]);
     this.mesh.bind(skeleton);
     this.mesh.castShadow = this.mesh.receiveShadow = !soft;
@@ -80,7 +81,7 @@ export class SurvivorRig {
     this.root.add(shadow);
 
     for (const id of ['pistol', 'shotgun', 'rifle', 'axe', 'flamethrower', 'knife'] as WeaponId[]) {
-      const m = new THREE.Mesh(weaponGeometry(id), organicMaterial(0.25));
+      const m = new THREE.Mesh(weaponGeometry(id), organicMaterial(0.25, gunMaps(id)));
       m.castShadow = !soft;
       m.visible = false;
       m.position.set(...FIST_R);

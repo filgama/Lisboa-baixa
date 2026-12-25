@@ -153,6 +153,9 @@ interface L2 extends Layer {
   p: P2[];
 }
 
+/** malha feita fora do jogo sobre a qual se esculpe */
+export interface Base { pos: Float32Array; nor: Float32Array; uv: Float32Array; col: Float32Array; srf: Float32Array; si: Uint8Array; sw: Float32Array; idx: ArrayLike<number> }
+
 export class Sculpture {
   private layers: L2[];
   readonly pos: number[] = [];
@@ -163,8 +166,42 @@ export class Sculpture {
   readonly sw: number[] = [];
   readonly idx: number[] = [];
 
-  constructor(layers: Layer[]) {
+  constructor(layers: Layer[], private readonly base?: Base) {
     this.layers = layers.map((l) => ({ ...l, p: l.prims.map(compile) }));
+    if (!base) return;
+    for (const k of ['pos', 'nor', 'col', 'srf', 'si', 'sw', 'idx'] as const) for (let i = 0; i < base[k].length; i++) this[k].push(base[k][i]);
+  }
+
+  /** primeira superfície da malha de base entre dois pontos (ou o vértice mais próximo do fim, se falhar) */
+  private stickMesh(b: Base, from: V3, to: V3): { p: V3; n: V3; bone: number } {
+    const d: V3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], P = b.pos, I = b.idx;
+    let best = 1.15, tri = -1, bu = 0, bv = 0;
+    for (let i = 0; i < I.length; i += 3) {
+      const a = I[i] * 3, e = I[i + 1] * 3, f = I[i + 2] * 3;
+      const e1x = P[e] - P[a], e1y = P[e + 1] - P[a + 1], e1z = P[e + 2] - P[a + 2], e2x = P[f] - P[a], e2y = P[f + 1] - P[a + 1], e2z = P[f + 2] - P[a + 2];
+      const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz;
+      if (Math.abs(det) < 1e-12) continue;
+      const sx = from[0] - P[a], sy = from[1] - P[a + 1], sz = from[2] - P[a + 2], u = (sx * px + sy * py + sz * pz) / det;
+      if (u < 0 || u > 1) continue;
+      const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
+      if (v < 0 || u + v > 1) continue;
+      const t = (e2x * qx + e2y * qy + e2z * qz) / det;
+      if (t > 0 && t < best) { best = t; tri = i; bu = u; bv = v; }
+    }
+    let ids: Array<[number, number]>;
+    if (tri >= 0) ids = [[I[tri], 1 - bu - bv], [I[tri + 1], bu], [I[tri + 2], bv]];
+    else {
+      let m = 1e9, k = 0;
+      const c: V3 = [from[0] + d[0] * 0.6, from[1] + d[1] * 0.6, from[2] + d[2] * 0.6];
+      for (let i = 0; i < P.length; i += 3) { const r = (P[i] - c[0]) ** 2 + (P[i + 1] - c[1]) ** 2 + (P[i + 2] - c[2]) ** 2; if (r < m) { m = r; k = i / 3; } }
+      ids = [[k, 1]];
+    }
+    const p: V3 = [0, 0, 0], n: V3 = [0, 0, 0];
+    for (const [i, w] of ids) for (let q = 0; q < 3; q++) { p[q] += P[i * 3 + q] * w; n[q] += b.nor[i * 3 + q] * w; }
+    let top = 0;
+    const k = ids.reduce((x, y) => (y[1] > x[1] ? y : x))[0];
+    for (let q = 1; q < 4; q++) if (b.sw[k * 4 + q] > b.sw[k * 4 + top]) top = q;
+    return { p, n: norm(n), bone: b.si[k * 4 + top] };
   }
 
   private evalLayer(l: L2, ps: P2[], x: number, y: number, z: number, detail: boolean): number {
@@ -199,6 +236,7 @@ export class Sculpture {
 
   /** procura a superfície ao longo de um segmento; devolve ponto, normal e osso */
   stick(from: V3, to: V3): { p: V3; n: V3; bone: number } {
+    if (this.base) return this.stickMesh(this.base, from, to);
     const all = this.layers.map((l) => l.p);
     const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
     const len = Math.hypot(dx, dy, dz) || 1;
@@ -383,20 +421,23 @@ export class Sculpture {
 
   /** pétala ou prateleira de fungo, ondulada na borda */
   petal(o: {
-    at: V3; dir: V3; up: V3; len: number; spread: number; curl?: number; ruffle?: number; waves?: number;
+    at: V3; dir: V3; up: V3; len: number; spread: number; curl?: number; ruffle?: number; waves?: number; thick?: number;
     inner: V3; outer: V3; bone: number; seed?: number; fine?: number;
   }): void {
     const d = norm(o.dir), s = norm(cross(o.up, d)), u = norm(cross(d, s));
     const R = rand((o.seed ?? 1) * 977 + 13), ph = R() * 6.28, ph2 = R() * 6.28, k = o.waves ?? 5, ruf = o.ruffle ?? 0.14;
     const fine = o.fine ?? 1;
-    this.sheet(Math.round(14 * fine), Math.round(6 * fine), o.bone, (a, v) => {
+    // folha carnuda: vai até à borda por cima e volta por baixo
+    const nv = Math.max(3, Math.round(5 * fine)), th = o.len * (o.thick ?? 0.13);
+    this.sheet(Math.round(16 * fine), nv + 2, o.bone, (a, w) => {
+      const j = Math.round(w * (nv + 2)), under = j > nv, v = under ? (j === nv + 1 ? 0.97 : 0) : j / nv;
       const t = (a - 0.5) * 2, ang = (t * o.spread) / 2;
-      const edge = 1 + 0.09 * Math.sin(t * k * 1.3 + ph) + 0.05 * Math.sin(t * k * 2.6 + ph2);
+      const lobe = Math.abs(Math.sin(t * k * 0.9 + ph)), edge = 0.86 + 0.2 * Math.sqrt(lobe) + 0.05 * Math.sin(t * k * 2.6 + ph2);
       const r = o.len * (0.06 + 0.94 * v) * edge * (0.75 + 0.25 * Math.cos(ang));
-      const h = o.len * ((o.curl ?? 0.3) * v * v + ruf * v * v * Math.sin(t * k + ph) + ruf * 0.35 * v ** 3 * Math.sin(t * k * 3.1 + ph2));
+      const h = o.len * ((o.curl ?? 0.3) * v * v + ruf * v * v * Math.sin(t * k + ph) + ruf * 0.55 * v ** 3 * Math.sin(t * k * 3.1 + ph2) + 0.05 * v * Math.sin(v * 13 + ph2)) - (under ? th * Math.sqrt(1 - v * v * 0.92) : 0);
       const p: V3 = [0, 1, 2].map((q) => o.at[q] + d[q] * Math.cos(ang) * r + s[q] * Math.sin(ang) * r + u[q] * h) as V3;
-      const e = smooth(0.15, 0.95, v), rib = 0.86 + 0.14 * Math.sin(t * 30 + Math.sin(v * 9) * 0.6), sh = (0.7 + 0.45 * smooth(0, 0.5, v)) * rib;
-      return { p, c: [0, 1, 2].map((q) => (o.inner[q] * (1 - e) + o.outer[q] * e) * sh) as V3, mat: 1, rough: 0.7 };
+      const e = smooth(0.1, 0.9, v), rib = 0.72 + 0.28 * Math.sin(t * 24 + Math.sin(v * 9) * 0.9), band = 0.8 + 0.2 * Math.sin(v * 17 + t * 3), sh = (0.55 + 0.6 * smooth(0, 0.7, v)) * rib * band * (under ? 0.6 : 1) * (v > 0.95 ? 1.2 : 1);
+      return { p, c: [0, 1, 2].map((q) => (o.inner[q] * (1 - e) + o.outer[q] * e) * sh) as V3, mat: 1, rough: 0.85 };
     });
   }
 
@@ -469,6 +510,9 @@ export class Sculpture {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    const uv = new Float32Array((this.pos.length / 3) * 2);
+    if (this.base) uv.set(this.base.uv);
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('aSurf', new THREE.Float32BufferAttribute(this.srf, 2));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));

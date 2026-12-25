@@ -4,6 +4,7 @@ import type { EnemyArchetype } from '../../game/gameRules';
 import type { Level } from '../../game/levels/types';
 import { gameAudio } from '../../game/gameAudio';
 import { B, makeSkeleton } from '../creatures/biped';
+import { bodyMaps } from '../models/library';
 import { creatureModel, type CreatureModel } from '../creatures/infected';
 import { organicMaterial, organicU, type OrganicUniforms } from '../creatures/material';
 import type { Flames } from './flames';
@@ -205,7 +206,8 @@ export class MonsterSystem {
 
   public spawnMonster(id: string, archetype: EnemyArchetype, x: number, z: number, startAlerted = false): MonsterEntity {
     const spec = STATS[archetype], model = creatureModel(archetype, this.isSoftwareGl);
-    const root = new THREE.Group(), { bones, skeleton } = makeSkeleton(model.J), material = organicMaterial(archetype === 'brute' || archetype === 'spitter' ? 0.75 : 0.5);
+    const root = new THREE.Group(), { bones, skeleton } = makeSkeleton(model.J), material = organicMaterial(archetype === 'brute' || archetype === 'spitter' ? 0.6 : 0.4, bodyMaps(archetype));
+    material.color.setScalar(0.72);
     const mesh = new THREE.SkinnedMesh(model.lo, material);
     mesh.add(bones[0]);
     mesh.bind(skeleton);

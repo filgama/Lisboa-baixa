@@ -40,9 +40,12 @@ Os dados estão em `public/baixa.json` e são gerados por `tools/build_data.py`.
 - Relevo: Terrain Tiles (Mapzen/AWS Open Data).
 - Imagem aérea usada para tirar cores: OrtoSat2023, Direção-Geral do Território.
 
+- Modelos 3D (infetados, sobrevivente, armas): lista de autores e licenças em `src/ue5/models/credits.ts`, visível no ecrã inicial. São CC BY 4.0 do Sketchfab e a biblioteca Microsoft Rocketbox (MIT), convertidos por `tools/models`.
+
 ## Organização
 
 - `src/ue5/SurvivalHorrorSandbox.ts`: motor do jogo (câmara, combate, missão).
 - `src/game/`: regras, colisões e procura de caminho, com testes.
-- `src/ue5/creatures/`: sobrevivente, infetados e armas, gerados por código.
+- `src/ue5/creatures/`: crescimentos, equipamento e acessórios montados sobre os modelos.
+- `src/ue5/models/`: leitura dos modelos convertidos; `tools/models/`: conversor (ver o README de lá).
 - `src/baixa/`: cidade, monumentos, chão, céu e sinais de abandono.
