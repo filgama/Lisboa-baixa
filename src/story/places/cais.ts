@@ -7,7 +7,7 @@ import { bags, crate, launch } from './props';
 
 const LAND = 3.4;
 export class Cais extends Place {
-  spawn = { x: 0.6, z: 17.2, yaw: Math.PI };
+  spawn = { x: 0.6, z: 15.8, yaw: Math.PI };
   private readonly boat = new THREE.Group();
   private readonly ropes: THREE.Line;
   private loose = 0;

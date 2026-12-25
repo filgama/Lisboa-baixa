@@ -1,5 +1,7 @@
 # Preia-Mar: plano de jogo, arquitetura e imagem
 
+> **Estado, 25 de dezembro de 2026:** os 12 capítulos estão feitos em `src/story/`. A lancha vem ao elevador, joga-se com Inês e as vozes ficam em texto. Falta medir a fluidez num telemóvel e numa placa gráfica reais e pôr pessoas a testar a viragem dos cofres e o tiro dos telhados. As lojas da Rua do Ouro têm montras, não interiores.
+
 A história transforma-se em 12 capítulos curtos, passados em 12 lugares da Baixa, cada um com arquitetura, luz e nível de água próprios. A noite é uma só. O jogador só percebe isso quando Tomás queima a mão.
 
 **Recomendação:** construir primeiro a abertura no Elevador de Santa Justa e o corte para o Cais das Colunas. São cerca de cinco minutos de jogo que provam o que é difícil: a cabina em movimento, a água, o relógio e o corte entre tempos.

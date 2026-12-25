@@ -92,7 +92,7 @@ export const StoryOverlay: React.FC<Props> = ({ hud, story: s, onPause, onSkip, 
         </div>
       )}
       {s.subtitle && (
-        <div className="absolute inset-x-0 bottom-[12%] pointer-coarse:bottom-[6%] flex justify-center px-6 pointer-coarse:px-40 portrait:px-6 portrait:bottom-[42%]">
+        <div className="absolute inset-x-0 bottom-[12%] pointer-coarse:bottom-[6%] flex justify-center px-6 pointer-coarse:px-40 portrait:px-6 portrait:bottom-[42%] pointer-coarse:portrait:px-6 pointer-coarse:portrait:bottom-[36%]">
           <p className="max-w-[46ch] text-center text-[clamp(15px,1.75vw,20px)] leading-snug text-white" style={{ textShadow: sombra }} aria-live="polite">
             <span className="mr-2 text-[0.8em]" style={{ color: TINT[s.line] }}>{s.subtitle.who}</span>{s.subtitle.text}
           </p>
