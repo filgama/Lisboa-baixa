@@ -9,6 +9,7 @@ import {
 import { Flames } from './sandbox/flames';
 import type { WorldPickupItem } from './sandbox/pickups';
 import {
+  SurvivorRig as Rig,
   buildSurvivorCharacterRig,
   type FlashlightBeamUniforms,
   type SurvivorRig,
@@ -34,6 +35,11 @@ import { createHospitalLevel } from '../game/levels/hospital';
 import { createBaixaLevel } from '../game/levels/baixa';
 import type { BaixaData } from '../game/levels/baixaPlan';
 import type { Level, LevelId } from '../game/levels/types';
+import { Director, type StoryHud } from '../story/director';
+import { WADE, clockHands, loadSave, wade, type Hero } from '../story/core';
+import { Place, isHeavy, type Host } from '../story/place';
+import { storyAudio } from '../story/audio';
+import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
 const MELEE_TIME = { axe: 0.52, knife: 0.26 } as const;
 
@@ -77,6 +83,11 @@ export class SurvivalHorrorSandbox {
   private vertexPaintUniforms: VertexPaintUniforms;
 
   // 3rd-Person Survivor Character Rig (Tomás)
+  private story: Director | null = null;
+  private readonly rigs = new Map<Hero, SurvivorRig>();
+  private watchT = 0;
+  private magT = 0;
+  private depth = 0;
   private playerRoot!: THREE.Group;
   private rig!: SurvivorRig;
   private muzzleFlashMesh!: THREE.Mesh;
@@ -288,7 +299,17 @@ export class SurvivalHorrorSandbox {
     };
 
     // 5. Cenário, sobrevivente e infetados
-    this.level = levelId === 'baixa'
+    if (levelId === 'preia') {
+      const store = (() => { try { return window.localStorage; } catch { return null; } })();
+      const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      this.story = new Director({
+        renderer: this.contextLost ? null : this.renderer, textures: this.textures, data: baixaData, soft: this.isSoftwareGl, host: this.host(),
+        spawnPickup: (p) => createPickupSpawner(p.root as unknown as THREE.Scene, p.pickups, (x, z) => p.floor(x, z)),
+        beacon: (root) => createObjectiveBeacon(root as unknown as THREE.Scene),
+      }, loadSave(store, touch), store, (p) => this.enterPlace(p));
+      this.level = this.story.place;
+      this.scene.add(this.story.place.root);
+    } else this.level = levelId === 'baixa'
       ? createBaixaLevel(this.scene, this.renderer, baixaData, this.isSoftwareGl)
       : createHospitalLevel(this.scene, this.textures, this.vertexPaintUniforms, this.isSoftwareGl);
     this.camera.far = this.level.far;
@@ -304,6 +325,7 @@ export class SurvivalHorrorSandbox {
     );
     this.playerRoot = rig.playerRoot;
     this.rig = rig.rig;
+    this.rigs.set('tomas', rig.rig);
     this.muzzleFlashMesh = rig.muzzleFlashMesh;
     this.muzzleLight = rig.muzzleLight;
     this.inspectFillLight = rig.inspectFillLight;
@@ -321,6 +343,7 @@ export class SurvivalHorrorSandbox {
     this.level.sync(this.missionFlags);
 
     this.updateParams(this.params);
+    if (this.story) { this.enterPlace(this.story.place); this.story.place.begin(); }
     this.syncBodyState();
     this.snapCameraImmediate();
 
@@ -334,6 +357,77 @@ export class SurvivalHorrorSandbox {
     this.scheduleNextFrame();
   }
 
+  // ——— história ———
+  private get stage(): Place | null { return this.story ? this.story.place : null; }
+
+  private enterPlace(p: Place): void {
+    this.level = p;
+    this.monsterSystem.level = p;
+    this.monsterSystem.clearAll();
+    this.scene.add(p.root);
+    this.scene.background = new THREE.Color(p.background);
+    this.scene.environmentIntensity = p.ambient;
+    this.camera.far = p.far;
+    let rig = this.rigs.get(p.hero);
+    if (!rig) {
+      rig = new Rig(this.textures, this.isSoftwareGl, this.flashlightLensMat, p.hero);
+      this.scene.add(rig.root);
+      this.rigs.set(p.hero, rig);
+    }
+    for (const [who, q] of this.rigs) q.root.visible = who === p.hero && this.phase !== 'title';
+    this.rig = rig;
+    this.playerRoot = rig.root;
+    this.flashlightHead = rig.flashlightHead;
+    this.owned = new Set(p.startWeapons);
+    this.weapons = createInitialWeapons();
+    this.activeWeapon = p.startWeapons[0];
+    this.hp = this.maxHp;
+    this.reloadTimer = this.reloadDuration = this.fireCooldownTimer = 0;
+    this.aiming = this.crouching = this.fireHeld = false;
+    this.bossKilled = true;
+    this.params.flashlightEnabled = true;
+    this.updateParams(this.params);
+    this.placeAtSpawn();
+    this.camera.updateProjectionMatrix();
+    this.snapCameraImmediate();
+  }
+
+  private host(): Host {
+    const self = this;
+    return {
+      get player() { return self.playerPos; },
+      spawn: (id, a, x, z, alert) => self.monsterSystem.spawnMonster(id, a, x, z, alert),
+      foes: () => self.monsterSystem?.monsters ?? [],
+      alert: (x, z, r) => self.monsterSystem.alertMonstersInRadius(x, z, r),
+      yaw: () => self.desiredCamYaw,
+      aiming: () => self.aiming,
+      weapon: () => self.activeWeapon,
+      put(x, z, yaw) { self.playerPos.set(x, self.level.height(x, z), z); if (yaw !== undefined) self.playerYaw = self.desiredCamYaw = yaw; self.snapCameraImmediate(); },
+      turn(yaw) { self.desiredCamYaw = yaw; },
+      hurt: (n) => self.handlePlayerDamaged(n),
+      shake(n) { self.cameraTrauma = Math.min(1, self.cameraTrauma + n); },
+      give(w) { self.owned.add(w); self.activeWeapon = w; self.reloadTimer = 0; gameAudio.play('door_unlock'); },
+      arm(list, ammo) { self.owned = new Set(list); if (!self.owned.has(self.activeWeapon)) self.activeWeapon = list[0]; for (const [w, q] of Object.entries(ammo)) self.weapons[w as WeaponId] = { mag: q[0], reserve: q[1] }; },
+      lantern(on) { if (on !== undefined && on !== self.params.flashlightEnabled) { self.params.flashlightEnabled = on; self.updateParams(self.params); } return self.params.flashlightEnabled; },
+      burn: (x, y, z, size = 0.6) => self.flames.emit(x + (Math.random() - 0.5) * size, y, z + (Math.random() - 0.5) * size, 0, 1.2 + Math.random(), 0, 0.5 + Math.random() * 0.3, size),
+      sparks: (x, y, z, n, colour, speed) => self.monsterSystem.spawnBurstParticles(x, y, z, n, colour, speed),
+      rig: (who) => new Rig(self.textures, self.isSoftwareGl, new THREE.MeshStandardMaterial({ color: '#fffbf0', emissive: '#fff0cc', emissiveIntensity: 4 }), who),
+      mine: () => self.rig ?? null,
+      shot: () => self.shotsFired,
+    };
+  }
+  public get storySave() { return this.story?.save ?? null; }
+  /** começa ou retoma a história */
+  public playStory(chapter: number, part = 0): void { this.story?.select(chapter, part); this.phase = 'title'; this.startNewGame(); }
+  public setStoryOption(k: 'help' | 'softFlash', on: boolean): void { if (!this.story) return; this.story.save[k] = on; this.story.persist(); this.emitHudSnapshot(true); }
+  public skipFilm(): void { this.stage?.skip(); }
+  public raiseWatch(): void { this.watchT = 3.6; this.emitHudSnapshot(true); }
+  private storyHud(): StoryHud | null {
+    if (!this.story) return null;
+    const w = this.weapons[this.activeWeapon], spec = WEAPON_SPECS[this.activeWeapon];
+    return this.story.hud({ watch: this.watchT > 0, mag: this.magT > 0 && !spec.isMelee ? { left: w.mag, size: spec.magSize, reserve: w.reserve } : null, swim: this.depth >= 1.32, tremor: Math.max(0, 1 - this.hp / 55) });
+  }
+
   private placeAtSpawn(): void {
     const { x, z, yaw } = this.level.spawn;
     this.playerPos.set(x, this.level.height(x, z), z);
@@ -345,6 +439,7 @@ export class SurvivalHorrorSandbox {
     const bodyState = this.phase === 'victory' ? 'gameover' : this.phase;
     document.body.dataset.state = bodyState;
     gameAudio.ambience(this.level.sky && this.phase === 'playing' ? 0.13 : 0);
+    if (this.phase !== 'playing') storyAudio.stop();
   }
 
   public startNewGame(): void {
@@ -401,8 +496,9 @@ export class SurvivalHorrorSandbox {
     this.setInspectMode(false);
 
     this.phase = 'playing';
+    this.story?.load();
     this.syncBodyState();
-    this.showBanner(this.level.texts.start);
+    if (!this.story) this.showBanner(this.level.texts.start);
     this.snapCameraImmediate();
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -417,6 +513,7 @@ export class SurvivalHorrorSandbox {
       return;
     }
     this.phase = next;
+    if (next === 'title') this.story?.title();
     this.syncBodyState();
     if (next !== 'playing') {
       this.keys.clear();
@@ -453,6 +550,7 @@ export class SurvivalHorrorSandbox {
   public equipWeapon(id: WeaponId): void {
     if (this.phase !== 'playing') return;
     if (this.activeWeapon === id || !this.owned.has(id)) return;
+    if (this.stage && isHeavy(id) && !WADE[wade(this.depth)].long) return;
     this.activeWeapon = id;
     this.fireHeld = false;
     this.reloadTimer = 0;
@@ -465,7 +563,7 @@ export class SurvivalHorrorSandbox {
     const spec = WEAPON_SPECS[this.activeWeapon];
     const state = this.weapons[this.activeWeapon];
     if (spec.isMelee || this.reloadTimer > 0) return;
-    if (state.mag >= spec.magSize || state.reserve <= 0) return;
+    if (state.mag >= spec.magSize || state.reserve <= 0) { this.magT = 2.4; return; }
     this.reloadDuration = spec.reloadDuration;
     this.reloadTimer = spec.reloadDuration;
     gameAudio.play('reload');
@@ -492,6 +590,7 @@ export class SurvivalHorrorSandbox {
       this.collectPickup(item);
       return;
     }
+    if (this.stage) { this.stage.interact(); return; }
     if (near(coords.generatorPanel) <= 2.5 && !this.missionFlags.generatorPowered) {
       if (this.missionFlags.hasFuse) {
         this.missionFlags.generatorPowered = true;
@@ -517,6 +616,7 @@ export class SurvivalHorrorSandbox {
 
   private nearestPickup(): WorldPickupItem | null {
     let best = 2.35, out: WorldPickupItem | null = null;
+    if (this.stage?.locked) return null;
     for (const p of this.level.pickups) {
       if (p.collected || (p.kind === 'insulin' && !this.isPharmacyUnlocked())) continue;
       const d = Math.hypot(p.x - this.playerPos.x, p.z - this.playerPos.z);
@@ -612,6 +712,7 @@ export class SurvivalHorrorSandbox {
   public triggerPrimaryAttack(forceKnife = false): void {
     if (this.phase !== 'playing' || this.inspectMode) return;
     if (this.fireCooldownTimer > 0) return;
+    if (this.stage && (this.stage.locked || this.story?.cutting || !WADE[wade(this.depth)].weapons)) return;
 
     const weaponId: WeaponId = forceKnife ? 'knife' : this.activeWeapon;
     const spec = WEAPON_SPECS[weaponId];
@@ -669,6 +770,7 @@ export class SurvivalHorrorSandbox {
 
     // Alert nearby monsters to gunfire noise
     this.monsterSystem.alertMonstersInRadius(this.playerPos.x, this.playerPos.z, spec.noiseRadius);
+    this.stage?.onShot(weaponId);
 
     // Hit resolution
     let anyHit = false;
@@ -730,7 +832,7 @@ export class SurvivalHorrorSandbox {
 
         const rd = this._raycaster.ray.direction, flat = Math.hypot(rd.x, rd.z) || 1e-3, ox = this.playerPos.x, oz = this.playerPos.z;
         // a parede conta a partir do jogador, porque a câmara vai atrás dele
-        const wall = this.level.wallDistance(ox, oz, rd.x / flat, rd.z / flat, spec.range);
+        const wall = this.stage ? this.stage.shotDistance(ox, oz, rd.x / flat, rd.z / flat, spec.range, rd.y / flat) : this.level.wallDistance(ox, oz, rd.x / flat, rd.z / flat, spec.range);
         const hits = this._raycaster.intersectObjects(this.monsterSystem.hitboxes, false);
         if (hits.length > 0) {
           const hit = hits[0];
@@ -807,7 +909,7 @@ export class SurvivalHorrorSandbox {
   }
 
   private handlePlayerDamaged = (damage: number): void => {
-    if (this.phase !== 'playing' || this.defeatDelayTimer > 0) return;
+    if (this.phase !== 'playing' || this.defeatDelayTimer > 0 || this.story?.cutting || this.stage?.cine) return;
     const res = applyPlayerDamage(this.hp, damage);
     this.hp = res.hp;
     this.damageFlash = 0.92;
@@ -911,9 +1013,9 @@ export class SurvivalHorrorSandbox {
       return;
     }
 
-    const armLen = this.aiming ? 1.25 : 2.02;
-    const shoulderOffset = (this.aiming ? 0.48 : 0.56) * this.smoothedShoulderSign;
-    const camHeight = this.crouching ? 1.28 : 1.62;
+    const view = this.stage?.view, armLen = this.aiming ? Math.min(1.25, view?.arm ?? 9) : view?.arm ?? 2.02;
+    const shoulderOffset = (this.aiming ? 0.48 : view?.shoulder ?? 0.56) * this.smoothedShoulderSign;
+    const camHeight = this.crouching ? 1.28 : view?.height ?? 1.62;
 
     const sinY = Math.sin(this.smoothedCamYaw);
     const cosY = Math.cos(this.smoothedCamYaw);
@@ -932,6 +1034,7 @@ export class SurvivalHorrorSandbox {
       Math.max(this.playerPos.y + 0.55, this.playerPos.y + camHeight - this._forward.y * finalLen * 0.65),
       this.playerPos.z - this._forward.z * finalLen + this._right.z * side
     );
+    if (view) out.y = Math.min(out.y, this.playerPos.y + view.ceiling);
   }
 
   private updateCameraLookAt(): void {
@@ -974,6 +1077,7 @@ export class SurvivalHorrorSandbox {
     const near = (p: { x: number; z: number }) => Math.hypot(p.x - this.playerPos.x, p.z - this.playerPos.z), { coords, texts } = this.level;
     const item = this.nearestPickup();
     if (item) return `[E] Apanhar ${item.label}`;
+    if (this.stage) return this.stage.prompt();
     if (near(coords.generatorPanel) <= 2.5 && !this.missionFlags.generatorPowered) return this.missionFlags.hasFuse ? '[E] Inserir Fusível e Ligar a Energia' : texts.panelPrompt;
     if (near(coords.pharmacyDoor) <= 2.8 && !this.isPharmacyUnlocked()) return `${texts.gatePrompt} (${this.missionFlags.generatorPowered ? 'requer cartão' : 'sem energia'})`;
     if (near(coords.refugeExit) <= 2.8 && this.missionFlags.hasInsulin) return this.monsterSystem.boss ? null : texts.exitPrompt;
@@ -981,7 +1085,11 @@ export class SurvivalHorrorSandbox {
   }
 
   private stepSimulation(rawDt: number): void {
-    const dt = Math.min(rawDt, 0.05);
+    const dt = Math.min(rawDt, 0.05), stage = this.stage;
+    if (this.watchT > 0) this.watchT -= dt;
+    if (this.magT > 0) this.magT -= dt;
+    this.depth = stage ? stage.depth(this.playerPos.x, this.playerPos.z) : 0;
+    const wadeNow = WADE[wade(this.depth)];
     this.elapsedTime += dt;
     this.vertexPaintUniforms.uTime.value = this.elapsedTime;
     this.flashlightBeamUniforms.uTime.value = this.elapsedTime;
@@ -1078,14 +1186,16 @@ export class SurvivalHorrorSandbox {
         moveForward > 0 &&
         !this.crouching &&
         !this.aiming &&
+        wadeNow.sprint &&
         this.stamina > (this.sprinting ? 0.5 : 12);
       this.backwards = moveForward < -0.1;
 
+      if (stage && !wadeNow.long && isHeavy(this.activeWeapon)) { this.activeWeapon = [...this.owned].find((w) => !isHeavy(w)) ?? this.activeWeapon; this.reloadTimer = this.reloadDuration = 0; }
       if (this.inspectMode && (moveForward !== 0 || moveStrafe !== 0)) {
         this.setInspectMode(false);
       }
 
-      this.sprinting = wantsSprint && (moveForward !== 0 || moveStrafe !== 0);
+      this.sprinting = wantsSprint && !stage?.locked && (moveForward !== 0 || moveStrafe !== 0);
       if (this.sprinting) {
         this.stamina = Math.max(0, this.stamina - this.level.pace.drain * simDt);
       } else {
@@ -1093,7 +1203,7 @@ export class SurvivalHorrorSandbox {
       }
 
       this._v1.set(0, 0, 0);
-      if (!this.inspectMode && (moveForward !== 0 || moveStrafe !== 0)) {
+      if (!this.inspectMode && !stage?.locked && (moveForward !== 0 || moveStrafe !== 0)) {
         const fX = Math.sin(this.desiredCamYaw);
         const fZ = Math.cos(this.desiredCamYaw);
         const rX = -fZ;
@@ -1108,11 +1218,12 @@ export class SurvivalHorrorSandbox {
               : this.aiming
                 ? 2.1
                 : this.level.pace.walk;
+          const pace = speed * (stage ? wadeNow.speed : 1) * simDt;
           const stepRes = this.level.slide(
             this.playerPos.x,
             this.playerPos.z,
-            this._v1.x * speed * simDt,
-            this._v1.z * speed * simDt,
+            this._v1.x * pace,
+            this._v1.z * pace,
             0.36
           );
           this.playerPos.x = stepRes.x;
@@ -1149,9 +1260,16 @@ export class SurvivalHorrorSandbox {
       this.sprinting = false;
     }
 
-    const gy = this.level.height(this.playerPos.x, this.playerPos.z);
+    const gy = Math.max(this.level.height(this.playerPos.x, this.playerPos.z), stage && this.depth >= 1.32 ? stage.waterAt(this.playerPos.x, this.playerPos.z) - 1.32 : -1e9);
     this.playerPos.y = THREE.MathUtils.damp(this.playerPos.y, gy, 16, dt);
-    this.level.update(dt, this.elapsedTime, { camera: this.camera, player: this.playerPos, yaw: this.desiredCamYaw, root: this.playerRoot, flags: this.missionFlags, unlocked: this.isPharmacyUnlocked() });
+    this.level.update(stage && this.phase !== 'playing' && this.phase !== 'title' ? 0 : dt, this.elapsedTime, { camera: this.camera, player: this.playerPos, yaw: this.desiredCamYaw, root: this.playerRoot, flags: this.missionFlags, unlocked: this.isPharmacyUnlocked() });
+    if (this.story && (isPlaying || this.phase === 'title')) {
+      if (isPlaying && this.defeatDelayTimer <= 0) this.story.update(dt);
+      if (this.story.finished) { this.story.finished = false; this.completeMissionVictory(); }
+      const p = this.story.place, h = clockHands(p.minute), sunk = Math.min(1, this.depth / 1.6);
+      if (isPlaying) storyAudio.update(dt, Math.min(1, p.dread + sunk * 0.4 + Math.min(0.5, this.monsterSystem.monsters.filter((m) => m.alerted && m.state !== 'ko').length * 0.09)), this.hp, p.mask);
+      this.rig.watchHands.forEach((o, i) => { o.rotation.z = -(i ? h.minute : h.hour); });
+    }
     if ((this.streetTimer -= dt) <= 0) {
       this.streetTimer = 0.5;
       this.street = this.level.place(this.playerPos.x, this.playerPos.z);
@@ -1159,10 +1277,10 @@ export class SurvivalHorrorSandbox {
 
     const missionInfo = this.level.mission(this.missionFlags, this.monsterSystem.boss), beacon = this.level.objectiveBeacon;
     beacon.position.set(missionInfo.targetX, this.level.height(missionInfo.targetX, missionInfo.targetZ), missionInfo.targetZ);
-    beacon.visible = this.phase === 'playing' && missionInfo.stage !== 'completed';
+    beacon.visible = this.phase === 'playing' && missionInfo.stage !== 'completed' && (!stage || (!!stage.goalSpot && this.story!.save.help && !stage.cine));
     beacon.rotation.y = this.elapsedTime * 0.9;
     // na rua vê-se de longe
-    if (this.level.sky) beacon.scale.set(0.55, 7, 0.55);
+    if (this.level.sky && !stage) beacon.scale.set(0.55, 7, 0.55);
 
     // Animate world pickups bobbing & spinning
     for (const p of this.level.pickups) {
@@ -1183,7 +1301,7 @@ export class SurvivalHorrorSandbox {
         this.kills += this.monsterSystem.burnKills;
         this.monsterSystem.burnKills = 0;
       }
-      if (boss && !this.monsterSystem.boss && !this.bossKilled) {
+      if (!stage && boss && !this.monsterSystem.boss && !this.bossKilled) {
         this.bossKilled = true;
         gameAudio.play('mission_complete');
         this.showBanner('A Quimera caiu. O barco espera no Cais das Colunas.');
@@ -1209,6 +1327,8 @@ export class SurvivalHorrorSandbox {
       if (stepCycle !== this.lastFootstepCycle) {
         this.lastFootstepCycle = stepCycle;
         if (!this.crouching) gameAudio.play('footstep_wet');
+        // correr dentro de água ouve-se; à chuva, menos
+        if (stage && !this.crouching && (this.sprinting || this.depth > 0.03)) this.monsterSystem.alertMonstersInRadius(this.playerPos.x, this.playerPos.z, (this.sprinting ? 7 : 3.4) * wadeNow.noise * (stage.sky ? 0.6 : 1));
       }
     }
     this.rig.pose({
@@ -1216,7 +1336,7 @@ export class SurvivalHorrorSandbox {
       aiming: this.aiming || this.fireCooldownTimer > 0.02 && !WEAPON_SPECS[this.activeWeapon].isMelee && !this.sprinting,
       weapon: this.activeWeapon, melee: this.meleeSwingTimer > 0 ? this.meleeWeapon : null, meleeT: 1 - this.meleeSwingTimer / MELEE_TIME[this.meleeWeapon],
       recoil: this.recoilKick, reload: this.reloadDuration > 0 ? 1 - this.reloadTimer / this.reloadDuration : 0,
-      pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime,
+      pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime,
     }, dt);
     if (this.muzzleFlashTimer > 0) {
       this.rig.muzzle.getWorldPosition(this.muzzleFlashMesh.position);
@@ -1226,7 +1346,7 @@ export class SurvivalHorrorSandbox {
     }
 
     // Dynamic FOV (ADS zoom vs sprint kick)
-    const targetFov = this.phase === 'title' ? 48 : this.scoped ? 17 : this.aiming ? 40 : this.sprinting ? 59 : 54;
+    const baseFov = stage?.view.fov ?? 54, targetFov = this.phase === 'title' ? 48 : this.scoped ? 17 : this.aiming ? 40 : this.sprinting ? baseFov + 5 : baseFov;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 11, dt);
       this.camera.updateProjectionMatrix();
@@ -1289,6 +1409,15 @@ export class SurvivalHorrorSandbox {
       this.flashlightBeamMesh.lookAt(this._flashAim);
     }
 
+    if (stage) {
+      const f = stage.shot(this.camera.position, this._camTarget);
+      if (f !== null) {
+        this.camera.lookAt(this._camTarget);
+        if (this.camera.fov !== f) { this.camera.fov = f; this.camera.updateProjectionMatrix(); }
+        this.flashlightBeamMesh.visible = false;
+      } else this.flashlightBeamMesh.visible = !this.inspectMode && this.params.flashlightEnabled;
+    }
+
     // Throttled HUD snapshot push (<= 10Hz) so React never reconciles at 60Hz
     if (this.elapsedTime - this.lastHudEmit >= 0.1) {
       this.emitHudSnapshot(false);
@@ -1332,6 +1461,7 @@ export class SurvivalHorrorSandbox {
         owned: WEAPON_ORDER.filter((w) => this.owned.has(w)),
         bossHp: (() => { const b = this.monsterSystem.boss; return b ? b.hp / b.maxHp : null; })(),
         street: this.street,
+        story: this.storyHud(),
         scoped: this.scoped,
         reloadProgress:
           this.reloadDuration > 0
@@ -1590,6 +1720,7 @@ export class SurvivalHorrorSandbox {
     }
 
     if (this.phase !== 'playing') return;
+    if (this.stage?.cine && !e.repeat && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { e.preventDefault(); this.stage.skip(); return; }
 
     if (
       e.code === 'Space' ||
@@ -1628,8 +1759,11 @@ export class SurvivalHorrorSandbox {
       const next = !this.params.flashlightEnabled;
       this.params.flashlightEnabled = next;
       this.updateParams(this.params);
+      if (next) this.watchT = 3.6;
       this.onActionToggle?.({ flashlightEnabled: next });
       this.emitHudSnapshot(true);
+    } else if (e.code === 'KeyT') {
+      this.raiseWatch();
     } else if (e.code === 'KeyQ') {
       const nextSide = this.params.shoulderSide === 'right' ? 'left' : 'right';
       this.params.shoulderSide = nextSide;
@@ -1751,6 +1885,7 @@ export class SurvivalHorrorSandbox {
 
   public dispose(): void {
     this.disposed = true;
+    storyAudio.stop();
     gameAudio.ambience(0);
     if (this.rafId !== null) window.cancelAnimationFrame(this.rafId);
     if (this.resizeRafId !== null) window.cancelAnimationFrame(this.resizeRafId);

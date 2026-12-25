@@ -4,7 +4,7 @@ import type { Ue5SceneParams } from '../../ue5/types';
 import type { WorldPickupItem } from '../../ue5/sandbox/pickups';
 import type { MonsterSystem } from '../../ue5/sandbox/MonsterSystem';
 
-export type LevelId = 'baixa' | 'hospital';
+export type LevelId = 'baixa' | 'hospital' | 'preia';
 export interface Spot { x: number; z: number }
 
 export interface LevelTexts {

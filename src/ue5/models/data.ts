@@ -19,6 +19,9 @@ import spitterN from '../../assets/models/spitter_n.webp';
 import survivor from '../../assets/models/survivor.bin?inline';
 import survivorA from '../../assets/models/survivor_a.webp';
 import survivorN from '../../assets/models/survivor_n.webp';
+import ines from '../../assets/models/ines.bin?inline';
+import inesA from '../../assets/models/ines_a.webp';
+import inesN from '../../assets/models/ines_n.webp';
 import pistol from '../../assets/models/pistol.bin?inline';
 import pistolA from '../../assets/models/pistol_a.webp';
 import pistolN from '../../assets/models/pistol_n.webp';
@@ -45,6 +48,7 @@ export const BODIES: Record<BodyId, Source<BodyMeta>> = {
   brute: data(brute, bruteA, bruteN),
   chimera: data(chimera, chimeraA, chimeraN),
   survivor: data(survivor, survivorA, survivorN),
+  ines: data(ines, inesA, inesN),
 };
 export const GUNS: Record<GunId, Source<object>> = {
   pistol: data(pistol, pistolA, pistolN),

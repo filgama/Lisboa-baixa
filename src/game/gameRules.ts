@@ -1,3 +1,5 @@
+import type { StoryHud } from '../story/director';
+
 export type GamePhase = 'title' | 'playing' | 'paused' | 'victory' | 'gameover';
 
 export type WeaponId = 'pistol' | 'shotgun' | 'rifle' | 'axe' | 'flamethrower' | 'knife';
@@ -90,6 +92,8 @@ export interface GameHudSnapshot {
   /** vida do chefe em cena, 0..1, ou null */
   bossHp: number | null;
   street: string | null;
+  /** estado do modo história, ou null nos outros cenários */
+  story?: StoryHud | null;
   scoped: boolean;
   reloadProgress: number; // 0 when not reloading, 0..1 while reloading
   mission: MissionInfo;

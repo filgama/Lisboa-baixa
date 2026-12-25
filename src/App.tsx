@@ -14,6 +14,7 @@ import { survivorGeometry } from './ue5/creatures/survivor';
 import { weaponGeometry } from './ue5/creatures/weapons';
 import type { BaixaData } from './game/levels/baixaPlan';
 import type { LevelId } from './game/levels/types';
+import type { StorySave } from './story/core';
 import { BaixaMinimap } from './components/game/BaixaMinimap';
 import { TouchControls } from './components/game/TouchControls';
 import {
@@ -26,6 +27,7 @@ import {
   type WeaponId,
 } from './game/gameRules';
 import { TitleScreenOverlay } from './components/game/TitleScreenOverlay';
+import { StoryOverlay } from './components/game/StoryOverlay';
 import { PlayingHudOverlay } from './components/game/PlayingHudOverlay';
 import { StatusModalOverlay } from './components/game/StatusModalOverlay';
 import { RenderModule } from './components/ue5/RenderModule';
@@ -98,7 +100,7 @@ function softwareGl(): boolean {
 
 /** Descarrega a cidade e esculpe os modelos por etapas, para o ecrã não congelar. */
 async function prepare(level: LevelId, report: (done: number, text: string) => void): Promise<void> {
-  if (level === 'baixa' && !baixaData) {
+  if ((level === 'baixa' || level === 'preia') && !baixaData) {
     report(0.05, 'A descarregar a planta da Baixa');
     const r = await fetch(new URL('baixa.json', document.baseURI));
     if (!r.ok) throw new Error('Não foi possível descarregar os dados da Baixa. Verifica a ligação e tenta de novo.');
@@ -110,15 +112,16 @@ async function prepare(level: LevelId, report: (done: number, text: string) => v
   report(0.2, 'A preparar o sobrevivente');
   await pause();
   survivorGeometry(soft);
+  if (level === 'preia') survivorGeometry(soft, 'ines');
   WEAPON_ORDER.forEach((w) => weaponGeometry(w));
   const kinds: Array<[EnemyArchetype, string]> = [['runner', 'Espreitador'], ['clicker', 'Gritador'], ['spitter', 'Tecedor'], ['brute', 'Inchado']];
-  if (level === 'baixa') kinds.push(['chimera', 'Quimera']);
+  if (level !== 'hospital') kinds.push(['chimera', 'Quimera']);
   for (const [i, [k, name]] of kinds.entries()) {
     report(0.3 + i * 0.12, `Infetados: ${name}`);
     await pause();
     creatureModel(k, soft);
   }
-  report(0.92, level === 'baixa' ? 'A levantar os quarteirões' : 'A abrir o hospital');
+  report(0.92, level === 'baixa' ? 'A levantar os quarteirões' : level === 'preia' ? 'A encher o Tejo' : 'A abrir o hospital');
   await pause();
 }
 
@@ -141,7 +144,9 @@ export function App() {
   const [webglError, setWebglError] = useState<string | null>(null);
   const [contextLost, setContextLost] = useState(false);
   const [mountNonce, setMountNonce] = useState(0);
-  const [level, setLevel] = useState<LevelId>(() => (new URLSearchParams(window.location.search).get('level') === 'hospital' ? 'hospital' : 'baixa'));
+  const [level, setLevel] = useState<LevelId>(() => { const q = new URLSearchParams(window.location.search).get('level'); return q === 'hospital' || q === 'baixa' ? q : 'preia'; });
+  const [save, setSave] = useState<StorySave | null>(null);
+  const syncSave = useCallback(() => { const s = engineRef.current?.storySave; setSave(s ? { ...s } : null); }, []);
   const [loading, setLoading] = useState<{ done: number; text: string } | null>({ done: 0, text: 'A abrir' });
   const startWhenReady = useRef(new URLSearchParams(window.location.search).get('autostart') === '1');
 
@@ -213,6 +218,7 @@ export function App() {
         onToggleStudioDrawer: () => toggleStudioRef.current(),
       }, level, baixaData);
       engineRef.current = engine;
+      syncSave();
 
       setLoading(null);
       if (startWhenReady.current) {
@@ -235,7 +241,10 @@ export function App() {
       engine?.dispose();
       engineRef.current = null;
     };
-  }, [mountNonce, level]);
+  }, [mountNonce, level, syncSave]);
+
+  useEffect(() => { if (hud.phase !== 'playing') syncSave(); }, [hud.phase, syncSave]);
+  const handleStoryOption = useCallback((k: 'help' | 'softFlash', on: boolean) => { engineRef.current?.setStoryOption(k, on); syncSave(); }, [syncSave]);
 
   // Push studio lighting/PBR parameter edits into live engine without re-mounting WebGL
   useEffect(() => {
@@ -295,7 +304,7 @@ export function App() {
       {loading && !webglError && (
         <div role="status" className="fixed inset-0 z-40 flex items-end bg-[#0a0d0f] p-6 sm:p-10">
           <div className="w-full max-w-[420px]">
-            <div className="font-display font-bold text-[22px] text-[#eef3f5]">{level === 'baixa' ? 'Baixa de Lisboa' : 'Hospital São Lázaro'}</div>
+            <div className="font-display font-bold text-[22px] text-[#eef3f5]">{level === 'baixa' ? 'Baixa de Lisboa' : level === 'preia' ? 'Preia-Mar' : 'Hospital São Lázaro'}</div>
             <p className="mt-1 text-[14px] text-[#aebcc5]">{loading.text}</p>
             <div className="mt-3 h-1 bg-[#1f282d]"><div className="h-full bg-[#d99b38] transition-[width] duration-300" style={{ width: `${loading.done * 100}%` }} /></div>
           </div>
@@ -308,15 +317,21 @@ export function App() {
           level={level}
           onLevel={setLevel}
           onStart={handleStartGame}
+          story={save}
+          onChapter={(c, p) => { setStudioOpen(false); engineRef.current?.playStory(c, p); }}
+          onStoryOption={handleStoryOption}
           onOpenStudio={handleOpenStudio}
         />
       )}
 
       {/* Live Playing HUD (100% full-bleed viewport, >= 88% clear playfield) */}
-      {hud.phase === 'playing' && !studioOpen && (
+      {hud.phase === 'playing' && !studioOpen && hud.story && (
+        <StoryOverlay hud={hud} story={hud.story} onPause={() => engineRef.current?.setPhase('paused')} onSkip={() => engineRef.current?.skipFilm()} onWatch={() => engineRef.current?.raiseWatch()} />
+      )}
+      {hud.phase === 'playing' && !studioOpen && (!hud.story || (hud.story.help && !hud.story.film)) && (
         <PlayingHudOverlay
           hud={hud}
-          minimap={level === 'baixa' && baixaData ? <BaixaMinimap data={baixaData} hud={hud} /> : null}
+          minimap={level === 'preia' ? <></> : level === 'baixa' && baixaData ? <BaixaMinimap data={baixaData} hud={hud} /> : null}
           onSelectWeapon={handleSelectWeapon}
           onUseMedkit={() => engineRef.current?.useMedkit()}
           onToggleFlashlight={() =>
@@ -329,7 +344,7 @@ export function App() {
         />
       )}
 
-      {hud.phase === 'playing' && !studioOpen && <TouchControls engine={engineRef} hud={hud} />}
+      {hud.phase === 'playing' && !studioOpen && !hud.story?.film && <TouchControls engine={engineRef} hud={hud} />}
 
       {/* Single Focused Modal for Paused / Victory / Game Over */}
       {!studioOpen && (
@@ -338,6 +353,8 @@ export function App() {
           hud={hud}
           onResume={handleResume}
           onRestart={handleStartGame}
+          onStoryOption={handleStoryOption}
+          softFlash={save?.softFlash}
           onReturnTitle={handleReturnTitle}
           onOpenStudio={handleOpenStudio}
         />

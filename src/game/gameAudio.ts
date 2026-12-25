@@ -44,6 +44,31 @@ class SurvivalGameAudio {
     return this.ctx;
   }
 
+  private bus: GainNode | null = null;
+  /** saída comum, para se poder calar tudo de uma vez */
+  private out(ctx: AudioContext): GainNode {
+    if (!this.bus) { this.bus = ctx.createGain(); this.bus.connect(ctx.destination); }
+    return this.bus;
+  }
+  public context(): { ctx: AudioContext; bus: GainNode; noise: AudioBuffer } | null {
+    try {
+      const ctx = this.ensureContext();
+      return ctx ? { ctx, bus: this.out(ctx), noise: this.getNoise(ctx) } : null;
+    } catch {
+      return null;
+    }
+  }
+  /** silêncio total durante `sec` segundos */
+  public silence(sec: number): void {
+    const c = this.context();
+    if (!c) return;
+    const t = c.ctx.currentTime, g = c.bus.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0.0001, t);
+    g.setValueAtTime(0.0001, t + sec);
+    g.linearRampToValueAtTime(1, t + sec + 0.25);
+  }
+
   private getNoise(ctx: AudioContext): AudioBuffer {
     if (this.noiseBuffer) return this.noiseBuffer;
     const len = Math.max(1, Math.floor(ctx.sampleRate * 0.8));
@@ -82,7 +107,7 @@ class SurvivalGameAudio {
       f.type = 'lowpass';
       f.frequency.value = 5200;
       gain.gain.value = level;
-      src.connect(f).connect(gain).connect(ctx.destination);
+      src.connect(f).connect(gain).connect(this.out(ctx));
       src.start();
       this.rain = { src, gain };
     } catch {
@@ -105,9 +130,9 @@ class SurvivalGameAudio {
       if (panner) {
         panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
         master.connect(panner);
-        panner.connect(ctx.destination);
+        panner.connect(this.out(ctx));
       } else {
-        master.connect(ctx.destination);
+        master.connect(this.out(ctx));
       }
 
       const disconnectAfter = (src: AudioScheduledSourceNode) => {

@@ -53,14 +53,16 @@ function noiseTex(seed, base, amp) {
   g.putImageData(im, 0, 0); return texture(c, { repeat: true });
 }
 
+// pesadas de pintar e iguais em todos os cenários da cidade
+const kept = {};
 export function buildGround(data, H, scene, wet = null) {
-  const [mA, mB] = masks(data), step = 5, nx = 236, nz = 260, P = [], I = [], N = [];
+  const [mA, mB] = kept.masks ??= masks(data), step = 5, nx = 236, nz = 260, P = [], I = [], N = [];
   const gx0 = data.grid.x, gz0 = data.grid.z;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = gx0 + i * step, z = gz0 + j * step; P.push(x, H(x, z), z); const a = H(x + 3, z) - H(x - 3, z), b = H(x, z + 3) - H(x, z - 3), l = Math.hypot(a, 6, b); N.push(-a / l, 6 / l, -b / l); }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const o = j * nx + i; I.push(o, o + nx, o + 1, o + 1, o + nx, o + nx + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
   const mat = new THREE.MeshStandardMaterial({ roughness: .9 });
-  const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: cobbles() }, noi: { value: noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null } };
+  const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: kept.cob ??= cobbles() }, noi: { value: kept.noise ??= noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null } };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');

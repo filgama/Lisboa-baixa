@@ -5,7 +5,7 @@ import type { BodyMaps } from '../creatures/material';
 import type { V3 } from '../creatures/sculpt';
 import type { ModelFile } from './format';
 
-export type BodyId = EnemyArchetype | 'survivor';
+export type BodyId = EnemyArchetype | 'survivor' | 'ines';
 export interface BodyMeta {
   J: V3[];
   /** topo, centro, frente e largura da cabeça */

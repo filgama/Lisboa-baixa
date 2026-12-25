@@ -60,6 +60,8 @@ export interface MonsterEntity {
   screamPose: number;
   moveBlend: number;
   seed: number;
+  /** quando existe, o guião da história move o infetado e devolve quanto anda */
+  script?: ((m: MonsterEntity, dt: number) => number) | null;
 }
 
 interface SporeProjectile {
@@ -119,7 +121,7 @@ export class MonsterSystem {
   private readonly _color = new THREE.Color();
   private readonly hidden = new THREE.MeshBasicMaterial({ visible: false });
 
-  constructor(private readonly scene: THREE.Scene, private readonly level: Level, private readonly flames: Flames, private readonly isSoftwareGl: boolean) {
+  constructor(private readonly scene: THREE.Scene, public level: Level, private readonly flames: Flames, private readonly isSoftwareGl: boolean) {
     // Pre-allocate pooled InstancedMesh particles (blood, cordyceps spores, sparks)
     const pGeo = new THREE.BoxGeometry(0.075, 0.075, 0.075);
     const pMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
@@ -244,7 +246,7 @@ export class MonsterSystem {
 
   public alertMonstersInRadius(x: number, z: number, radius: number): void {
     for (const m of this.monsters) {
-      if (m.dead || m.state === 'ko' || Math.hypot(m.x - x, m.z - z) > radius) continue;
+      if (m.dead || m.script || m.state === 'ko' || Math.hypot(m.x - x, m.z - z) > radius) continue;
       m.alerted = true;
       if (m.state === 'patrol') m.state = 'chase';
     }
@@ -410,17 +412,25 @@ export class MonsterSystem {
         m.koTimer += realDt;
         if (m.koTimer > CORPSE_TIME) { m.dead = true; this.remove(m); continue; }
         this.pose(m, realDt, 0);
-        m.root.position.set(m.x, this.level.height(m.x, m.z) - Math.max(0, m.koTimer - CORPSE_TIME + 2) * 0.3, m.z);
+        m.root.position.set(m.x, (m.script ? m.y : this.level.height(m.x, m.z)) - Math.max(0, m.koTimer - CORPSE_TIME + 2) * 0.3, m.z);
         continue;
       }
 
       const dx = playerX - m.x, dz = playerZ - m.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist;
-      m.root.visible = dist < CULL;
+      m.root.visible = dist < CULL || !!m.script;
       if (!m.root.visible && m.state === 'patrol') continue;
       const hi = dist < (m.mesh.geometry === m.model.hi ? LOD + 2 : LOD) && !this.isSoftwareGl;
       m.mesh.geometry = hi ? m.model.hi : m.model.lo;
       m.mesh.castShadow = !this.isSoftwareGl && dist < 34;
 
+      if (m.script) {
+        const moving = m.script(m, simDt);
+        m.walkPhase += simDt * 9 * moving;
+        m.root.position.set(m.x, m.y, m.z);
+        m.root.rotation.y = m.yaw;
+        this.pose(m, simDt, moving);
+        continue;
+      }
       if (m.archetype === 'clicker' && dist < 14 && (m.clickSoundTimer -= simDt) <= 0) {
         m.clickSoundTimer = 2.8 + Math.random() * 2.4;
         gameAudio.play('enemy_click', pan(m));

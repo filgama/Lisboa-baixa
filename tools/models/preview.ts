@@ -25,7 +25,7 @@ r.clear();
 const cols = ids.length * views.length;
 for (const [i, id] of ids.entries()) {
   let object: THREE.Object3D;
-  if (id.startsWith('w:') || id === 'survivor') object = await (await import('./preview-extra')).build(id);
+  if (id.startsWith('w:') || id === 'survivor' || id === 'ines') object = await (await import('./preview-extra')).build(id);
   else {
     const m = creatureModel(id as EnemyArchetype, false), { bones, skeleton } = makeSkeleton(m.J);
     const mesh = new THREE.SkinnedMesh(q.has('lo') ? m.lo : m.hi, organicMaterial(0.4, bodyMaps(id as EnemyArchetype)));

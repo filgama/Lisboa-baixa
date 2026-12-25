@@ -4,7 +4,7 @@ import type { SandboxTextureBundle } from '../sandboxTextures';
 import type { WeaponId } from '../../game/gameRules';
 import { B, makeSkeleton, solveArm } from '../creatures/biped';
 import { organicMaterial, organicU } from '../creatures/material';
-import { FIST_L, FIST_R, SURVIVOR_J, survivorGeometry } from '../creatures/survivor';
+import { HEROES, survivorGeometry, type Hero, type HeroId } from '../creatures/survivor';
 import { bodyMaps, gunMaps } from '../models/library';
 import { MUZZLE, SUPPORT, weaponGeometry } from '../creatures/weapons';
 
@@ -33,8 +33,25 @@ export interface SurvivorPose {
   pitch: number;
   flashlight: boolean;
   inspect: boolean;
+  /** mãos livres: a nadar ou a segurar outra coisa */
+  unarmed?: boolean;
   dead: boolean;
   time: number;
+}
+
+let tape: THREE.CanvasTexture | null = null;
+export function tapeTexture(): THREE.Texture {
+  if (tape) return tape;
+  const c = document.createElement('canvas'), g = c.getContext('2d')!;
+  c.width = 64; c.height = 512;
+  g.fillStyle = '#f2c21a'; g.fillRect(0, 0, 64, 512);
+  g.fillStyle = '#17150f';
+  for (let y = -64; y < 512; y += 256) for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(0, y + k * 32); g.lineTo(64, y + k * 32 + 40); g.lineTo(64, y + k * 32 + 56); g.lineTo(0, y + k * 32 + 16); g.fill(); }
+  g.save(); g.translate(42, 64); g.rotate(Math.PI / 2); g.font = 'bold 27px sans-serif'; g.fillText('PROTEÇÃO', 0, 0); g.fillText('CIVIL', 262, 0); g.restore();
+  tape = new THREE.CanvasTexture(c);
+  tape.colorSpace = THREE.SRGBColorSpace;
+  tape.wrapS = tape.wrapT = THREE.RepeatWrapping;
+  return tape;
 }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -47,7 +64,7 @@ export class SurvivorRig {
   readonly root = new THREE.Group();
   readonly flashlightHead = new THREE.Object3D();
   readonly muzzle = new THREE.Object3D();
-  readonly material = organicMaterial(0.35, bodyMaps('survivor'));
+  readonly material: THREE.MeshStandardMaterial;
   private readonly bones: THREE.Bone[];
   private readonly mesh: THREE.SkinnedMesh;
   private readonly held = new Map<WeaponId, THREE.Mesh>();
@@ -67,8 +84,15 @@ export class SurvivorRig {
   private readonly q2 = new THREE.Quaternion();
   private readonly e = new THREE.Euler();
 
-  constructor(textures: SandboxTextureBundle, soft: boolean, lensMat: THREE.Material) {
-    const body = survivorGeometry(soft), { bones, skeleton } = makeSkeleton(SURVIVOR_J);
+  readonly watchHands: THREE.Object3D[] = [];
+  /** pormenores que contam a história: fita na mochila, queimadura na luva */
+  readonly tape = new THREE.Group();
+  readonly burn: THREE.Mesh;
+  private readonly hero: Hero;
+
+  constructor(textures: SandboxTextureBundle, soft: boolean, lensMat: THREE.Material, readonly who: HeroId = 'tomas') {
+    const hero = (this.hero = HEROES[who]), body = survivorGeometry(soft, who), { bones, skeleton } = makeSkeleton(hero.J);
+    this.material = organicMaterial(0.35, bodyMaps(hero.body));
     this.bones = bones;
     this.mesh = new THREE.SkinnedMesh(body, this.material);
     this.mesh.add(bones[0]);
@@ -84,7 +108,7 @@ export class SurvivorRig {
       const m = new THREE.Mesh(weaponGeometry(id), organicMaterial(0.25, gunMaps(id)));
       m.castShadow = !soft;
       m.visible = false;
-      m.position.set(...FIST_R);
+      m.position.set(...this.hero.R);
       m.rotation.x = Math.PI / 2;
       bones[B.handR].add(m);
       this.held.set(id, m);
@@ -97,10 +121,44 @@ export class SurvivorRig {
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.023, 16), lensMat);
     lens.position.z = 0.1405;
     this.torch.add(tube, bezel, lens);
-    this.torch.position.set(...FIST_L);
+    this.torch.position.set(...this.hero.L);
     bones[B.handL].add(this.torch);
     this.root.add(this.flashlightHead);
+    this.dress(dark);
+    this.burn = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8).scale(1, 0.7, 0.75), new THREE.MeshStandardMaterial({ color: '#17100c', emissive: '#5a1606', emissiveIntensity: 0.25, roughness: 0.95 }));
+    this.burn.position.set(...hero.R);
+    this.burn.position.x -= 0.022;
+    this.burn.visible = false;
+    bones[B.handR].add(this.burn);
     this.qR.copy(RX);
+  }
+
+  /** mostrador do relógio, no pulso esquerdo, e a fita da proteção civil presa à mochila */
+  private dress(dark: THREE.Material): void {
+    const J = this.hero.J, a = J[B.foreL], h = J[B.handL], w = new THREE.Group(), at = V(h[0] - a[0], h[1] - a[1], h[2] - a[2]);
+    w.position.copy(at).multiplyScalar(0.8).add(V(0.036, 0, 0));
+    w.rotation.y = Math.PI / 2;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.0185, 24), new THREE.MeshStandardMaterial({ color: '#e9e2cf', emissive: '#7fae8a', emissiveIntensity: 0.35, roughness: 0.4 }));
+    face.position.z = 0.0062;
+    w.add(new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.011, 24).rotateX(Math.PI / 2), dark), face);
+    for (const [l, t] of [[0.0095, 0.0022], [0.0145, 0.0014]]) {
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(t, l, 0.0008).translate(0, l / 2, 0.0072), dark);
+      this.watchHands.push(hand);
+      w.add(hand);
+    }
+    this.bones[B.foreL].add(w);
+    if (this.who !== 'tomas') return;
+    const yellow = new THREE.MeshStandardMaterial({ map: tapeTexture(), roughness: 0.6, side: THREE.DoubleSide });
+    for (const [x, len, r] of [[0.02, 0.34, 0.12], [-0.03, 0.24, -0.2]]) {
+      const g = new THREE.PlaneGeometry(0.035, len, 1, 8).translate(0, -len / 2, 0), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setZ(i, -Math.sin(p.getY(i) * 22) * 0.012 + p.getY(i) * 0.12);
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, yellow);
+      m.position.set(x, 0.06, -0.4);
+      m.rotation.z = r;
+      this.tape.add(m);
+    }
+    this.bones[B.chest].add(this.tape);
   }
 
   setFlash(v: number): void {
@@ -127,7 +185,7 @@ export class SurvivorRig {
     this.fall += ((p.dead ? 1 : 0) - this.fall) * k(5);
 
     // pernas
-    const a = this.crouch * 0.82, dir = p.backwards ? -1 : 1, L = SURVIVOR_J[B.legL][1] - SURVIVOR_J[B.footL][1];
+    const a = this.crouch * 0.82, dir = p.backwards ? -1 : 1, L = this.hero.J[B.legL][1] - this.hero.J[B.footL][1];
     for (const [leg, shin, foot, s] of [[B.legL, B.shinL, B.footL, 1], [B.legR, B.shinR, B.footR, -1]]) {
       const sw = Math.sin(ph) * s * dir, lift = Math.max(0, Math.cos(ph) * s);
       const th = -a * 1.25 - sw * this.stride - lift * this.stride * 0.28, kn = a * 2 + lift * this.stride * (p.sprinting ? 1.75 : 1.25) + this.stride * 0.12;
@@ -136,7 +194,7 @@ export class SurvivorRig {
       b[foot].rotation.x = -(th + kn) * 0.75;
     }
     const drop = L * (1 - Math.cos(a)) * 0.98 + this.stride * 0.035;
-    b[B.hips].position.y = SURVIVOR_J[B.hips][1] - drop + Math.abs(Math.sin(ph)) * this.stride * 0.055 - this.fall * 0.62;
+    b[B.hips].position.y = this.hero.J[B.hips][1] - drop + Math.abs(Math.sin(ph)) * this.stride * 0.055 - this.fall * 0.62;
     b[B.hips].position.z = -this.crouch * 0.05;
     b[B.hips].rotation.set(this.fall * 1.25, Math.sin(ph) * this.stride * 0.16 * dir, Math.cos(ph) * this.stride * 0.04);
     const pit = THREE.MathUtils.clamp(p.pitch, -0.55, 0.5), up = p.inspect ? 0 : pit;
@@ -145,7 +203,7 @@ export class SurvivorRig {
     b[B.neck].rotation.x = -this.lean * 0.45 - this.crouch * 0.22 - up * 0.2;
     b[B.head].rotation.set(-this.lean * 0.4 - this.crouch * 0.2 - up * 0.4, p.inspect ? 0 : -0.06, 0);
 
-    const melee = p.melee, shown = p.inspect ? null : melee ?? p.weapon, long = !p.inspect && !melee && LONG[p.weapon];
+    const melee = p.melee, shown = p.inspect || p.unarmed ? null : melee ?? p.weapon, long = !p.inspect && !p.unarmed && !melee && LONG[p.weapon];
     for (const [id, m] of this.held) m.visible = id === shown;
     this.torch.visible = !p.inspect && !long && p.flashlight;
     if (p.inspect || p.dead) {
@@ -174,16 +232,16 @@ export class SurvivorRig {
     this.look.setFromEuler(this.e.set(rx, ry, rz, 'YXZ'));
     this.qR.slerp(this.q1.copy(this.look).multiply(RX), k(f));
     this.reach(false, this.wR, this.qR, this.t1.set(-0.55, -1, -0.45).clone());
-    const m = this.held.get(shown as WeaponId) as THREE.Mesh;
-    this.muzzle.position.set(...MUZZLE[shown as WeaponId]).applyQuaternion(m.quaternion).add(m.position);
+    const m = shown ? this.held.get(shown) : null;
+    if (m) this.muzzle.position.set(...MUZZLE[shown as WeaponId]).applyQuaternion(m.quaternion).add(m.position);
 
     // mão esquerda: apoio, lanterna ou caída
     if (long) {
       const s = SUPPORT[p.weapon] as [number, number, number];
       this.look.copy(this.qR).multiply(this.q1.copy(RX).invert());
       this.qL.copy(this.look).multiply(RZ_SUPPORT);
-      T.set(...FIST_R).applyQuaternion(this.qR).add(this.wR).add(this.t1.set(s[0], s[1] - 0.02 - rl * 0.1, s[2] - rl * 0.16).applyQuaternion(this.look));
-      T.sub(this.t1.set(...FIST_L).applyQuaternion(this.qL));
+      T.set(...this.hero.R).applyQuaternion(this.qR).add(this.wR).add(this.t1.set(s[0], s[1] - 0.02 - rl * 0.1, s[2] - rl * 0.16).applyQuaternion(this.look));
+      T.sub(this.t1.set(...this.hero.L).applyQuaternion(this.qL));
       this.wL.lerp(T, k(28));
       this.reach(true, this.wL, this.qL, V(0.5, -1, -0.2));
       this.flashlightHead.position.set(-0.123, 1.38 - drop, 0.24 + fz);
@@ -194,7 +252,7 @@ export class SurvivorRig {
       this.look.setFromEuler(this.e.set(-pit, 0, 0));
       this.qL.slerp(this.q1.copy(this.look).multiply(RZ_TORCH), k(14));
       this.reach(true, this.wL, this.qL, V(0.6, -1, 0.1));
-      this.flashlightHead.position.set(...FIST_L).applyQuaternion(this.qL).add(this.wL).add(this.t1.set(0, 0, 0.17).applyQuaternion(this.look));
+      this.flashlightHead.position.set(...this.hero.L).applyQuaternion(this.qL).add(this.wL).add(this.t1.set(0, 0, 0.17).applyQuaternion(this.look));
     } else {
       const sw = Math.sin(ph) * this.stride * 0.8;
       b[B.armL].quaternion.slerp(this.q1.setFromEuler(this.e.set(sw, 0, -0.1)), k(12));

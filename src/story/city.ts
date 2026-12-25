@@ -1,0 +1,63 @@
+/** Recorte da Baixa verdadeira para os lugares ao ar livre, rodado para o eixo da malha ficar em z. */
+import * as THREE from 'three';
+import type { Seg } from '../game/cityNav';
+import { buildCity } from '../baixa/facades.js';
+import { buildGround, buildSky, makeGround } from '../baixa/environment.js';
+import { buildLandmarks } from '../baixa/landmarks.js';
+import { buildRain, weather } from '../baixa/decay.js';
+import type { Place } from './place';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const GRID = Math.atan2(0.295, 0.955);
+const C = Math.cos(GRID), S = Math.sin(GRID);
+export interface City { floor(x: number, z: number): number; segs: Seg[]; group: THREE.Group; local(x: number, z: number): [number, number] }
+
+/** `cx, cz` passa a ser a origem; -z aponta para o Rossio e +z para o rio */
+export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number } = {}): City {
+  const data = p.ctx.data, H = makeGround(data.grid) as (x: number, z: number) => number;
+  const world = (x: number, z: number): [number, number] => [cx + x * C + z * S, cz - x * S + z * C];
+  const local = (x: number, z: number): [number, number] => { const dx = x - cx, dz = z - cz; return [dx * C - dz * S, dx * S + dz * C]; };
+  const near = (b: any) => { for (let i = 0; i < b.p.length; i += 2) if (Math.hypot(b.p[i] - cx, b.p[i + 1] - cz) < r) return true; return false; };
+  const map = new Map<number, number>(), buildings = data.buildings.filter((b: any, i: number) => near(b) && map.set(i, map.size));
+  const cut = { ...data, buildings, shops: data.shops.filter((s: any) => map.has(s[0])).map((s: any) => [map.get(s[0]), ...s.slice(1)]) };
+  const group = new THREE.Group(), pivot = new THREE.Group();
+  pivot.rotation.y = -GRID;
+  group.position.set(-cx, 0, -cz);
+  pivot.add(group);
+  (o.parent ?? p.world).add(pivot);
+  let walls: Seg[] = [];
+  if (typeof document === 'undefined') {
+    for (const b of buildings) for (let i = 0, q = b.p; i < q.length; i += 2) walls.push([q[i], q[i + 1], q[(i + 2) % q.length], q[(i + 3) % q.length]]);
+  } else {
+    const c = buildCity(cut, group as any);
+    walls = c.colliders as Seg[];
+    if (o.landmarks) buildLandmarks(cut, H, group as any, walls);
+    group.children.slice().forEach((m) => weather(m as any));
+    if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: 0.8 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: null } as any);
+    let last = 0;
+    p.tick((_, t, v) => { rainTime.value = t; if (t - last < 0.3 && last) return; last = t; const w = o.follow === false ? [cx, cz] : world(v.player.x, v.player.z); c.update(w[0], w[1], o.reach ?? (p.ctx.soft ? 26 : 55)); });
+  }
+  const segs = walls.map((s) => [...local(s[0], s[1]), ...local(s[2], s[3])] as Seg).filter((s) => Math.min(Math.hypot(s[0], s[1]), Math.hypot(s[2], s[3])) < r + 60);
+  return { floor: (x, z) => H(...world(x, z)), segs, group, local };
+}
+const rainTime = { value: 0 };
+
+/** céu de tempestade; devolve a função do clarão */
+export function nightSky(p: Place, o: { top?: string; hor?: string; k?: number } = {}): (k: number) => void {
+  p.background = '#04070a';
+  if (typeof document === 'undefined') return () => {};
+  const sky = buildSky(p.root as any), top = new THREE.Color(o.top ?? '#0b1318'), hor = new THREE.Color(o.hor ?? '#1c2a2e'), hot = new THREE.Color('#9fb8cc');
+  sky.U.glow.value.set('#0a1014');
+  sky.U.cl.value = 1;
+  sky.U.star.value = 0;
+  const set = (k: number) => { sky.U.top.value.copy(top).multiplyScalar(o.k ?? 1).lerp(hot, k * 0.6); sky.U.hor.value.copy(hor).multiplyScalar(o.k ?? 1).lerp(hot, k * 0.8); };
+  set(0);
+  p.tick((_, t) => { sky.U.t.value = t * 3; });
+  return set;
+}
+export function rain(p: Place, n = 4200): void {
+  p.sky = true;
+  if (typeof document === 'undefined') return;
+  const f = buildRain(p.root as any, p.ctx.soft ? Math.round(n / 4) : n);
+  p.tick((_, t, v) => f(t, v.camera.position));
+}

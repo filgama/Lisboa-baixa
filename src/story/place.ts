@@ -1,0 +1,600 @@
+/** Um lugar da história: cenário, colisões, água, luz, personagens e guião. Corre também sem ecrã, nos testes. */
+import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { CityNav, type Seg } from '../game/cityNav';
+import type { EnemyArchetype, MissionInfo, WeaponId } from '../game/gameRules';
+import type { Level, LevelView, Spot } from '../game/levels/types';
+import type { SandboxTextureBundle } from '../ue5/sandboxTextures';
+import type { SurvivorRig } from '../ue5/sandbox/SurvivorCharacterRig';
+import type { WorldPickupItem, WorldPickupKind } from '../ue5/sandbox/pickups';
+import type { Ue5SceneParams } from '../ue5/types';
+import { CHAPTERS, clockHands, minutes, type Hero, type Line, type Mark, type StorySave } from './core';
+import { drawn, surface, surfaceDef, type Surface } from './textures';
+import { storyAudio } from './audio';
+
+export type V3 = [number, number, number];
+export type Script = Generator<number | (() => boolean), void, void>;
+export type Cut = 'relampago' | 'corrente' | 'pendulo' | 'gota' | 'grade' | 'feixe' | 'eco' | 'tranca' | 'escuro' | 'silencio' | 'subida' | 'explosao' | 'morte';
+
+export interface Foe {
+  x: number; y: number; z: number; yaw: number; hp: number; maxHp: number; speed: number; damage: number; state: string; dead: boolean; alerted: boolean; archetype: EnemyArchetype;
+  /** quando existe, o guião move o infetado; devolve quanto anda, 0..1 */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  script?: ((m: any, dt: number) => number) | null;
+  root?: THREE.Object3D;
+}
+export interface Host {
+  spawn(id: string, a: EnemyArchetype, x: number, z: number, alert: boolean): Foe;
+  foes(): Foe[];
+  alert(x: number, z: number, r: number): void;
+  player: THREE.Vector3;
+  yaw(): number;
+  aiming(): boolean;
+  weapon(): WeaponId;
+  put(x: number, z: number, yaw?: number): void;
+  turn(yaw: number): void;
+  hurt(n: number): void;
+  shake(n: number): void;
+  give(w: WeaponId): void;
+  arm(w: WeaponId[], ammo: Partial<Record<WeaponId, [number, number]>>): void;
+  lantern(on?: boolean): boolean;
+  burn(x: number, y: number, z: number, size?: number): void;
+  sparks(x: number, y: number, z: number, n: number, colour: string, speed?: number): void;
+  rig(who: Hero): SurvivorRig | null;
+  mine(): SurvivorRig | null;
+  shot(): number;
+}
+export interface PlaceCtx {
+  renderer: THREE.WebGLRenderer | null;
+  textures: SandboxTextureBundle | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any;
+  soft: boolean;
+  save: StorySave;
+  host: Host;
+  chapter: number;
+  part: number;
+  persist(): void;
+  spawnPickup(place: Place): (id: string, kind: WorldPickupKind, label: string, x: number, z: number, y?: number) => void;
+  beacon(root: THREE.Object3D): THREE.Group;
+}
+export interface Shot { from: V3; to?: V3; look: V3; lookTo?: V3; time: number; fov?: number }
+export interface Say { who: string; text: string }
+interface Use { spot: Spot; r: number; prompt: string; hold: number; run: () => void; once: boolean; when?: () => boolean }
+interface Floater { o: THREE.Object3D; x: number; z: number; lift: number; seed: number; drift: number; ground: number }
+
+const NOWHERE: Spot = { x: 1e6, z: 1e6 };
+const WHITE = new THREE.Color('#ffffff');
+const smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+
+/** figura que não se controla */
+export class Npc {
+  x: number; z: number; yaw: number; y: number | null = null;
+  target: Spot | null = null;
+  speed = 1.6;
+  crouch = false; dead = false; torch = false; aim = false;
+  weapon: WeaponId = 'pistol';
+  bare = true;
+  private phase = 0;
+  constructor(readonly rig: SurvivorRig | null, x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; }
+  update(dt: number, time: number, ground: (x: number, z: number) => number): void {
+    let moving = false;
+    if (this.target) {
+      const dx = this.target.x - this.x, dz = this.target.z - this.z, d = Math.hypot(dx, dz);
+      if (d < 0.12) this.target = null;
+      else { const s = Math.min(d, this.speed * dt); this.x += (dx / d) * s; this.z += (dz / d) * s; const a = Math.atan2(dx, dz) - this.yaw; this.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 8); moving = true; }
+    }
+    const r = this.rig;
+    if (!r) return;
+    if (moving) this.phase += dt * this.speed * 2.3;
+    r.root.position.set(this.x, this.y ?? ground(this.x, this.z), this.z);
+    r.root.rotation.y = this.yaw;
+    r.pose({ walkPhase: this.phase, moving, backwards: false, sprinting: this.speed > 3.4 && moving, crouching: this.crouch, aiming: this.aim, weapon: this.weapon, melee: null, meleeT: 0, recoil: 0, reload: 0, pitch: 0, flashlight: this.torch, inspect: this.bare, dead: this.dead, time }, dt);
+  }
+}
+
+export abstract class Place implements Level {
+  readonly id = 'preia';
+  readonly root = new THREE.Group();
+  /** o que fica fixo e o que anda: a cabina do elevador está parada e é a cidade que desce */
+  readonly world = new THREE.Group();
+  abstract spawn: Spot & { yaw: number };
+  line: Line = 'agua';
+  hero: Hero = 'tomas';
+  coords = { generatorPanel: NOWHERE, pharmacyDoor: NOWHERE, refugeExit: NOWHERE };
+  startWeapons: WeaponId[] = ['pistol', 'axe'];
+  texts = { start: '', fuse: '', power: '', needFuse: '', keycard: '', gateNoPower: '', gateNoCard: '', insulin: '', exitBlocked: '', exitPrompt: '', panelPrompt: '', gatePrompt: '' };
+  pickups: WorldPickupItem[] = [];
+  objectiveBeacon: THREE.Group;
+  pace = { walk: 2.9, sprint: 5, drain: 15 };
+  far = 260;
+  sky = false;
+  fog: [string, number] = ['#0c1214', 0.045];
+  exposure = 1;
+  ambient = 0.35;
+  background = '#05080a';
+
+  /** câmara: comprimento do braço, altura, ombro e abertura */
+  view = { arm: 2.02, height: 1.62, shoulder: 0.56, fov: 54, ceiling: 99 };
+  cine: { shots: Shot[]; i: number; t: number } | null = null;
+  frozen = false;
+  barehands = false;
+  mask = false;
+  /** 0..1, para os sons e para o ecrã */
+  dread = 0;
+  dark = 0;
+  minute: number;
+  subtitle: Say | null = null;
+  goalText = '';
+  goalSpot: Spot | null = null;
+  timer: number | null = null;
+  done: Cut | null = null;
+  choice: { a: string; b: string } | null = null;
+  hold = 0;
+
+  protected readonly nodes: Seg[] = [];
+  /** resolução dos caminhos: 0,5 m dentro de casa, 1 m na cidade */
+  protected cell = 0.5;
+  private readonly gates = new Map<string, Seg[]>();
+  nav!: CityNav;
+  readonly npcs: Npc[] = [];
+  private readonly uses: Use[] = [];
+  private holding: { use: Use; t: number } | null = null;
+  private script: Script | null = null;
+  private wait: number | (() => boolean) = 0;
+  private sayQueue: Array<Say & { t: number }> = [];
+  private sayT = 0;
+  private readonly ticks: Array<(dt: number, t: number, v: LevelView) => void> = [];
+  private readonly floaters: Floater[] = [];
+  private readonly batches = new Map<string, { mat: THREE.Material; p: number[]; n: number[]; u: number[]; c: number[]; parent: THREE.Object3D; cast: boolean }>();
+  private readonly mats = new Map<Surface, THREE.MeshStandardMaterial>();
+  protected readonly tideU = { value: new THREE.Vector2(-99, -99) };
+  /** nível atual da água e linha que ela já atingiu */
+  water = -99;
+  tideLine = -99;
+  waterIn: ((x: number, z: number) => boolean) | null = null;
+  private readonly planes: THREE.Object3D[] = [];
+  private pathT = 0;
+  flash = 0;
+  private stormT = 3;
+  private storm: { light: THREE.DirectionalLight; dir: THREE.Vector3; power: number; every: number; sky?: (k: number) => void } | null = null;
+  readonly spawnPickup: ReturnType<PlaceCtx['spawnPickup']>;
+  protected time = 0;
+
+  constructor(readonly ctx: PlaceCtx) {
+    const c = CHAPTERS[ctx.chapter], p = c.parts[ctx.part];
+    this.line = c.line;
+    this.hero = p.hero;
+    this.minute = minutes(p.hour);
+    this.root.add(this.world);
+    this.objectiveBeacon = ctx.beacon(this.root);
+    this.spawnPickup = ctx.spawnPickup(this);
+  }
+  /** guião; cada `yield` espera segundos ou uma condição */
+  protected abstract play(): Script;
+  protected get host(): Host { return this.ctx.host; }
+  protected get player(): THREE.Vector3 { return this.ctx.host.player; }
+
+  /** fecha a construção: junta a geometria e calcula os caminhos */
+  finish(): this {
+    this.flush();
+    this.rebuild();
+    this.planes.forEach((o) => { o.position.y = this.water; });
+    this.tideU.value.set(this.tideLine, this.water);
+    return this;
+  }
+  flush(): void {
+    for (const b of this.batches.values()) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+      const m = new THREE.Mesh(g, b.mat);
+      m.castShadow = b.cast && !this.ctx.soft;
+      m.receiveShadow = !this.ctx.soft;
+      b.parent.add(m);
+    }
+    this.batches.clear();
+  }
+  begin(): void { this.script = this.play(); this.wait = 0; }
+
+  // ——— geometria ———
+  mat(s: Surface): THREE.MeshStandardMaterial {
+    const hit = this.mats.get(s);
+    if (hit) return hit;
+    const d = surfaceDef(s), t = surface(s), m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: d.rough, metalness: d.metal, vertexColors: true, side: THREE.DoubleSide, ...(t ? { map: t.map, normalMap: t.normal } : {}) });
+    m.userData.shared = true;
+    m.customProgramCacheKey = () => 'mare';
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTide = this.tideU;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTide=(modelMatrix*vec4(position,1.)).xyz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTide;uniform vec2 uTide;float slime;float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float tq=tn(vec2(vTide.x+vTide.z,vTide.x-vTide.z)*2.3)*.5+tn(vec2(vTide.x+vTide.z,vTide.y*2.)*7.)*.5;
+          float over=vTide.y-uTide.x-(tq-.5)*.16;slime=smoothstep(.02,-.22,over);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.42,.26)+vec3(.004,.008,.002),slime*(.7+.3*tq));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.49,.38),smoothstep(.05,.0,abs(over-.015))*smoothstep(.35,.75,tq)*.55*step(-50.,uTide.x));`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.28),slime);');
+    };
+    this.mats.set(s, m);
+    return m;
+  }
+  /** junta uma geometria já colocada; as coordenadas da textura são em metros */
+  add(s: Surface | THREE.Material, g: THREE.BufferGeometry, tint: string | null = null, parent: THREE.Object3D = this.world, cast = true, keepUv = false): void {
+    const named = typeof s === 'string', mat = named ? this.mat(s) : s, key = `${named ? s : mat.uuid}|${parent.uuid}|${cast}`;
+    let b = this.batches.get(key);
+    if (!b) this.batches.set(key, (b = { mat, p: [], n: [], u: [], c: [], parent, cast }));
+    const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal, uv = q.attributes.uv, m = named ? surfaceDef(s).m || 1 : 1, c = tint ? new THREE.Color(tint) : WHITE, e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), f = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      f.crossVectors(e1.set(p.getX(i + 1) - p.getX(i), p.getY(i + 1) - p.getY(i), p.getZ(i + 1) - p.getZ(i)), e2.set(p.getX(i + 2) - p.getX(i), p.getY(i + 2) - p.getY(i), p.getZ(i + 2) - p.getZ(i))).normalize();
+      const ax = Math.abs(f.x), ay = Math.abs(f.y), az = Math.abs(f.z);
+      // paredes oblíquas: mede ao longo da própria parede
+      const l = Math.hypot(f.x, f.z) || 1, tx = -f.z / l, tz = f.x / l;
+      for (let k = i; k < i + 3; k++) {
+        const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+        b.p.push(x, y, z);
+        b.n.push(n.getX(k), n.getY(k), n.getZ(k));
+        if (keepUv && uv) b.u.push(uv.getX(k), uv.getY(k));
+        else if (ay > 0.75 && ay >= ax && ay >= az) b.u.push(x / m, z / m);
+        else b.u.push((x * tx + z * tz) / m, y / m);
+        b.c.push(c.r, c.g, c.b);
+      }
+    }
+  }
+  /** caixa; `y` é a base */
+  box(s: Surface | THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, tint: string | null = null, parent?: THREE.Object3D): void {
+    this.add(s, new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z), tint, parent);
+  }
+  cyl(s: Surface | THREE.Material, x: number, y: number, z: number, r: number, h: number, tint: string | null = null, n = 14, r1 = r, parent?: THREE.Object3D): void {
+    this.add(s, new THREE.CylinderGeometry(r1, r, h, n, 1).translate(x, y + h / 2, z), tint, parent);
+  }
+  /** barra entre dois pontos */
+  bar(s: Surface | THREE.Material, a: V3, b: V3, r: number, tint: string | null = null, square = false, parent?: THREE.Object3D): void {
+    const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p), l = d.length() || 1e-3, g = square ? new THREE.BoxGeometry(r * 2, l, r * 2) : new THREE.CylinderGeometry(r, r, l, 7);
+    this.add(s, g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), tint, parent);
+  }
+  seg(x1: number, z1: number, x2: number, z2: number): void { this.nodes.push([x1, z1, x2, z2]); }
+  /** obstáculo retangular */
+  block(x: number, z: number, w: number, d: number, ry = 0): void { this.nodes.push(...boxSegs(x, z, w, d, ry)); }
+  /** obstáculo redondo */
+  round(x: number, z: number, r: number): void { for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283, b = ((i + 1) / 6) * 6.283; this.seg(x + Math.cos(a) * r, z + Math.sin(a) * r, x + Math.cos(b) * r, z + Math.sin(b) * r); } }
+  solid(s: Surface | THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, tint: string | null = null): void { this.box(s, x, y, z, w, h, d, ry, tint); this.block(x, z, w, d, ry); }
+  /** parede com vãos: [início, largura, altura do vão, base do vão] */
+  wall(s: Surface, x1: number, z1: number, x2: number, z2: number, y: number, h: number, t = 0.3, gaps: Array<[number, number, number, number?]> = [], tint: string | null = null, dado?: [Surface, number]): void {
+    const l = Math.hypot(x2 - x1, z2 - z1), dx = (x2 - x1) / l, dz = (z2 - z1) / l, ry = Math.atan2(-dz, dx);
+    const piece = (a: number, b: number, y0: number, y1: number) => {
+      if (b - a < 0.01 || y1 - y0 < 0.01) return;
+      const m = (a + b) / 2, lo = dado ? Math.min(y1, y + dado[1]) : y0;
+      if (dado && lo > y0) this.box(dado[0], x1 + dx * m, y0, z1 + dz * m, b - a, lo - y0, t + 0.03, ry);
+      if (y1 > lo) this.box(s, x1 + dx * m, lo, z1 + dz * m, b - a, y1 - lo, t, ry, tint);
+    };
+    let at = 0;
+    for (const [a, w, gh, gy = 0] of [...gaps].sort((p, q) => p[0] - q[0])) {
+      piece(at, a, y, y + h);
+      if (gy > 0) piece(a, a + w, y, y + gy);
+      piece(a, a + w, y + gy + gh, y + h);
+      this.edge(x1, z1, dx, dz, at, a, t);
+      if (gy > 0) this.edge(x1, z1, dx, dz, a, a + w, t);
+      at = a + w;
+    }
+    piece(at, l, y, y + h);
+    this.edge(x1, z1, dx, dz, at, l, t);
+  }
+  private edge(x: number, z: number, dx: number, dz: number, a: number, b: number, t: number): void {
+    if (b - a < 0.02) return;
+    const m = (a + b) / 2;
+    this.block(x + dx * m, z + dz * m, b - a, t, Math.atan2(-dz, dx));
+  }
+  /** abóbada de berço ao longo de z (ou de x, com `ry`) */
+  vault(s: Surface, x: number, y: number, z: number, r: number, len: number, ry = 0, tint: string | null = null, squash = 1): void {
+    this.add(s, new THREE.CylinderGeometry(r, r, len, 22, Math.max(1, Math.round(len / 3)), true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).rotateZ(Math.PI).scale(1, -squash, 1).rotateY(ry).translate(x, y, z), tint);
+  }
+  /** arco de pedra num plano: vão `w`, arranque a `y0`, espessura `d` */
+  arch(s: Surface, x: number, y: number, z: number, w: number, y0: number, h: number, outer: number, d: number, ry = 0, pointed = false, tint: string | null = null): void {
+    const q = new THREE.Shape(), r = w / 2;
+    q.moveTo(-outer / 2, 0); q.lineTo(-r, 0); q.lineTo(-r, y0);
+    if (pointed) { q.quadraticCurveTo(-r, y0 + r * 1.1, 0, y0 + r * 1.75); q.quadraticCurveTo(r, y0 + r * 1.1, r, y0); } else q.absarc(0, y0, r, Math.PI, 0, true);
+    q.lineTo(r, 0); q.lineTo(outer / 2, 0); q.lineTo(outer / 2, h); q.lineTo(-outer / 2, h); q.closePath();
+    this.add(s, new THREE.ExtrudeGeometry(q, { depth: d, bevelEnabled: false, curveSegments: 12 }).translate(0, 0, -d / 2).rotateY(ry).translate(x, y, z), tint);
+  }
+  stairs(s: Surface, x1: number, z1: number, x2: number, z2: number, y0: number, y1: number, w: number, tint: string | null = null): void {
+    const n = Math.max(2, Math.round(Math.abs(y1 - y0) / 0.18)), l = Math.hypot(x2 - x1, z2 - z1), ry = Math.atan2(-(z2 - z1), x2 - x1), lo = Math.min(y0, y1);
+    for (let i = 0; i < n; i++) { const k = (i + 0.5) / n, y = y0 + (y1 - y0) * ((i + 1) / n); this.box(s, x1 + (x2 - x1) * k, Math.max(lo - 0.3, y - 0.8), z1 + (z2 - z1) * k, l / n + 0.02, Math.min(0.8, y - lo + 0.3), w, ry, tint); }
+  }
+  glow(colour: string, k = 1): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: k, roughness: 0.4 }); }
+  paint(colour: string, rough = 0.7, metal = 0): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, roughness: rough, metalness: metal, side: THREE.DoubleSide }); }
+  lamp(x: number, y: number, z: number, colour: string, power: number, dist = 12, parent: THREE.Object3D = this.world): THREE.PointLight { const p = new THREE.PointLight(colour, power, dist, 1.7); p.position.set(x, y, z); parent.add(p); return p; }
+  hemi(top: string, low: string, k: number): THREE.HemisphereLight { const h = new THREE.HemisphereLight(top, low, k); this.root.add(h); return h; }
+  mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = this.world): THREE.Mesh { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !this.ctx.soft; parent.add(o); return o; }
+  /** cartaz, painel ou desenho numa parede */
+  decal(t: THREE.Texture | null, x: number, y: number, z: number, w: number, h: number, ry = 0, glow = 0, parent: THREE.Object3D = this.world, rx = 0): THREE.Mesh {
+    const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.02, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...(glow && t ? { emissive: '#ffffff', emissiveMap: t, emissiveIntensity: glow } : {}) });
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+    o.position.set(x, y, z);
+    o.rotation.set(rx, ry, 0, 'YXZ');
+    parent.add(o);
+    return o;
+  }
+  chalk(k: Mark, x: number, y: number, z: number, ry = 0, size = 0.55, rx = 0, parent?: THREE.Object3D): THREE.Mesh { return this.decal(chalkTexture(k), x, y, z, size, size, ry, 0.25, parent ?? this.world, rx); }
+  sign(text: string, x: number, y: number, z: number, w: number, h: number, ry = 0, bg = '#1c4a86', fg = '#ffffff', glow = 0.2): THREE.Mesh {
+    return this.decal(drawn(1024, Math.max(32, Math.round((1024 * h) / w)), (g, W, H) => {
+      if (bg) { g.fillStyle = bg; g.fillRect(0, 0, W, H); }
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const lines = text.split('\n'); let size = (H / lines.length) * 0.62;
+      g.font = `600 ${size}px sans-serif`;
+      const wide = Math.max(...lines.map((l) => g.measureText(l).width)); size *= Math.min(1, (W * 0.92) / wide);
+      g.font = `600 ${size}px sans-serif`;
+      lines.forEach((l, i) => g.fillText(l, W / 2, (H * (i + 0.5)) / lines.length));
+    }), x, y, z, w, h, ry, glow);
+  }
+  /** relógio de parede sempre certo com a hora da história */
+  clock(x: number, y: number, z: number, ry: number, r: number, dark = false, parent: THREE.Object3D = this.world): THREE.Group {
+    const g = new THREE.Group(), face = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshStandardMaterial({ map: dialTexture(), roughness: 0.4, emissive: '#c9c3a8', emissiveIntensity: 0.12 })), m = new THREE.MeshStandardMaterial({ color: '#17140f', roughness: 0.5, side: THREE.DoubleSide });
+    const hand = (l: number, w: number, dz: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, l, 0.01).translate(0, l / 2 - l * 0.1, 0), m); o.position.z = dz; g.add(o); return o; };
+    const a = hand(r * 0.56, r * 0.07, 0.02), b = hand(r * 0.84, r * 0.045, 0.035);
+    g.add(face, new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.06, 8, 40), dark ? m : this.paint('#8c7040', 0.4, 0.7)));
+    g.position.set(x, y, z); g.rotation.y = ry;
+    parent.add(g);
+    this.tick(() => { const h = clockHands(this.minute); a.rotation.z = -h.hour; b.rotation.z = -h.minute; });
+    return g;
+  }
+  /** fita da proteção civil, esticada e a abanar */
+  tape(a: V3, b: V3): void {
+    const n = 12, l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.PlaneGeometry(1, 0.075, n, 1), p = g.attributes.position, uv = g.attributes.uv, sag = l * 0.05, seed = a[0] * 3 + a[2];
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * l * 0.9);
+    const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tapeMap(), roughness: 0.55, side: THREE.DoubleSide }));
+    o.frustumCulled = false;
+    const set = (t: number) => { for (let i = 0; i < p.count; i++) { const k = (i % (n + 1)) / n, w = Math.sin(k * Math.PI); p.setXYZ(i, a[0] + (b[0] - a[0]) * k + Math.sin(t * 2.1 + k * 9 + seed) * 0.05 * w, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k) + (i > n ? -0.0375 : 0.0375), a[2] + (b[2] - a[2]) * k + Math.cos(t * 1.7 + k * 7 + seed) * 0.05 * w); } p.needsUpdate = true; };
+    set(0);
+    g.computeVertexNormals();
+    this.world.add(o);
+    this.tick((_, t) => set(t));
+  }
+  /** fungo que cresce sobre superfícies: cachos e fios */
+  growth(x: number, y: number, z: number, r: number, n = 18, seed = 1): void {
+    const R = seeded(Math.round(seed * 97 + x * 13 + z * 7));
+    for (let i = 0; i < n; i++) { const a = R() * 6.283, e = R() * 1.57, q = r * (0.3 + R() * 0.7), s = r * (0.1 + R() * 0.24), g = R() < 0.4 ? new THREE.CylinderGeometry(s, s * 0.35, s * 0.3, 9) : new THREE.IcosahedronGeometry(s, 1); this.add('fungo', g.rotateX(R() * 2 - 1).rotateZ(R() * 2 - 1).translate(x + Math.cos(a) * Math.cos(e) * q, y + Math.sin(e) * q * 0.8, z + Math.sin(a) * Math.cos(e) * q), R() < 0.3 ? '#ffb25e' : R() < 0.5 ? '#9a6a48' : null); }
+    for (let i = 0; i < n / 2; i++) { const a = R() * 6.283, l = r * (0.8 + R()); this.bar('fungo', [x, y + 0.05, z], [x + Math.cos(a) * l, y + R() * 0.12, z + Math.sin(a) * l], 0.018 + R() * 0.02, '#8a5a34'); }
+  }
+  /** raiz que segue uma linha */
+  root3(pts: V3[], r: number): void { const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))); this.add('fungo', new THREE.TubeGeometry(c, pts.length * 5, r, 6), '#9b6a3e'); }
+
+  // ——— água, tempestade, objetos ———
+  sea(x: number, z: number, w: number, d: number, o: { mirror?: boolean; colour?: string; opacity?: number } = {}): THREE.Object3D {
+    const g = new THREE.PlaneGeometry(w, d);
+    let m: THREE.Object3D;
+    if (o.mirror && this.ctx.renderer && !this.ctx.soft) {
+      const n = waterNormal(), r = new Reflector(g, { textureWidth: 1024, textureHeight: 1024, clipBias: 0.003, shader: {
+        name: 'EspelhoDeAgua',
+        uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, tN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Color(o.colour ?? '#0b1210') } },
+        vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vP;varying vec3 vV;void main(){vUv=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+        fragmentShader: `uniform sampler2D tDiffuse,tN;uniform float uT;uniform vec3 uC;varying vec4 vUv;varying vec3 vP;varying vec3 vV;
+          void main(){vec2 n=texture2D(tN,vP.xz*.16+uT*vec2(.012,.02)).xy+texture2D(tN,vP.zx*.34-uT*vec2(.017,.009)).xy-1.;
+          vec4 q=vUv;q.xy+=n*.045*q.w;vec3 r=texture2DProj(tDiffuse,q).rgb;float f=pow(1.-clamp(normalize(vV).y,0.,1.),2.2);
+          gl_FragColor=vec4(mix(uC,r,.3+.6*f),.94);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          }` } });
+      (r.material as THREE.ShaderMaterial).transparent = true;
+      this.tick((_, t) => { (r.material as THREE.ShaderMaterial).uniforms.uT.value = t; });
+      m = r;
+    } else {
+      const t = waterNormal()?.clone() ?? null;
+      if (t) { t.repeat.set(w / 5, d / 5); this.tick((dt) => { t.offset.x += dt * 0.012; t.offset.y += dt * 0.02; }); }
+      m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: o.colour ?? '#1d3431', roughness: 0.1, metalness: 0.15, transparent: true, opacity: o.opacity ?? 0.9, normalMap: t, normalScale: new THREE.Vector2(0.45, 0.45) }));
+      m.receiveShadow = false;
+    }
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, this.water, z);
+    this.root.add(m);
+    this.planes.push(m);
+    return m;
+  }
+  /** a boiar; quando a água desce pousa em `ground` */
+  float(o: THREE.Object3D, x: number, z: number, lift = 0, drift = 0.15, ground = -99): void { o.position.set(x, 0, z); this.world.add(o); this.floaters.push({ o, x, z, lift, seed: x * 3.1 + z * 1.7, drift, ground }); }
+  /** relâmpagos: uma luz só, com aviso a quem precise do clarão */
+  lightning(dir: V3, power: number, every: number, sky?: (k: number) => void): void {
+    const light = new THREE.DirectionalLight('#cfe0ff', 0);
+    light.castShadow = !this.ctx.soft;
+    if (light.castShadow) { Object.assign(light.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 240 }); light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -0.0006; light.shadow.normalBias = 0.05; }
+    this.root.add(light, light.target);
+    this.storm = { light, dir: new THREE.Vector3(...dir).normalize(), power, every, sky };
+  }
+  strike(k = 1): void { this.flash = Math.max(this.flash, k); storyAudio.thunder(0.4 + k * 0.6); }
+
+  // ——— regras do cenário ———
+  gate(id: string, segs: Seg[] | null): void { if (segs) this.gates.set(id, segs); else this.gates.delete(id); if (this.nav) this.rebuild(); }
+  has(id: string): boolean { return this.gates.has(id); }
+  rebuild(): void { this.nav = new CityNav([...this.nodes, ...[...this.gates.values()].flat()], this.spawn, this.cell); this.pathT = 0; }
+  floor(_x: number, _z: number): number { return 0; }
+  height(x: number, z: number): number { return this.floor(x, z); }
+  waterAt(x: number, z: number): number { return this.water > -50 && (!this.waterIn || this.waterIn(x, z)) ? this.water : -99; }
+  depth(x: number, z: number): number { return Math.max(0, this.waterAt(x, z) - this.floor(x, z)); }
+  slide(x: number, z: number, dx: number, dz: number, r: number) { return this.nav.slide(x, z, dx, dz, r); }
+  free(x: number, z: number, r: number): boolean { return this.nav.clearance(x, z) >= r; }
+  cameraRoom(x: number, z: number, tx: number, tz: number): number { const d = Math.hypot(tx - x, tz - z) || 1e-3; return Math.min(1, Math.max(0.1, (this.nav.ray(x, z, (tx - x) / d, (tz - z) / d, d + 0.3) - 0.24) / d)); }
+  wallDistance(x: number, z: number, dx: number, dz: number, max: number): number { return this.nav.ray(x, z, dx, dz, max); }
+  /** distância para as balas; os telhados disparam por cima de tudo */
+  shotDistance(x: number, z: number, dx: number, dz: number, max: number, _dy: number): number { return this.wallDistance(x, z, dx, dz, max); }
+  steer(x: number, z: number, tx: number, tz: number): [number, number] | null {
+    const d = Math.hypot(tx - x, tz - z) || 1, ux = (tx - x) / d, uz = (tz - z) / d;
+    if (d < 1.2 || (this.nav.ray(x - uz * 0.36, z + ux * 0.36, ux, uz, d) >= d - 0.4 && this.nav.ray(x + uz * 0.36, z - ux * 0.36, ux, uz, d) >= d - 0.4)) return [ux, uz];
+    return this.nav.steer(x, z);
+  }
+  place(): string | null { return CHAPTERS[this.ctx.chapter].title; }
+  spawnInitial(): void { /* o guião trata disto */ }
+  spawnExtraction(): void { /* idem */ }
+  mission(): MissionInfo {
+    const s = this.goalSpot ?? this.player;
+    return { stage: 'find_fuse', stepNumber: this.ctx.chapter + 1, totalSteps: CHAPTERS.length, title: this.goalText || CHAPTERS[this.ctx.chapter].title, detail: '', targetX: s.x, targetZ: s.z, targetLabel: '' };
+  }
+  applyParams(_p: Ue5SceneParams, fog: THREE.FogExp2): number { fog.color.set(this.fog[0]); fog.density = this.fog[1]; return this.exposure; }
+  sync(): void { /* sem missão antiga */ }
+  /** um tiro ouviu-se */
+  onShot(_w: WeaponId): void { /* cada lugar decide */ }
+
+  // ——— guião ———
+  tick(f: (dt: number, t: number, v: LevelView) => void): void { this.ticks.push(f); }
+  say(who: string, text: string, t = 1.6 + text.length * 0.052): void { this.sayQueue.push({ who, text, t }); }
+  get talking(): boolean { return !!this.subtitle || this.sayQueue.length > 0; }
+  hush(): void { this.sayQueue = []; this.subtitle = null; this.sayT = 0; }
+  goal(text: string, spot: Spot | null = null): void { this.goalText = text; this.goalSpot = spot; }
+  /** interação à parte, que não faz parar o guião */
+  offer(spot: Spot, prompt: string, run: () => void, o: { r?: number; hold?: number; once?: boolean; when?: () => boolean } = {}): void { this.uses.push({ spot, prompt, run, r: o.r ?? 1.7, hold: o.hold ?? 0, once: o.once ?? true, when: o.when }); }
+  *use(spot: Spot, prompt: string, o: { r?: number; hold?: number; goal?: string } = {}): Script { let ok = false; this.goal(o.goal ?? prompt, spot); this.offer(spot, prompt, () => { ok = true; }, o); yield () => ok; }
+  *reach(spot: Spot, r = 2, text?: string): Script { if (text) this.goal(text, spot); else this.goalSpot = spot; yield () => Math.hypot(this.player.x - spot.x, this.player.z - spot.z) <= r; }
+  *film(...shots: Shot[]): Script { this.cine = { shots, i: 0, t: 0 }; yield () => !this.cine; }
+  skip(): void { if (this.cine && this.cine.t > 0.6) this.cine = null; }
+  npc(who: Hero, x: number, z: number, yaw = 0): Npc { const rig = this.host.rig(who); if (rig) this.root.add(rig.root); const n = new Npc(rig, x, z, yaw); this.npcs.push(n); return n; }
+  foe(a: EnemyArchetype, x: number, z: number, alert = false): Foe { const p = this.nav.snap(x, z, a === 'brute' || a === 'chimera' ? 0.8 : 0.5); return this.host.spawn(`${a}${this.time.toFixed(2)}${x}`, a, p.x, p.z, alert); }
+  alive(): number { return this.host.foes().filter((m) => !m.dead && m.state !== 'ko' && !m.script).length; }
+  cut(k: Cut): void { this.done ??= k; }
+
+  /** ação de contexto: a mais próxima */
+  private near(): Use | null {
+    let best: Use | null = null, d0 = 1e9;
+    for (const u of this.uses) { if (u.when && !u.when()) continue; const d = Math.hypot(u.spot.x - this.player.x, u.spot.z - this.player.z); if (d <= u.r && d < d0) { d0 = d; best = u; } }
+    return best;
+  }
+  prompt(): string | null { if (this.cine || this.frozen || this.holding) return null; const u = this.near(); return u ? `[E] ${u.prompt}` : null; }
+  interact(): boolean {
+    if (this.cine) { this.skip(); return true; }
+    if (this.frozen || this.holding) return true;
+    const u = this.near();
+    if (!u) return false;
+    if (u.hold > 0) { this.holding = { use: u, t: 0 }; return true; }
+    this.fire(u);
+    return true;
+  }
+  private fire(u: Use): void { if (u.once) this.uses.splice(this.uses.indexOf(u), 1); u.run(); }
+  get locked(): boolean { return this.frozen || !!this.cine || !!this.holding; }
+
+  /** posição da câmara durante um plano, ou null */
+  shot(pos: THREE.Vector3, look: THREE.Vector3): number | null {
+    if (!this.cine) return null;
+    const s = this.cine.shots[this.cine.i], k = smooth(this.cine.t / s.time), m = (a: V3, b: V3 = a): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    pos.set(...m(s.from, s.to));
+    look.set(...m(s.look, s.lookTo));
+    return s.fov ?? 46;
+  }
+
+  update(dt: number, time: number, v: LevelView): void {
+    this.time = time;
+    this.minute += dt / 60;
+    if (this.cine) {
+      this.cine.t += dt;
+      if (this.cine.t >= this.cine.shots[this.cine.i].time) { this.cine.i++; this.cine.t = 0; if (this.cine.i >= this.cine.shots.length) this.cine = null; }
+    }
+    if (this.holding) {
+      const h = this.holding;
+      h.t += dt;
+      this.hold = Math.min(1, h.t / h.use.hold);
+      if (h.t >= h.use.hold) { this.holding = null; this.hold = 0; this.fire(h.use); }
+    }
+    if ((this.sayT -= dt) <= 0) { const n = this.sayQueue.shift(); this.subtitle = n ? { who: n.who, text: n.text } : null; this.sayT = n ? n.t : 0; }
+    // água e linha que ela deixa
+    this.tideLine = Math.max(this.tideLine, this.water > -50 ? this.water : -99);
+    this.tideU.value.set(this.tideLine, this.water);
+    for (const p of this.planes) { p.position.y = this.water; p.visible = this.water > -50; }
+    for (const f of this.floaters) {
+      const y = Math.max(this.water + f.lift, f.ground), wet = y > f.ground;
+      f.o.position.set(f.x + (wet ? Math.sin(time * 0.21 + f.seed) * f.drift : 0), y + (wet ? Math.sin(time * 1.3 + f.seed) * 0.035 : 0), f.z + (wet ? Math.cos(time * 0.17 + f.seed) * f.drift : 0));
+      if (wet) { f.o.rotation.x = Math.sin(time * 0.9 + f.seed) * 0.05; f.o.rotation.z = Math.cos(time * 0.8 + f.seed) * 0.05; }
+    }
+    // relâmpagos
+    if (this.storm) {
+      if ((this.stormT -= dt) <= 0) { this.stormT = this.storm.every * (0.6 + Math.random() * 0.9); this.strike(0.6 + Math.random() * 0.4); }
+      const soft = this.ctx.save.softFlash, f = this.flash, k = soft ? smooth(f) * 0.22 : f > 0.55 && f < 0.7 ? f * 0.25 : f * f;
+      this.storm.light.intensity = this.storm.power * k;
+      this.storm.light.target.position.set(v.player.x, v.player.y, v.player.z);
+      this.storm.light.position.copy(this.storm.light.target.position).addScaledVector(this.storm.dir, 60);
+      this.storm.light.target.updateMatrixWorld();
+      this.storm.sky?.(k);
+      this.flash = Math.max(0, f - dt * (soft ? 0.8 : 2.4));
+    }
+    if ((this.pathT -= dt) <= 0) { this.pathT = 0.35; this.nav.retarget(v.player.x, v.player.z); }
+    for (const f of this.ticks) f(dt, time, v);
+    for (const n of this.npcs) n.update(dt, time, (x, z) => this.floor(x, z));
+    this.run(dt);
+  }
+  private run(dt: number): void {
+    if (!this.script || this.done) return;
+    if (typeof this.wait === 'number') { if ((this.wait -= dt) > 0) return; } else if (!this.wait()) return;
+    const r = this.script.next();
+    if (r.done) { this.script = null; return; }
+    this.wait = r.value;
+  }
+  dispose(): void {
+    const geo = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>();
+    this.root.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) geo.add(m.geometry); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((q) => mats.add(q)); if (o instanceof Reflector) o.dispose(); if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); const l = o as THREE.DirectionalLight; if (l.isLight && l.shadow?.map) l.shadow.map.dispose(); });
+    for (const n of this.npcs) if (n.rig) n.rig.root.removeFromParent();
+    this.root.removeFromParent();
+    geo.forEach((g) => { if (!g.userData.keep) g.dispose(); });
+    mats.forEach((m) => { if (!m.userData.keep) m.dispose(); });
+  }
+}
+
+export function boxSegs(x: number, z: number, w: number, d: number, ry = 0): Seg[] {
+  const c = Math.cos(ry), s = Math.sin(ry), P = (a: number, b: number): [number, number] => [x + a * c + b * s, z - a * s + b * c], q = [P(-w / 2, -d / 2), P(w / 2, -d / 2), P(w / 2, d / 2), P(-w / 2, d / 2)];
+  return q.map((p, i) => [...p, ...q[(i + 1) % 4]] as Seg);
+}
+export const seeded = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+let wn: THREE.CanvasTexture | null = null;
+function waterNormal(): THREE.CanvasTexture | null {
+  if (wn) return wn;
+  const R = seeded(9), W = Array.from({ length: 26 }, () => [Math.round((R() - 0.5) * 14), Math.round((R() - 0.5) * 14), R() * 6.28, 0.3 + R()]);
+  wn = drawn(256, 256, (g, n) => {
+    const im = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0, b = 0; for (const [u, v, p, h] of W) { const k = Math.cos(((u * x + v * y) / n) * 6.2832 + p) * h; a += k * u; b += k * v; } im.data.set([128 + a * 1.3, 128 + b * 1.3, 255, 255], (y * n + x) * 4); }
+    g.putImageData(im, 0, 0);
+  });
+  if (wn) { wn.colorSpace = THREE.NoColorSpace; wn.wrapS = wn.wrapT = THREE.RepeatWrapping; }
+  return wn;
+}
+const chalks = new Map<Mark, THREE.Texture | null>();
+export function chalkTexture(k: Mark): THREE.Texture | null {
+  if (chalks.has(k)) return chalks.get(k) ?? null;
+  const t = drawn(256, 256, (g) => {
+    const R = seeded(k.length * 71);
+    g.lineCap = 'round';
+    // três passagens de giz, desencontradas
+    for (let p = 0; p < 3; p++) {
+      g.strokeStyle = `rgba(240,238,226,${0.5 - p * 0.1})`; g.lineWidth = 15 - p * 4;
+      const j = () => (R() - 0.5) * 7;
+      g.beginPath();
+      if (k === 'circulo') g.arc(128 + j(), 128 + j(), 84 + j(), 0.2, 6.6);
+      else if (k === 'onda') for (const y of [92, 140, 188]) { g.moveTo(30, y + j()); g.bezierCurveTo(70, y - 46, 100, y + 46, 132, y + j()); g.bezierCurveTo(164, y - 46, 194, y + 46, 228, y + j()); }
+      else if (k === 'traco') for (const x of [96, 160]) { g.moveTo(x + j(), 34); g.lineTo(x + j(), 222); }
+      else { g.moveTo(34, 128 + j()); g.lineTo(108, 128 + j()); g.moveTo(140, 110 + j()); g.lineTo(152, 146 + j()); g.moveTo(166, 128 + j()); g.lineTo(222, 128 + j()); g.moveTo(182, 84 + j()); g.lineTo(222, 128); g.lineTo(182, 172 + j()); }
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.8})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 2); }
+  });
+  chalks.set(k, t);
+  return t;
+}
+let dial: THREE.Texture | null = null;
+export function dialTexture(): THREE.Texture | null {
+  return (dial ??= drawn(512, 512, (g) => {
+    g.fillStyle = '#e8e0c8'; g.fillRect(0, 0, 512, 512); g.translate(256, 256); g.fillStyle = '#201c15'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '44px Marcellus, serif';
+    ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((t, i) => { g.save(); g.rotate((i * Math.PI) / 6); g.translate(0, -190); g.fillText(t, 0, 0); g.restore(); });
+    for (let i = 0; i < 60; i++) { g.save(); g.rotate((i * Math.PI) / 30); g.fillRect(-1.5, -242, i % 5 ? 3 : 7, i % 5 ? 9 : 17); g.restore(); }
+  }));
+}
+let tapeTex: THREE.Texture | null = null;
+export function tapeMap(): THREE.Texture | null {
+  if (tapeTex) return tapeTex;
+  tapeTex = drawn(64, 512, (g) => {
+    g.fillStyle = '#f2c21a'; g.fillRect(0, 0, 64, 512); g.fillStyle = '#17150f';
+    for (let y = 0; y < 512; y += 256) for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(0, y + k * 30); g.lineTo(64, y + k * 30 + 40); g.lineTo(64, y + k * 30 + 55); g.lineTo(0, y + k * 30 + 15); g.fill(); }
+    g.translate(42, 128); g.rotate(Math.PI / 2); g.font = 'bold 27px sans-serif'; g.fillText('PROTEÇÃO', -6, 0); g.fillText('CIVIL', 262, 0);
+  });
+  if (tapeTex) tapeTex.wrapS = tapeTex.wrapT = THREE.RepeatWrapping;
+  return tapeTex;
+}
+/** massas e bichos por entidade fora do sistema de combate usam este nome */
+export const isHeavy = (w: WeaponId): boolean => w === 'shotgun' || w === 'rifle' || w === 'flamethrower';

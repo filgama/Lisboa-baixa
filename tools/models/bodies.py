@@ -455,6 +455,70 @@ def survivor():
     finish('survivor', hi, lo, atlas, J, fc, [], **meta)
 
 
+def heroine():
+    """Inês: fato e colete da proteção civil de um avatar, cabeça de cabelo preso de outra"""
+    a = avatar.load(BOX, 'Construction_Female_01')
+    h = avatar.load(BOX, 'Security_Female_01')
+    atlas = Atlas(3072, 2048)
+    ca, na = np.asarray(a[3]('body_color'), float).copy(), cloth_material(a[3])
+    r, g, b = ca[..., 0], ca[..., 1], ca[..., 2]
+    vest = (smooth(1.6, 2.4, r / (b + 20)) * smooth(120, 170, r) * smooth(1.35, 1.05, r / (g + 1)))[..., None]
+    lum = (ca @ [.3, .59, .11])[..., None]
+    ca = ca * (1 - vest) + lum * [1.22, .47, .1] * vest
+    blue = (smooth(1.25, 1.9, b / (r + 12)) * smooth(40, 70, b))[..., None]
+    ca = ca * (1 - blue) + lum * [.62, .74, 1.02] * blue
+    n = ca.shape[0]
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    dirt = smooth(.45, .75, noise(np.dstack([xx * 12, yy * 12, xx * 0]), 3) * .6 + noise(np.dstack([xx * 50, yy * 50, xx * 0]), 5) * .4)[..., None]
+    ca *= 1 - dirt * [.4, .5, .6]
+    uv_a = atlas.add(0, 0, 2048, 2048, ca, na)
+    ch = np.asarray(h[3]('head_color'), float)
+    m = ch.shape[0]
+    yy, xx = np.mgrid[0:m, 0:m] / m
+    # cabelo castanho-escuro, como o do irmão
+    face = smooth(.2, .17, np.abs(xx - .5) - smooth(.3, .5, yy) * .3) * smooth(.17, .2, yy)
+    hair = np.clip(1 - face, 0, 1) * smooth(.46, .38, yy) + (yy > .66) * (xx > .47)
+    L = (ch @ [.3, .59, .11])[..., None]
+    hair = np.clip(hair, 0, 1)[..., None]
+    ch = ch * [.9, .86, .84] * (1 - hair) + L * [.42, .29, .2] * hair
+    grime = noise(np.dstack([xx * 14, yy * 14, xx * 0]), 3) * .6 + noise(np.dstack([xx * 45, yy * 45, xx * 0]), 5) * .4
+    ch *= (1 - smooth(.5, .8, grime) * .4)[..., None]
+    uv_h = atlas.add(2048, 0, 1024, 1024, ch, cloth_material(h[3], 'head', .55))
+    out, J, meta = [], None, {}
+    for src, what in ((a, 'body'), (h, 'head')):
+        mesh, rig, mats, tex = src
+        print(what, mats, [int((mesh.M == i).sum()) for i in range(len(mats))])
+        ids, f = find_ids(rig, avatar.BIP1)
+        if J is None:
+            hgt = 1.7 / np.ptp(h[0].V[:, 2])
+        upright(mesh, rig, avatar.BIP1, ids, hgt * np.ptp(mesh.V[mesh.M != 2][:, 2]) if False else hgt * np.ptp(mesh.V[:, 2]))
+        rest(rig, ids, f, (.105, -.275, -.025), (.07, -.255, .07), .04, (1.25, 1.45, .75))
+        W, Jm = remap(mesh, rig, ids)
+        V = rig.skin(mesh.V, mesh.W)
+        if J is None:
+            J = Jm
+            o = np.array([0, 0, J[B['hips'], 2] - .005])
+            for s in 'LR':
+                w = ids['hand' + s]
+                fs = [q for r_ in rig.kids[w] for q in rig.below(r_)[:3] if 'Finger0' not in rig.names[q]]
+                meta['fist' + s] = np.array([rig.pos(q) for q in fs]).mean(0) - rig.pos(w)
+            dy = 0
+        else:  # as duas cabeças assentam no mesmo pescoço
+            dy = J[B['head']] - Jm[B['head']]
+        V = V - o + dy
+        mm = Mesh(V, mesh.F, mesh.UV, W, mesh.M)
+        mat = mm.M[mm.F[:, 0]]
+        name = lambda k: next(i for i, q in enumerate(mats) if k in q.lower())
+        m2, _ = subset(mm, mat == name(what))
+        out.append(as_part(m2, m2.W, np.ones((len(m2.V), 3)), uv_a if what == 'body' else uv_h))
+        if what == 'head':
+            hv = V[W[:, B['head']] > .8]
+            fc = dict(top=hv[:, 1].max(), z=(hv[:, 2].min() + hv[:, 2].max()) / 2, front=hv[:, 2].max(), w=np.ptp(hv[:, 0]))
+    J = J - o
+    J[:6, 0] = 0
+    finish('ines', join(out), join([lighter(p, k) for p, k in zip(out, (2200, 900))]), atlas, J, fc, [], **meta)
+
+
 def pack_part(m, J, uv):
     V = m.V * [-1, 1, -1]
     V = V - (V.min(0) + V.max(0)) / 2
@@ -491,3 +555,5 @@ for n, c in CFG.items():
         infected(n, c)
 if not ONLY or 'survivor' in ONLY:
     survivor()
+if not ONLY or 'ines' in ONLY:
+    heroine()

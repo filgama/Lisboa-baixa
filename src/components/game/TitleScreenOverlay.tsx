@@ -2,8 +2,10 @@ import { CHANGES, CREDITS } from '../../ue5/models/credits';
 import React from 'react';
 import { BookOpen, Play } from 'lucide-react';
 import type { LevelId } from '../../game/levels/types';
+import { CHAPTERS, type StorySave } from '../../story/core';
 
 const LEVELS: Record<LevelId, { name: string; line: string; text: string }> = {
+  preia: { name: 'História: Preia-Mar', line: 'UMA NOITE, DAS 22:17 ÀS 04:17', text: 'Tomás atravessa a Baixa debaixo de tempestade para chegar ao Carmo antes da preia-mar. Doze capítulos curtos, em lugares verdadeiros de Lisboa.' },
   baixa: { name: 'Baixa de Lisboa', line: 'DO ROSSIO AO CAIS DAS COLUNAS', text: 'Lisboa está vazia há meses. Devolve a luz à Baixa, encontra a insulina e chega ao barco no Cais das Colunas. As ruas são as verdadeiras.' },
   hospital: { name: 'Hospital São Lázaro', line: 'A ALA INUNDADA', text: 'Atravessa o hospital inundado, restaura a energia e regressa ao refúgio com a insulina para a Sofia.' },
 };
@@ -12,6 +14,9 @@ interface TitleScreenOverlayProps {
   level: LevelId;
   onLevel: (id: LevelId) => void;
   onStart: () => void;
+  story: StorySave | null;
+  onChapter: (chapter: number, part?: number) => void;
+  onStoryOption: (k: 'help' | 'softFlash', on: boolean) => void;
   onOpenStudio: () => void;
 }
 
@@ -19,8 +24,12 @@ export const TitleScreenOverlay: React.FC<TitleScreenOverlayProps> = ({
   level,
   onLevel,
   onStart,
+  story,
+  onChapter,
+  onStoryOption,
   onOpenStudio,
 }) => {
+  const going = level === 'preia' && !!story && story.chapter + story.part > 0;
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-6 sm:p-10 [@media(max-height:520px)]:p-4">
       {/* Subtle right-side atmospheric scrim so typography stays crisp over the 3D corridor */}
@@ -112,7 +121,7 @@ export const TitleScreenOverlay: React.FC<TitleScreenOverlayProps> = ({
               className="px-7 py-3.5 rounded-sm bg-[#d99b38] hover:bg-[#e7aa48] active:bg-[#c58a2c] text-[#0d1012] font-display font-bold text-[15px] tracking-wide inline-flex items-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap shadow-[0_6px_22px_rgba(0,0,0,0.45)]"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>Jogar Agora</span>
+              <span>{going ? `Continuar, capítulo ${(story?.chapter ?? 0) + 1}` : level === 'preia' ? 'Começar a história' : 'Jogar Agora'}</span>
             </button>
 
             <button
@@ -133,6 +142,31 @@ export const TitleScreenOverlay: React.FC<TitleScreenOverlayProps> = ({
               Passear sem infetados
             </a>
           </div>
+          {level === 'preia' && story && (
+            <div className="w-full text-[14px] text-[#d3dde3] space-y-1.5 [@media(max-height:520px)]:text-[13px]">
+              <p>Contém relâmpagos e clarões.</p>
+              {([['softFlash', 'Suavizar relâmpagos'], ['help', 'Ajudas no ecrã: vida, balas e objetivo']] as const).map(([k, t]) => (
+                <label key={k} className="flex items-center gap-2.5 cursor-pointer w-fit">
+                  <input type="checkbox" checked={story[k]} onChange={(e) => onStoryOption(k, e.target.checked)} className="w-4 h-4 accent-[#d99b38]" />
+                  {t}
+                </label>
+              ))}
+              {story.reached > 0 && (
+                <details>
+                  <summary className="cursor-pointer py-1 hover:text-white">Escolher capítulo</summary>
+                  <ol className="mt-1 max-h-[24vh] overflow-y-auto pr-2">
+                    {CHAPTERS.slice(0, story.reached + 1).map((c, i) => (
+                      <li key={c.n}>
+                        <button type="button" onClick={() => onChapter(i)} className="w-full py-1.5 flex gap-4 text-left cursor-pointer hover:text-white">
+                          <span className="font-mono-tech text-[#e9b04f]">{c.hour}</span>{c.title}
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+            </div>
+          )}
           <details className="text-[13px] text-[#c2ced6]">
             <summary className="cursor-pointer py-1 hover:text-white">Créditos dos modelos 3D</summary>
             <ul className="mt-2 max-h-[26vh] overflow-y-auto space-y-1 pr-2">
