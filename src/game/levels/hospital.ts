@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HOSPITAL_ZONES, MISSION_COORDS, PLAYER_SPAWN, getMissionInfo, isPositionWalkable, resolveSlideMovement } from '../gameRules';
 import { LUT_PRESET_META } from '../../ue5/ue5Calculations';
 import { dressHospital } from './hospitalPecas';
+import { grainAll } from '../../ue5/render/materia';
 import { buildHospitalEnvironment } from '../../ue5/sandbox/HospitalEnvironment';
 import type { SandboxTextureBundle } from '../../ue5/sandboxTextures';
 import type { VertexPaintUniforms } from '../../ue5/sandbox/vertexPaintedMaterial';
@@ -26,6 +27,7 @@ export function createHospitalLevel(scene: THREE.Scene, textures: SandboxTexture
   scene.add(hemi, dir, dir.target, fill, bulb, amber);
 
   const env = buildHospitalEnvironment(scene, textures, uniforms, soft), pecas = dressHospital(scene, env.obstacles, soft);
+  grainAll(scene);
   let unlocked = false, gate = 0;
   const inRoom = (x: number, z: number) =>
     (x >= -3.45 && x <= 3.45 && z >= -21.9 && z <= 11.5) || (x >= -12.8 && x <= -3.2 && z >= -6.2 && z <= 2.4) ||

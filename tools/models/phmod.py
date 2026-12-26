@@ -1,5 +1,6 @@
+# Descarrega modelos glTF do Poly Haven (CC0) para $PH_DIR/mod: PH_DIR=... python3 phmod.py id1 id2
 import json,sys,os,subprocess,concurrent.futures as F
-S='/tmp/claude-0/s/263177423431/scratchpad/ph/mod/'
+S=os.path.join(os.environ.get('PH_DIR','ph'),'mod','')
 def get(u,o):
     if not os.path.exists(o) or os.path.getsize(o)<10:
         os.makedirs(os.path.dirname(o),exist_ok=True);subprocess.run(['curl','-sf','-m','120','--retry','3','-A','asset-fetch/1.0',u,'-o',o],check=True)

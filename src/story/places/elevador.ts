@@ -131,8 +131,15 @@ export function cabin(p: Place, parent: THREE.Object3D, lit = true): THREE.Point
   p.box('ferro', 0, HI - 0.02, D / 2 - 0.08, W - 0.1, 0.05, 0.05, 0, iron, parent); p.box('ferro', 0, HI + 0.05, D / 2 - 0.05, W - 0.1, 0.16, 0.02, 0, iron, parent); rivets(p, parent, [-W / 2 + 0.15, HI + 0.13, D / 2 - 0.061], [W / 2 - 0.15, HI + 0.13, D / 2 - 0.061], 0.17, '-z');
   p.box('madeira', 0, 0, -D / 2, W, H, 0.09, 0, wood, parent);
   for (const x of [-1.3, 0, 1.3]) p.box('madeira', x, 0.16, -D / 2 + 0.06, 1.05, 0.66, 0.04, 0, dark, parent);
-  const mir = new THREE.MeshStandardMaterial({ color: '#8f9a94', roughness: 0.12, metalness: 0.95 });
-  for (const x of [-0.95, 0.95]) { p.box(mir, x, 1.05, -D / 2 + 0.06, 1.45, 1.35, 0.02, 0, null, parent); for (const q of [-0.74, 0.74]) p.box('latao', x + q, 1.03, -D / 2 + 0.07, 0.05, 1.4, 0.03, 0, null, parent); for (const y of [1.02, 2.4]) p.box('latao', x, y, -D / 2 + 0.07, 1.52, 0.05, 0.03, 0, null, parent); }
+  // espelho de 1902: o estanho comido nas bordas, picado de humidade, e o clarão do que tem à frente
+  const mir = new THREE.MeshStandardMaterial({ color: '#a9b0a8', roughness: 0.24, metalness: 0.35, envMapIntensity: 1.4 });
+  mir.map = drawn(512, 512, (g, w, h) => {
+    const R = seeded(1902), f = g.createLinearGradient(0, 0, w * 0.7, h); f.addColorStop(0, '#97a19a'); f.addColorStop(0.45, '#6f7a74'); f.addColorStop(0.55, '#a7b0a7'); f.addColorStop(1, '#58625d'); g.fillStyle = f; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { const e = R() < 0.8, t = R() * w, d = R() ** 3 * 90, s = Math.floor(R() * 4), x = e ? [t, w - d, t, d][s] : R() * w, y = e ? [d, t, h - d, t][s] : R() * h, r = (e ? 3 + R() * 15 * (1 - d / 100) : 0.6 + R() * 2.2); g.fillStyle = `rgba(${28 + R() * 34},${22 + R() * 20},${12 + R() * 12},${e ? 0.12 + R() * 0.3 : 0.5})`; g.beginPath(); g.ellipse(x, y, r, r * (0.6 + R() * 0.7), R() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 9; i++) { const x = R() * w; g.fillStyle = `rgba(220,226,214,${0.04 + R() * 0.07})`; g.fillRect(x, R() * h * 0.4, 1 + R() * 3, h * (0.2 + R() * 0.5)); }
+    g.strokeStyle = 'rgba(225,232,222,0.55)'; g.lineWidth = 3; g.strokeRect(17, 17, w - 34, h - 34); g.strokeStyle = 'rgba(20,24,22,0.5)'; g.strokeRect(21, 21, w - 42, h - 42);
+  });
+  for (const x of [-0.95, 0.95]) { { const q = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.35), mir); q.position.set(x, 1.725, -D / 2 + 0.072); q.receiveShadow = true; (parent ?? p.world).add(q); } for (const q of [-0.74, 0.74]) p.box('latao', x + q, 1.03, -D / 2 + 0.07, 0.05, 1.4, 0.03, 0, null, parent); for (const y of [1.02, 2.4]) p.box('latao', x, y, -D / 2 + 0.07, 1.52, 0.05, 0.03, 0, null, parent); }
   // bancos corridos
   for (const x of [-1, 1]) { p.box('madeira', x * (W / 2 - 0.27), 0.42, -0.5, 0.44, 0.07, 3, 0, wood, parent); for (const z of [-1.8, -0.5, 0.8]) p.box('madeira', x * (W / 2 - 0.27), 0, z, 0.3, 0.42, 0.06, 0, dark, parent); }
   // manípulo e chapa

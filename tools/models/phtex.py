@@ -1,5 +1,6 @@
+# Descarrega texturas do Poly Haven (CC0) para $PH_DIR/tex: PH_DIR=... python3 phtex.py id1 id2
 import json,sys,os,subprocess,concurrent.futures as F
-S='/tmp/claude-0/s/263177423431/scratchpad/ph/'
+S=os.path.join(os.environ.get('PH_DIR','ph'),'')
 def get(u,o):
     if not os.path.exists(o) or os.path.getsize(o)<100: subprocess.run(['curl','-sf','-m','90','--retry','3','-A','asset-fetch/1.0',u,'-o',o],check=True)
 def one(k):

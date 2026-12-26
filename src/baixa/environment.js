@@ -316,8 +316,14 @@ const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, sid
   spots.splice(0, spots.length, ...spots.filter(livre));
   if (people && colliders) for (const [x, z] of spots) colliders.push([x - .4, z - .4, x + .4, z - .4], [x + .4, z - .4, x + .4, z + .4], [x + .4, z + .4, x - .4, z + .4], [x - .4, z + .4, x - .4, z - .4]);
   const chair = o => [boxAt(o, .45, 0, .42, .04, .42), boxAt(o + Math.sign(o) * .2, .7, 0, .04, .5, .42), ...[-.18, .18].flatMap(a => [-.18, .18].map(b => boxAt(o + a, .22, b, .03, .45, .03)))];
-  put(merge([new THREE.CylinderGeometry(.36, .36, .03, 16).translate(0, .73, 0), new THREE.CylinderGeometry(.03, .03, 2.3, 6).translate(0, 1.15, 0), new THREE.CylinderGeometry(.24, .26, .05, 12).translate(0, .03, 0), ...chair(.72), ...chair(-.72)]), new THREE.MeshStandardMaterial({ color: '#6c665c', roughness: .6 }), spots, v => { O.position.set(v[0], H(v[0], v[1]), v[1]); O.rotation.y = v[2]; });
-  const par = put(new THREE.ConeGeometry(1.45, .5, 8, 1, true).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), spots, v => { O.position.set(v[0], H(v[0], v[1]), v[1]); O.rotation.y = v[2]; }); spots.forEach((v, i) => par.setColorAt(i, new THREE.Color(['#efe6d2', '#a8362c', '#2d5747'][v[3] % 3])));
+  const poeMesa = v => { O.position.set(v[0], H(v[0], v[1]), v[1]); O.rotation.y = v[2]; };
+  const mesas = put(merge([new THREE.CylinderGeometry(.36, .36, .03, 24).translate(0, .73, 0), new THREE.CylinderGeometry(.03, .03, .7, 10).translate(0, .37, 0), ...chair(.72), ...chair(-.72)]), new THREE.MeshStandardMaterial({ color: '#6c665c', roughness: .6 }), spots, poeMesa);
+  // guarda-sol: pano esticado entre oito varas, folho a toda a volta, mastro com base de betão
+  const pano = (() => { const N = 48, P = [], I = [], prof = [[.03, 2.86], [.5, 2.74], [1, 2.56], [1.5, 2.36], [1.515, 2.33], [1.5, 2.16]]; for (const [r, y] of prof) for (let i = 0; i <= N; i++) { const a = i / N * 6.2832, k = Math.abs(Math.sin(a * 4)), q = r * (1 - .055 * k * (r / 1.5)); P.push(Math.cos(a) * q, y - .05 * k * (r / 1.5) - (y < 2.2 ? .035 * Math.sin(a * 32) : 0), Math.sin(a) * q); }
+    for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; I.push(a, a + 1, b, a + 1, b + 1, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals(); return g; })();
+  const vara = (a) => { const c = Math.cos(a), q = Math.sin(a), d = new THREE.Vector3(c * 1.44, -.44, q * 1.44), l = d.length(); return new THREE.CylinderGeometry(.009, .009, l, 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(c * .74, 2.59, q * .74); };
+  put(merge([new THREE.CylinderGeometry(.024, .024, 2.86, 12).translate(0, 1.43, 0), new THREE.SphereGeometry(.035, 10, 8).translate(0, 2.89, 0), new THREE.CylinderGeometry(.045, .045, .09, 12).translate(0, 2.3, 0), new THREE.CylinderGeometry(.24, .27, .08, 24).translate(0, .04, 0), new THREE.CylinderGeometry(.035, .035, .3, 12).translate(0, .2, 0), ...Array.from({ length: 8 }, (_, i) => vara(i * Math.PI / 4))]), new THREE.MeshStandardMaterial({ color: '#a9a498', roughness: .5, metalness: .2 }), spots, poeMesa);
+  const par = put(pano, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), spots, poeMesa); spots.forEach((v, i) => par.setColorAt(i, new THREE.Color(['#efe6d2', '#a8362c', '#2d5747'][v[3] % 3])));
 
   // elétrico
   const tram = tramModel(); scene.add(tram);
@@ -352,7 +358,13 @@ const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, sid
     quietos.forEach((q, i) => crowd.put(n + i, q.x, H(q.x, q.z), q.z, q.a + Math.sin(time * .35 + i * 2) * .09, q.h, q.f, pos));
     crowd.end(); cars?.update(dt, pos, gente, tram);
   }
-  return { update, cars, perto: p => { for (const f of refaz) f(p); }, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0 && !people; cars?.setNight(v); tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
+  /** troca as mesas de caixas pelas digitalizadas; `caos` (0 a 1) é quanto ficou por arrumar */
+  const senta = (pecas, caos = 0) => {
+    mesas.visible = false;
+    spots.forEach(([x, z, r], i) => { const y = H(x, z), q = k => hash(i * 7 + k), cai = q(1) < caos * .35; pecas.add('mesaEsplanada', cai ? [x + .5, y + .34, z, q(2) * 6, 1, 0, 1.45] : [x, y, z, r]);
+      for (const e of [-1, 1]) { const tomba = q(3 + e) < caos * .55, d = .72 + caos * q(6 + e) * .7, a = r + caos * (q(9 + e) - .5) * 1.4; pecas.add('cadeiraEsplanada', [x + Math.cos(a) * d * e, y + (tomba ? .2 : 0), z - Math.sin(a) * d * e, tomba ? q(12 + e) * 6 : a - e * Math.PI / 2 + caos * (q(14 + e) - .5), 1, tomba ? -1.5 : 0]); } });
+  };
+  return { senta, update, cars, perto: p => { for (const f of refaz) f(p); }, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0 && !people; cars?.setNight(v); tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
 }
 
 export function tramModel() {

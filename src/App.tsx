@@ -111,7 +111,7 @@ async function prepare(level: LevelId, report: (done: number, text: string) => v
   }
   const soft = softwareGl();
   report(0.12, 'A descarregar os modelos');
-  await Promise.all([loadLibrary(), loadMateria(level === 'preia'), loadPecas(level === 'preia' ? ['rua', 'casa', 'clinica', 'sala', 'quarto', 'patio', 'gare'] : level === 'baixa' ? ['rua', 'clinica', 'patio','gare'] : ['clinica', 'rua', 'patio', 'sala'])]);
+  await Promise.all([loadLibrary(), loadMateria(level === 'preia' || (level === 'hospital' && ['reboco', 'azulejoBranco', 'cimento'])), loadPecas(level === 'preia' ? ['rua', 'casa', 'clinica', 'sala', 'quarto', 'patio', 'gare'] : level === 'baixa' ? ['rua', 'clinica', 'patio','gare'] : ['clinica', 'rua', 'patio', 'sala'])]);
   report(0.2, 'A preparar o sobrevivente');
   await pause();
   survivorGeometry(soft);

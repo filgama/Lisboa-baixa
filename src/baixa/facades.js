@@ -186,6 +186,8 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
   data.buildings.forEach((b, bi) => {
     if (b.id === 1387011082 || b.id === 696491839) return; // Elevador de Santa Justa e pórtico do Teatro: estão em monumentos.js
     const r0 = hash(b.id), r1 = hash(b.id + 11), r2 = hash(b.id + 23), P = b.p, ch = chunk(P[0], P[1]);
+    // até onde chegam as casas do bloco: um prédio comprido sai muito do quadrado onde começa
+    { const q = ch.bb ||= [1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < P.length; i += 2) { q[0] = Math.min(q[0], P[i]); q[1] = Math.max(q[1], P[i]); q[2] = Math.min(q[2], P[i + 1]); q[3] = Math.max(q[3], P[i + 1]); } }
     let cx = 0, cz = 0; for (let i = 0; i < P.length; i += 2) { cx += P[i]; cz += P[i + 1]; } cx /= P.length / 2; cz /= P.length / 2;
     const royal = PLACE(cx, cz) && (b.f.length === 3 || b.f.length === 7 || b.w.some(w => w[4] === 0 && isArcade(w[0], w[1], w[2], w[3]))), tower = royal && b.f.length === 7;
     const church = b.k === 'church' || b.k === 'cathedral';
@@ -332,7 +334,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
     const key = Math.round(x / 8) + ',' + Math.round(z / 8) + ',' + radius; if (key === last) return; last = key;
     const on = new Set();
     for (const [c, i] of order) {
-      const d = Math.hypot(Math.max(0, Math.abs(c.cx - x) - CHUNK / 2), Math.max(0, Math.abs(c.cz - z) - CHUNK / 2)), near = d < radius;
+      const q = c.bb, d = q ? Math.hypot(Math.max(0, q[0] - x, x - q[1]), Math.max(0, q[2] - z, z - q[3])) : 1e9, near = d < radius;
       if (near) on.add(i);
       if (c.wall) c.wall.material = near ? cutMat : wallMat;
       if (near && !c.detail && c.signs.length) scene.add(c.detail = signs(c.signs));

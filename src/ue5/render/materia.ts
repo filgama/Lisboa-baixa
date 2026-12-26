@@ -8,17 +8,17 @@ const scans = new Map<string, Scan>(), grains = new Map<Grain, THREE.Texture>();
 const LOOK: Record<Grain, readonly [number, number, number]> = { metal: [0.9, 0.75, 0.7], tecido: [0.3, 0.8, 1.3], madeira: [0.6, 0.9, 0.9], massa: [0.9, 0.42, 0.55], couro: [0.4, 0.8, 1.2] };
 let pending: Promise<void> | null = null, whole = false;
 
-/** `surfaces`: também as superfícies dos lugares da história, e não só o grão */
-export function loadMateria(surfaces: boolean): Promise<void> {
+/** `surfaces`: também as superfícies dos lugares da história (todas, ou só as da lista), e não só o grão */
+export function loadMateria(surfaces: boolean | readonly string[]): Promise<void> {
   if (pending && (whole || !surfaces)) return pending;
-  whole = surfaces;
+  whole = surfaces === true;
   return (pending = load(surfaces).catch((e) => { pending = null; throw e; }));
 }
-async function load(surfaces: boolean): Promise<void> {
+async function load(surfaces: boolean | readonly string[]): Promise<void> {
   const { URLS } = await import('./materiaUrls'), found = new Map<string, Partial<Scan>>();
   await Promise.all(Object.entries(URLS).map(async ([path, url]) => {
     const name = path.slice(path.lastIndexOf('/') + 1, -5), g = name.startsWith('grao_') ? (name.slice(5) as Grain) : null;
-    if (g ? grains.has(g) : !surfaces) return;
+    if (g ? grains.has(g) : !surfaces || scans.has(name.slice(0, -2)) || (surfaces !== true && !surfaces.includes(name.slice(0, -2)))) return;
     const t = await new THREE.TextureLoader().loadAsync(url);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.userData.keep = true;
     if (g) { grains.set(g, t); return; }
