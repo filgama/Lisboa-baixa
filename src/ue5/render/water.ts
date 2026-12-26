@@ -43,6 +43,7 @@ export function mirrorWater(g: THREE.BufferGeometry, o: MirrorOptions): Reflecto
         #include <fog_fragment>
       }`,
   } });
+  const tex = r.getRenderTarget().texture; tex.type = THREE.UnsignedInt101111Type; tex.format = THREE.RGBFormat;
   const m = r.material as THREE.ShaderMaterial;
   m.transparent = true;
   m.fog = true;

@@ -47,6 +47,7 @@ import { PostFx, type Air, type PostLevel } from './render/post';
 import { clock, softenShadows, skipDarkLights } from './render/shade';
 import { mirrorEvery, drawMirrors } from './render/water';
 import { refineClear, refineLater, refineStep } from './render/lod';
+import { Governor, ladder } from './render/governor';
 import { cullFields } from '../baixa/field.js';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
@@ -64,6 +65,16 @@ export function detectSoftwareWebGL(gl: WebGLRenderingContext | WebGL2RenderingC
     return false;
   }
 }
+
+/** a pergunta faz-se antes de criar o desenhador, porque a resposta decide como ele nasce */
+function softwareGl(): boolean {
+  const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return false;
+  const soft = detectSoftwareWebGL(gl); gl.getExtension('WEBGL_lose_context')?.loseContext(); return soft;
+}
+/** de perto para longe: o que fica tapado não chega a ser pintado. `userData.rank`: 0 à frente, 9 no fim (céu) */
+const nearFirst = (a: Drawn, b: Drawn): number => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rank(a) - rank(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
+interface Drawn { groupOrder: number; renderOrder: number; material: THREE.Material; z: number; id: number; object: THREE.Object3D }
+const rank = (q: Drawn): number => (q.object as THREE.SkinnedMesh).isSkinnedMesh ? 0 : (q.object.userData.rank as number | undefined) ?? 2;
 
 /** `?imagem=0|1|2` fixa a qualidade e obriga ao caminho completo, mesmo sem placa gráfica */
 const FORCED = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('imagem');
@@ -250,23 +261,25 @@ export class SurvivalHorrorSandbox {
     this.onToggleStudioDrawer = callbacks?.onToggleStudioDrawer;
 
     // 1. WebGLRenderer setup (software-WebGL safe)
+    const soft = FORCED === null && softwareGl();
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      // com pós-processamento a cena é alisada na imagem intermédia; alisar também o ecrã era pagar duas vezes
+      antialias: soft,
       powerPreference: 'high-performance',
       stencil: false,
       failIfMajorPerformanceCaveat: false,
     });
     const gl = this.renderer.getContext();
     this.contextLost = gl.isContextLost();
-    this.isSoftwareGl = FORCED === null && detectSoftwareWebGL(gl);
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
-    );
+    this.isSoftwareGl = soft;
+    this.touch = !!window.matchMedia?.('(pointer: coarse)').matches;
     const initW = Math.max(1, container.clientWidth);
     const initH = Math.max(1, container.clientHeight);
     this.lastCanvasW = initW;
     this.lastCanvasH = initH;
+    this.renderer.setPixelRatio(this.pixelRatio(initW, initH));
     this.renderer.setSize(initW, initH, false);
+    this.renderer.setOpaqueSort(nearFirst);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = ev100ToExposure(
       this.params.ev100Value,
@@ -278,8 +291,9 @@ export class SurvivalHorrorSandbox {
     softenShadows();
     skipDarkLights();
     // os telemóveis começam sem oclusão nem nevoeiro volumétrico
-    const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    if (!this.contextLost) this.post = new PostFx(this.renderer, FORCED !== null ? (Number(FORCED) as PostLevel) : this.isSoftwareGl ? 0 : touch ? 1 : 2, touch ? 2 : 4);
+    const touch = this.touch, dense = touch || this.renderer.getPixelRatio() >= 1.5;
+    if (!this.contextLost) this.post = new PostFx(this.renderer, FORCED !== null ? (Number(FORCED) as PostLevel) : this.isSoftwareGl ? 0 : touch ? 1 : 2, dense ? 2 : 4);
+    if (!this.contextLost && !this.isSoftwareGl) this.governor = new Governor(ladder(!touch));
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -418,7 +432,8 @@ export class SurvivalHorrorSandbox {
     this.placeAtSpawn();
     this.camera.updateProjectionMatrix();
     this.snapCameraImmediate();
-    if (!this.isSoftwareGl) { refineClear(); refineLater(rig.root); refineLater(p.root); refineStep(400); }
+    if (!this.isSoftwareGl) { refineClear(); refineLater(rig.root); refineLater(p.root); refineStep(600); }
+    this.governor?.hold();
   }
 
   private host(): Host {
@@ -1636,28 +1651,29 @@ export class SurvivalHorrorSandbox {
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
     refineStep(3);
+    this.post?.timer.begin();
     cullFields(this.scene, this.camera);
     drawMirrors(this.renderer, this.scene, this.camera);
     if (this.post) this.post.render(this.scene, this.camera, a); else this.renderer.render(this.scene, this.camera);
+    this.post?.timer.end();
   }
 
-  /** se a imagem não acompanha, baixa a resolução e depois as sombras; nunca volta a subir, para não oscilar */
+  /** desce ou sobe um degrau de qualidade conforme o tempo que a placa leva */
   private easeQuality(dt: number): void {
-    // mudanças de lugar e separadores escondidos não contam
-    if (dt > 0.2 || document.hidden) { this.slowT = this.slowN = 0; return; }
-    this.slowT += dt; this.slowN++;
-    if (this.slowT < 2.5) return;
-    const fps = this.slowN / this.slowT, now = this.renderer.getPixelRatio();
-    this.slowT = this.slowN = 0;
-    if (fps > 40) return;
-    if (now > 1.01) this.renderer.setPixelRatio(Math.max(1, now * (fps < 24 ? 0.65 : 0.82)));
-    else if (this.post?.level === 2) this.post.level = 1;
-    else if (now > 0.76) this.renderer.setPixelRatio(Math.max(0.75, now * (fps < 24 ? 0.65 : 0.82)));
-    else if (this.post?.level) this.post.level = 0;
-    else if (this.renderer.shadowMap.enabled) { this.renderer.shadowMap.enabled = false; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach((q) => { q.needsUpdate = true; }); }); }
+    const g = this.governor, p = this.post; if (!g || !p) return;
+    if (document.hidden) { g.hold(); return; }
+    const had = g.now.shadows;
+    if (!g.feed(p.timer.seen > 12 ? p.timer.ms : 0, dt)) return;
+    p.level = g.now.level; p.scale = g.now.scale; p.timer.reset();
+    if (had !== g.now.shadows) { this.renderer.shadowMap.enabled = g.now.shadows; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach((q) => { q.needsUpdate = true; }); }); }
   }
-  private slowT = 0;
-  private slowN = 0;
+  private governor: Governor | null = null;
+  /** píxeis a mais não se veem: num ecrã 4K a cena desenha-se a 1440p */
+  private pixelRatio(w: number, h: number): number {
+    if (this.isSoftwareGl) return 1;
+    return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((this.touch ? 2.1e6 : 3.7e6) / (w * h)));
+  }
+  private touch = false;
 
   private handleResize = (): void => {
     if (this.disposed || this.contextLost || this.renderer.getContext().isContextLost()) return;
@@ -1668,6 +1684,7 @@ export class SurvivalHorrorSandbox {
     this.lastCanvasH = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.pixelRatio(w, h));
     this.renderer.setSize(w, h, false);
   };
 

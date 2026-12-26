@@ -131,7 +131,7 @@ export function buildGround(data, H, scene, wet = null) {
       #include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=wetR;');
   };
-  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; scene.add(m); m.userData.wet = U;
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; scene.add(m); m.userData.wet = U; m.userData.rank = 6;
 
   // muro do cais e carris
   const q = new Batch(), wall = new THREE.Color('#a89f8c'), steel = new THREE.Color('#8b9094'), L = data.land;
@@ -186,7 +186,7 @@ export function buildSky(scene) {
       #include <colorspace_fragment>
       }`,
   });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat); m.frustumCulled = false; m.renderOrder = -1; scene.add(m);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat); m.frustumCulled = false; m.userData.rank = 9; scene.add(m);
   return { U, mesh: m };
 }
 

@@ -23,8 +23,17 @@ function flat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, n: nu
 }
 /** índice para malhas sem ele: junta os vértices iguais em tudo, senão cada triângulo seria uma ilha */
 function weld(g: THREE.BufferGeometry): Uint32Array {
-  const list = Object.values(g.attributes), n = g.attributes.position.count, parts = list.map((a) => ({ a: a.array, s: a.itemSize })), seen = new Map<string, number>(), out = new Uint32Array(n);
-  for (let i = 0; i < n; i++) { let k = ''; for (const { a, s } of parts) for (let j = 0; j < s; j++) k += Math.round(a[i * s + j] * 8192).toString(36) + ' '; const h = seen.get(k); if (h === undefined) { seen.set(k, i); out[i] = i; } else out[i] = h; }
+  const parts = Object.values(g.attributes).map((a) => ({ a: a.array, s: a.itemSize })), n = g.attributes.position.count, W = parts.reduce((t, q) => t + q.s, 0), Q = new Int32Array(n * W), out = new Uint32Array(n);
+  let at = 0; for (const { a, s } of parts) { for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) Q[i * W + at + j] = Math.round(a[i * s + j] * 8192); at += s; }
+  let cap = 1; while (cap < n * 2) cap *= 2; const table = new Int32Array(cap).fill(-1);
+  for (let i = 0; i < n; i++) {
+    let h = 2166136261; for (let j = 0; j < W; j++) h = Math.imul(h ^ Q[i * W + j], 16777619); h ^= h >>> 15;
+    for (let k = h & (cap - 1); ; k = (k + 1) & (cap - 1)) {
+      const o = table[k]; if (o < 0) { table[k] = i; out[i] = i; break; }
+      let same = true; for (let j = 0; j < W && same; j++) same = Q[o * W + j] === Q[i * W + j];
+      if (same) { out[i] = o; break; }
+    }
+  }
   return out;
 }
 /**
@@ -36,7 +45,7 @@ const twin = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 function build(g: THREE.BufferGeometry): Range[] | null {
   const P = g.attributes.position, N = g.attributes.normal;
   if (!P || !N || g.drawRange.count !== Infinity || g.groups.length > 1) return null;
-  const pos = flat(P, 3), nor = flat(N, 3), full = g.index ? Uint32Array.from(g.index.array) : P.count <= 24000 ? weld(g) : null;
+  const pos = flat(P, 3), nor = flat(N, 3), full = g.index ? Uint32Array.from(g.index.array) : P.count <= 90000 ? weld(g) : null;
   if (!full) return null;
   const all: Uint32Array[] = [full], out: Range[] = [{ start: 0, count: full.length, err: 0 }];
   let from = full, at = full.length, sum = 0;

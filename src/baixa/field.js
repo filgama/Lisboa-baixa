@@ -27,7 +27,7 @@ export class Field {
         // as peças do mesmo módulo (pedra, madeira, ferro) partilham as posições: um envio serve todas
         const meshes = k.parts.map(p => {
           const g = p.lods[l]; if (!g) return null;
-          const o = new THREE.InstancedMesh(g, p.mat, 0); o.instanceMatrix = at; o.count = 0; if (p.tinted !== false) o.instanceColor = tint; o.castShadow = p.cast && l < 2; o.receiveShadow = true; o.frustumCulled = false; o.boundingSphere = ZERO; o.matrixAutoUpdate = false; o.visible = false; o.userData.detail = true; this.root.add(o); return o;
+          const o = new THREE.InstancedMesh(g, p.mat, 0); o.instanceMatrix = at; o.count = 0; if (p.tinted !== false) o.instanceColor = tint; o.castShadow = p.cast && l < 2; o.receiveShadow = true; o.frustumCulled = false; o.boundingSphere = ZERO; o.matrixAutoUpdate = false; o.visible = false; o.userData.detail = true; o.userData.rank = 1 + l; this.root.add(o); return o;
         }).filter(Boolean);
         out.push({ at, tint, meshes, n: 0 });
       }
