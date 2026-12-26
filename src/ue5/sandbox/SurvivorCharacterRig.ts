@@ -306,7 +306,7 @@ export class SurvivorRig {
     if (Math.abs(a) > 1.75) a -= Math.sign(a) * Math.PI;
     const lim = p.aiming ? 0.55 : 0.95;
     this.twist += (THREE.MathUtils.clamp(a, -lim, lim) * w - this.twist) * k(9);
-    const low = this.crouch, D = (0.55 + 0.56 * sp) * (1 - 0.2 * low), S = THREE.MathUtils.clamp(0.66 - 0.1 * sp, 0.36, 0.64), A = S * D, run = THREE.MathUtils.smoothstep(sp, 2.2, 4.2);
+    const low = this.crouch, D = (0.55 + 0.56 * sp) * (1 - 0.2 * low), S = THREE.MathUtils.clamp(0.66 - 0.1 * sp, 0.25, 0.64), A = S * D, run = THREE.MathUtils.smoothstep(sp, 2.2, 4.2);
     this.phase = (this.phase + step / D) % 1;
     if (p.dead) {
       for (const [leg, shin, foot] of [[B.legL, B.shinL, B.footL], [B.legR, B.shinR, B.footR]]) { b[leg].rotation.set(-0.15, 0, leg === B.legL ? 0.12 : -0.05); b[shin].rotation.x = leg === B.legL ? 0.5 : 0.22; b[foot].rotation.set(0.3, 0, 0); }
@@ -314,7 +314,7 @@ export class SurvivorRig {
       return 0;
     }
     const crouched = L * (1 - Math.cos(low * 0.82)) * 0.98, bob = w * (0.014 - 0.046 * run) * Math.cos(4 * Math.PI * (this.phase - S / 2));
-    const drop = crouched + 0.012 + w * (0.022 + 0.03 * run), sway = Math.sin(2 * Math.PI * (this.phase + 0.5 - S / 2) + Math.PI / 2) * w * (1 - run) * 0.018;
+    const drop = crouched + 0.012 + w * (0.022 + 0.06 * run), sway = Math.sin(2 * Math.PI * (this.phase + 0.5 - S / 2) + Math.PI / 2) * w * (1 - run) * 0.018;
     // pés: apoio, rolar sobre a ponta, balanço
     const feet: Array<{ x: number; y: number; z: number; th: number; yaw: number }> = [], fx = Math.sin(this.twist), fz = Math.cos(this.twist);
     for (const i of [0, 1]) {
@@ -599,16 +599,27 @@ export function buildSurvivorCharacterRig(
       void main() {
         const float LEN = ${beamLen.toFixed(1)};
         float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0;
+        // só o troço do olhar que está dentro do cone: entra pela casca, pela boca, ou já lá está
         vec3 d = vP - vEye;
+        float A = dot(d.xy, d.xy) - d.z * d.z / (LEN * LEN), C = dot(vEye.xy, vEye.xy) - vEye.z * vEye.z / (LEN * LEN);
+        float t0 = 0.0;
+        if (C > 0.0 || vEye.z < 0.0 || vEye.z > LEN) {
+          float s = abs(A) > 1e-7 ? C / A : -1.0;
+          if (s > 0.0 && s < 1.0 && vEye.z + d.z * s > 0.0 && vEye.z + d.z * s < LEN) t0 = s;
+          else if (abs(d.z) > 1e-5) t0 = clamp((LEN - vEye.z) / d.z, 0.0, 1.0);
+          if (t0 >= 1.0) t0 = 0.0;
+        }
         for (int i = 0; i < 14; i++) {
-          vec3 q = vEye + d * ((float(i) + n) / 14.0);
+          vec3 q = vEye + d * mix(t0, 1.0, (float(i) + n) / 14.0);
           float z = q.z / LEN;
           if (z <= 0.0) continue;
           float r = length(q.xy) / max(z, 0.02);
           float mist = 0.8 + 0.2 * sin(q.x * 2.3 + q.z * 0.8 + uTime * 0.7) * cos(q.y * 3.1 - uTime * 0.5);
           sum += exp(-r * r * 4.5) / (0.05 + z * 1.6) * (1.0 - z) * mist * (1.0 - smoothstep(uReach * 0.8, uReach, q.z));
         }
-        float a = sum / 14.0 * min(length(d), LEN) * uIntensity * uFogFactor;
+        // o nevoeiro espalha para a frente e para trás, pouco para o lado
+        float along = abs(normalize(d).z), phase = 0.16 + 0.84 * along * along * along;
+        float a = sum / 14.0 * min(length(d) * (1.0 - t0), LEN) * phase * uIntensity * uFogFactor;
         gl_FragColor = vec4(uColor * a, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
