@@ -25,7 +25,7 @@ const poly = (g, p, sc) => { g.beginPath(); for (let i = 0; i < p.length; i += 2
 export function fitRoads(data) {
   if (data.fitted) return; data.fitted = true;
   const segs = []; for (const b of data.buildings) for (let i = 0, q = b.p; i < q.length; i += 2) segs.push([q[i], q[i + 1], q[(i + 2) % q.length], q[(i + 3) % q.length]]);
-  for (const r of data.roads) if (/footway|steps|path/.test(r.k)) r.w = 0;  // são passeio, não estrada
+  for (const r of data.roads) if (/footway|steps|path|pedestrian/.test(r.k)) r.w = 0;  // são passeio, não estrada
   for (const r of data.roads) if (r.w > 4) {
     const xs = r.p.filter((_, i) => !(i & 1)), zs = r.p.filter((_, i) => i & 1), x0 = Math.min(...xs) - 12, x1 = Math.max(...xs) + 12, z0 = Math.min(...zs) - 12, z1 = Math.max(...zs) + 12, close = segs.filter(s => Math.max(s[0], s[2]) > x0 && Math.min(s[0], s[2]) < x1 && Math.max(s[1], s[3]) > z0 && Math.min(s[1], s[3]) < z1);
     const gaps = []; for (let i = 0; i < r.p.length - 2; i += 2) { const [ax, az, bx, bz] = r.p.slice(i, i + 4), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 6));
@@ -44,10 +44,12 @@ function masks(data) {
   g.globalCompositeOperation = 'source-over'; g.lineCap = g.lineJoin = 'round';
   const order = { service: 0, residential: 1, tertiary: 2, secondary: 3, primary: 4 };
   for (const r of [...data.roads].sort((a, b) => (order[a.k] ?? 0) - (order[b.k] ?? 0))) if (r.w) { g.strokeStyle = '#f00'; g.lineWidth = r.w * s; poly(g, r.p, s); g.stroke(); }
+  // meio píxel de esbatimento: a máscara passa a dizer a distância à berma e o lancil sai direito em vez de aos degraus
+  { const [o, q] = canvas(N); q.globalCompositeOperation = 'lighter'; for (const [x, y] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4], [-1.4, -1.4]]) { q.globalAlpha = 1 / 9; q.drawImage(c, x, y); } g.drawImage(o, 0, 0); o.width = o.height = 1; }
   k.fillStyle = '#000'; k.fillRect(0, 0, 2048, 2048);               // R ondas, G terreiro, B motivos da Rua Augusta
   for (const q of data.squares) if (q.n === 'Praça Dom Pedro IV') { k.fillStyle = '#f00'; poly(k, q.p, t); k.fill(); }
   k.fillStyle = '#0f0'; poly(k, [-35, 344, 87, 311, 126, 433, 8.7, 466], t); k.fill();
-  k.strokeStyle = '#00f'; k.lineWidth = 9 * t; poly(k, [-139.7, -226.5, -22.5, 156.3, 14.2, 276.6], t); k.stroke();
+  k.strokeStyle = '#00f'; k.lineWidth = 19 * t; k.lineCap = 'butt'; poly(k, [-139.7, -226.5, -22.5, 156.3, 12.6, 271], t); k.stroke();
   return [texture(c, { srgb: false }), texture(d, { srgb: false })];
 }
 
@@ -60,6 +62,24 @@ function cobbles() {
     g.beginPath(); g.moveTo(x + Math.abs(e()), y + Math.abs(e())); g.lineTo(x + w - Math.abs(e()), y + Math.abs(e())); g.lineTo(x + w - Math.abs(e()), y + w - Math.abs(e())); g.lineTo(x + Math.abs(e()), y + w - Math.abs(e())); g.fill();
     g.fillStyle = `rgba(90,80,65,${R() * .16})`; g.fill();
   }
+  return texture(c, { repeat: true, aniso: 16 });
+}
+/** arabesco das bandas laterais da Rua Augusta: volutas de basalto em calcário, um módulo de 2,4 × 4,8 m espelhado ao meio */
+function scroll() {
+  const w = 256, h = 512, [c, g] = canvas(w, h); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round';
+  const spiral = (x, y, r, a, dir, turns, lw) => { let p = null; for (let i = 0; i <= 60; i++) { const t = i / 60, R = r * (1 - t * .86), b = a + dir * turns * 6.2832 * t, q = [x + Math.cos(b) * R, y + Math.sin(b) * R]; if (p) { g.lineWidth = lw * (1 - t * .45); g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); } p = q; } };
+  const leaf = (x, y, a, l, b) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .5, -b, l, 0); g.quadraticCurveTo(l * .5, b, 0, 0); g.fill(); g.restore(); };
+  for (const m of [0, 1]) { g.save(); if (m) { g.translate(0, h); g.scale(1, -1); }
+    spiral(84, 92, 62, 1.6, 1, 1.35, 17); spiral(188, 178, 50, -1.5, -1, 1.25, 15); g.lineWidth = 15; g.beginPath(); g.moveTo(84, 154); g.bezierCurveTo(130, 158, 150, 128, 188, 128); g.stroke();
+    leaf(146, 92, -.5, 74, 20); leaf(150, 70, -1.15, 62, 16); leaf(110, 178, 2.5, 74, 18); leaf(120, 206, 2.0, 58, 14); leaf(30, 30, .7, 40, 12); leaf(228, 232, -2.2, 44, 13);
+    g.restore(); }
+  g.save(); g.translate(128, 256); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); leaf(6, 0, 0, 30, 10); } g.restore();
+  return texture(c, { srgb: false, repeat: true, aniso: 16 });
+}
+/** paralelepípedo de basalto em fiadas desencontradas */
+function setts() {
+  const n = 1024, k = 16, q = n / k, [c, g] = canvas(n), R = rng(77); g.fillStyle = '#4b4741'; g.fillRect(0, 0, n, n);
+  for (let j = 0; j < k * 1.5; j++) for (let i = -1; i <= k * .75; i++) { const h = q / 1.5, w = q * 4 / 3, x = i * w + (j % 2) * w * .5 + 2, y = j * h + 2, v = 120 + R() * 78, e = () => R() * 5; for (const ox of x + w > n ? [0, -n] : [0]) { g.fillStyle = `rgb(${v},${v * .985},${v * .95})`; g.beginPath(); g.roundRect ? g.roundRect(x + ox + e(), y + e() * .6, w - 5 - e(), h - 5 - e() * .6, 7) : g.rect(x + ox, y, w - 6, h - 6); g.fill(); g.fillStyle = `rgba(255,250,240,${R() * .12})`; g.fillRect(x + ox + 10, y + 5, w * .5, h * .3); } }
   return texture(c, { repeat: true, aniso: 16 });
 }
 function noiseTex(seed, base, amp) {
@@ -83,13 +103,13 @@ export function buildGround(data, H, scene, wet = null) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(I); g.userData.borda = true; tiles.push(g);
   }
   const mat = new THREE.MeshStandardMaterial({ roughness: .9 });
-  const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: kept.cob ??= cobbles() }, noi: { value: kept.noise ??= noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null }, uFlip: { value: -1 } };
+  const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: kept.cob ??= cobbles() }, set: { value: kept.set ??= setts() }, scr: { value: kept.scr ??= scroll() }, noi: { value: kept.noise ??= noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null }, uFlip: { value: -1 } };
   mat.addEventListener('dispose', () => { mA.dispose(); mB.dispose(); });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW;uniform sampler2D mA,mB,cob,noi;uniform float uPud,uT,uRip;uniform samplerCube uCube;uniform float uFlip;float wetR;float gPud;${BUMP_GLSL}
+      varying vec3 vW;uniform sampler2D mA,mB,cob,noi,set,scr;uniform float uPud,uT,uRip;uniform samplerCube uCube;uniform float uFlip;float wetR;float gPud;${BUMP_GLSL}
       float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       // anéis da chuva: gradiente de ondas circulares em células
       vec2 rip(vec2 p,float t){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?1.7:2.9)+float(k)*7.3,i=floor(q),f=fract(q)-.5;float r=hs(i),a=fract(t*(.7+.5*r)+r*9.);vec2 o=f-(vec2(hs(i+3.1),hs(i+5.7))-.5)*.5;float d=length(o);g+=o/(d+.001)*sin((d-a*.5)*62.)*smoothstep(.09,.0,abs(d-a*.5))*(1.-a);}return g;}`)
@@ -100,27 +120,34 @@ export function buildGround(data, H, scene, wet = null) {
       // eixos da malha pombalina
       vec2 e=vec2(dot(vW.xz,vec2(.955,-.295)),dot(vW.xz,vec2(.295,.955)));
       // pedra miúda assente em diagonal
-      vec3 st=texture2D(cob,vec2(e.x+e.y,e.y-e.x)*.7071/2.2+(texture2D(noi,e/7.).rg-.5)*.012).rgb;float big=texture2D(noi,vW.xz/90.).r*.5+texture2D(noi,vW.xz/23.).r*.5;
-      vec3 col=st*vec3(1.0,.965,.89);
+      vec2 cu=vec2(e.x+e.y,e.y-e.x)*.7071/2.2+(texture2D(noi,e/7.).rg-.5)*.012;vec3 st=texture2D(cob,cu).rgb;float big=texture2D(noi,vW.xz/90.).r*.5+texture2D(noi,vW.xz/23.).r*.5;
+      vec3 col=pow(st,vec3(1.25))*vec3(.86,.80,.69);
       float dark=0.;
       float wv=sin(e.y*6.2832/2.3+sin(e.x*6.2832/5.2)*1.9);
       dark=max(dark,step(.5,b.r)*smoothstep(-.12,.12,wv));
-      // Rua Augusta: cercaduras e losangos
+      // Rua Augusta: grelha de losangos entre duas cercaduras e bandas de volutas junto às casas
       float ax=dot(vW.xz-vec2(-139.7,-226.5),vec2(.9563,-.2925)),ay=dot(vW.xz,vec2(.2925,.9563));
-      float r=abs(ax);float dia=abs(ax)/1.15+abs(fract(ay/4.6)-.5)*4.6/1.7;
-      float mot=max(step(abs(r-2.7),.17),step(abs(r-3.1),.06));mot=max(mot,step(abs(dia-1.),.13));mot=max(mot,step(dia,.38));
-      dark=max(dark,step(.5,b.b)*mot);
+      float r=abs(ax),fw=max(fwidth(ax),.012);
+      #define FITA(d,w) (1.-smoothstep((w)-fw,(w)+fw,abs(d)))
+      vec2 lz=vec2(ax/3.45,ay/3.45);float l1=abs(fract((lz.x+lz.y)*.5+.5)-.5)*2.*3.45*.7071,l2=abs(fract((lz.x-lz.y)*.5+.5)-.5)*2.*3.45*.7071;
+      float mot=max(FITA(l1,.13),FITA(l2,.13))*step(r,3.45);
+      mot=max(mot,max(FITA(r-3.45,.13),FITA(r-3.95,.05)));mot=max(mot,FITA(r-6.15,.09));
+      if(r>4.05&&r<6.05)mot=max(mot,smoothstep(.35,.6,texture2D(scr,vec2((r-4.05)/2.,ay/4.)).r));
+      dark=max(dark,step(.5,b.b)*mot*step(r,6.3));
       col=mix(col,st*vec3(.13,.135,.15),dark);
       // lajeado claro do Terreiro do Paço
       vec2 sl=fract(e/vec2(1.6,.8)+vec2(floor(e.y/.8)*.5,0.));float jo=smoothstep(0.,.02,sl.x)*smoothstep(0.,.03,sl.y);
-      col=mix(col,vec3(.74,.67,.55)*(.86+.14*jo)*(.9+.2*texture2D(noi,e/6.).r),smoothstep(.45,.55,b.g));
-      float as=smoothstep(.35,.65,a.r);
-      vec3 par=texture2D(cob,e/4.4+.37).rgb;
-      col=mix(col,mix(vec3(.17,.17,.175),par*vec3(.27,.265,.26),.45)*(.8+.45*texture2D(noi,vW.xz/3.).r),as);
-      float kerb=smoothstep(.25,.4,a.r)*(1.-smoothstep(.55,.7,a.r));col=mix(col,vec3(.62,.6,.55),kerb*.8);
+      col=mix(col,vec3(.56,.50,.405)*(.84+.16*jo)*(.86+.28*texture2D(noi,e/6.).r),smoothstep(.45,.55,b.g));
+      float as=smoothstep(.5-fwidth(a.r),.5+fwidth(a.r),a.r);
+      vec3 par=texture2D(set,e/2.6+.37).rgb;
+      col=mix(col,par*vec3(.36,.355,.34)*(.8+.45*texture2D(noi,vW.xz/3.).r),as);
+      float kw=max(fwidth(a.r),.02),kerb=smoothstep(.17-kw,.17+kw,a.r)*(1.-as);
+      float kj=smoothstep(.0,.012,abs(fract(max(abs(e.x),abs(e.y))/.9)-.5)*.9);col=mix(col,vec3(.5,.475,.42)*(.85+.3*texture2D(noi,vW.xz/1.7).r)*mix(.6,1.,kj),kerb);
+      // a sombra do degrau do lado da estrada, e a sujidade que lá se junta
+      col*=1.-.55*smoothstep(.80,.5,a.r)*as;
       vec3 gr=mix(vec3(.13,.21,.07),vec3(.25,.31,.12),texture2D(noi,vW.xz/2.).r);col=mix(col,gr,smoothstep(.4,.6,a.g));
-      col*=.72+.56*big;
-      diffuseColor.rgb=col*1.12;wetR=mix(.78,.93,as);
+      col*=.70+.6*big;
+      diffuseColor.rgb=col;wetR=mix(.78,.93,as);
       float low=texture2D(noi,vW.xz/37.+.13).r*.45+texture2D(noi,vW.xz/11.).r*.35+texture2D(noi,vW.xz/3.7).r*.2;
       gPud=smoothstep(.565,.50,low+.05*(1.-as)-.055*as-.03*kerb)*(1.-smoothstep(.4,.6,a.g))*step(.001,uPud);
       gPud=clamp(gPud*smoothstep(0.,.5,uPud)*(.55+uPud*.7),0.,1.);
@@ -175,11 +202,11 @@ export function buildWater(scene) {
 }
 
 export function buildSky(scene) {
-  const U = { sun: { value: new THREE.Vector3(0, 1, 0) }, top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, cl: { value: 1 }, star: { value: 0 }, t: { value: 0 } };
+  const U = { sun: { value: new THREE.Vector3(0, 1, 0) }, top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, cl: { value: 1 }, star: { value: 0 }, t: { value: 0 }, solo: { value: new THREE.Color() }, env: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `varying vec3 d;uniform vec3 sun,top,hor,glow;uniform float cl,star,t;
+    fragmentShader: `varying vec3 d;uniform vec3 sun,top,hor,glow;uniform float cl,star,t,env;uniform vec3 solo;
       float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.55));float s=max(dot(v,sun),0.);
@@ -187,6 +214,8 @@ export function buildSky(scene) {
       vec2 p=v.xz/(y+.12)*1.6+t*.004;float f=n(p)*.5+n(p*2.1)*.25+n(p*4.3)*.13+n(p*8.7)*.07;
       float k=smoothstep(.5,.78,f)*smoothstep(.02,.22,v.y)*cl;c=mix(c,mix(hor*1.05,vec3(1.)*max(hor.r,.1)+glow*.4,.6),k*.75);
       c+=star*step(.9975,h(floor(v.xz/(y+.3)*260.)))*smoothstep(.1,.4,y)*.6;
+      // para a luz ambiente: chão claro por baixo e, à altura das casas, fachadas que devolvem o sol
+      if(env>.5){c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(1.03,1.,.95),.62);float lit=.55+.75*max(dot(normalize(v.xz+1e-4),-normalize(sun.xz+1e-4)),0.);c=mix(c,solo*lit,smoothstep(.42,.12,v.y)*.75);c=mix(c,solo*.8,smoothstep(.02,-.1,v.y));}
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

@@ -2,10 +2,9 @@
 import * as THREE from 'three';
 import { canvas, texture, merge, boxAt, Batch } from './util.js';
 import { ashlar, girdle } from './vaos.js';
+import { arco } from './arco.js';
+import { capital, limb, ball, cyl } from './cantaria.js';
 
-const cyl = (x, y, z, r0, r1, h, n = 16) => new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z);
-const ball = (x, y, z, r, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz).translate(x, y, z);
-const limb = (a, b, r) => { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p), g = new THREE.CapsuleGeometry(r, d.length(), 3, 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); };
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .82, ...o });
 
 const figure = (x, y, z, h, arm = 0) => { const k = h / 1.8, L = (a, b, r) => limb(a.map((v, i) => v * k + [x, y, z][i]), b.map((v, i) => v * k + [x, y, z][i]), r * k); return [
@@ -26,48 +25,17 @@ const medal = z => {
   const leaf = Array.from({ length: 120 }, (_, i) => { const s = i % 2 ? 1 : -1, k = (i / 6 | 0) / 19, v = (i % 6 >> 1) - 1, a = -1.46 + k * 2.86, R = 1.09 + v * .062; return blade.clone().rotateX(.22).rotateZ(s * (a + v * .6)).translate(s * Math.cos(a) * R, 4.78 + Math.sin(a) * R * 1.17, z + .045 - Math.abs(v) * .015); });
   return [disc, g, ...leaf, boxAt(0, 3.56, z + .04, .4, .2, .14)];
 };
-/** capitel compósito: sino, duas coroas de acanto, volutas nos quatro cantos e ábaco */
-const capital = (x, y, z) => {
-  const o = [new THREE.LatheGeometry([[.56, 0], [.6, .05], [.57, .1], [.55, .3], [.6, .8], [.72, 1.12], [.8, 1.2]].map(q => new THREE.Vector2(...q)), 24).translate(x, y, z), boxAt(x, y + 1.31, z, 1.78, .16, 1.78), boxAt(x, y + 1.42, z, 1.9, .08, 1.9)];
-  const leaf = h => { const g = new THREE.PlaneGeometry(.4, h, 6, 9), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / h + .5, u = p.getX(i) / .2; p.setXYZ(i, p.getX(i) * (.95 - .75 * t ** 4) * (1 + .1 * Math.sin(t * 26)), t * h - (t > .82 ? (t - .82) * h * 1.7 : 0), .03 + .06 * (1 - u * u) + (t ** 3) * .26); } g.computeVertexNormals(); const b = g.clone(), ix = b.index.array; for (let i = 0; i < ix.length; i += 3) { const k = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = k; } b.computeVertexNormals(); return [g, b]; };
-  for (const [h, off, r] of [[.58, 0, .56], [.98, .5, .55]]) for (const g of leaf(h)) for (let i = 0; i < 8; i++) o.push(g.clone().translate(0, .08, r).rotateY((i + off) * Math.PI / 4).translate(x, y, z));
-  for (let i = 0; i < 4; i++) { const a = (i + .5) * Math.PI / 2, pts = Array.from({ length: 26 }, (_, k) => { const t = k / 25 * 10.5, r = .25 * (1 - k / 29); return new THREE.Vector3(0, 1.02 + Math.cos(t) * r, .98 + Math.sin(t) * r); }); o.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .055, 5).rotateY(a).translate(x, y, z)); }
-  return o;
-};
-/** escudo com as quinas, coroa e ramos */
-const arms = (x, y, z, k = 1) => {
-  const sh = r => { const q = new THREE.Shape(); q.moveTo(-r, r * 1.1); q.lineTo(r, r * 1.1); q.lineTo(r, -r * .25); q.quadraticCurveTo(r, -r * 1.15, 0, -r * 1.4); q.quadraticCurveTo(-r, -r * 1.15, -r, -r * .25); q.closePath(); return q; };
-  const ext = (q, d, z0) => new THREE.ExtrudeGeometry(q, { depth: d, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, z0), o = [ext(sh(1.05), .16, 0), ext(sh(.62), .1, .2)];
-  for (const [a, b] of [[0, 0], [0, .38], [0, -.4], [-.33, 0], [.33, 0]]) o.push(ext(sh(.11), .04, .36).translate(a, b, 0));
-  for (const [a, b] of [[-.83, .95], [0, .95], [.83, .95], [-.83, .1], [.83, .1], [-.6, -.8], [.6, -.8]]) o.push(boxAt(a, b, .26, .2, .24, .14), boxAt(a, b + .15, .26, .26, .07, .16));
-  o.push(new THREE.CylinderGeometry(.62, .56, .2, 20).scale(1, 1, .5).translate(0, 1.36, .16)); for (let i = 0; i < 5; i++) { const a = -.5 + i * .25; o.push(limb([a, 1.45, .2], [a * 1.25, 1.8, .2], .06), limb([a * 1.25, 1.8, .2], [a * .2, 2.08, .2], .05)); } o.push(ball(0, 2.18, .2, .11));
-  for (const s of [-1, 1]) for (let i = 0; i < 11; i++) { const a = -1.3 + i * .22, R = 1.5; o.push(new THREE.SphereGeometry(.2, 8, 6).scale(.4, 1.3, .3).rotateZ(s * (a + .5)).translate(s * Math.cos(a) * R, Math.sin(a) * R - .1, .12), new THREE.SphereGeometry(.17, 8, 6).scale(.4, 1.3, .3).rotateZ(s * (a - .5)).translate(s * Math.cos(a) * (R + .16), Math.sin(a) * (R + .1) - .1, .08)); }
-  return o.map(g => g.scale(k, k, k).translate(x, y, z));
-};
 /** `art(peça)` devolve a escultura feita por tools/models/estatua.py, ou nada; sem ela ficam as figuras simples
  * @param {(peca: string) => (THREE.BufferGeometry | null)} [art] */
 export function buildLandmarks(data, H, scene, colliders, art = () => null) {
   const carve = (name, k, x, y, z, ry = 0) => { const g = art(name); return g && g.clone().scale(k, k, k).rotateY(ry).translate(x, y, z); };
-  const lioz = ashlar(std(art('dama') ? '#c4bba6' : '#e4dcc9')), bronze = std('#46705f', { roughness: .55, metalness: .35 }), dark = std('#2b332f', { roughness: .5, metalness: .5 });
+  const lioz = ashlar(std('#c9bea8'), 2.1, .78, true), recesso = ashlar(std('#8f8674'), 40, 40, true), bronze = std('#46705f', { roughness: .55, metalness: .35 }), dark = std('#2b332f', { roughness: .5, metalness: .5 });
   bronze.userData.pedra = dark.userData.pedra = true;
   const group = (x, z, ry, parts, y = H(x, z)) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; for (const [mat, list] of parts) { const m = new THREE.Mesh(Array.isArray(list) ? merge(list) : list, mat); m.castShadow = m.receiveShadow = true; g.add(m); } scene.add(g); return g; };
   const block = (x, z, ry, w, d, ox = 0, oz = 0) => { const c = Math.cos(ry), s = Math.sin(ry), P = (a, b) => [x + (ox + a) * c + (oz + b) * s, z - (ox + a) * s + (oz + b) * c], q = [P(-w / 2, -d / 2), P(w / 2, -d / 2), P(w / 2, d / 2), P(-w / 2, d / 2)]; for (let i = 0; i < 4; i++) colliders.push([...q[i], ...q[(i + 1) % 4]]); };
   const S = Math.atan2(.295, .955);                     // virado ao rio, no eixo da malha
 
-  { // Arco da Rua Augusta
-    const W = 20.6, D = 13, w = 4.1, s = new THREE.Shape(); s.moveTo(-W / 2, 0); s.lineTo(-w, 0); s.lineTo(-w, 8.6); s.absarc(0, 8.6, w, Math.PI, 0, true); s.lineTo(w, 0); s.lineTo(W / 2, 0); s.lineTo(W / 2, 17); s.lineTo(-W / 2, 17); s.closePath();
-    const P = [new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -D / 2), girdle(0, 0, W, D, [[15.9, 0], [16, .12], [16.35, .14], [16.42, .28], [16.8, .32], [16.9, .5], [17.2, .56], [17.28, .95], [17.6, 1], [17.75, 1.18], [17.95, 1.22], [18, 1.05], [18, -4]]), girdle(0, 0, W, D, [[9.6, 0], [9.66, .08], [9.8, .1], [9.86, .2], [10, .22], [10.04, 0]].map(([y, o]) => [y + 3, o])), boxAt(0, 20.4, -.6, W - 3.6, 4.8, D - 4), boxAt(0, 23.1, -.6, W - 2.6, .7, D - 3), boxAt(0, 24.4, .6, 7.4, 2, 5)];
-    const ar = new THREE.TorusGeometry(w + .35, .32, 6, 24, Math.PI); P.push(ar.clone().translate(0, 8.6, D / 2 + .1), ar.clone().translate(0, 8.6, -D / 2 - .1), boxAt(0, 13.85, D / 2 + .2, 1.1, 2.1, .7), boxAt(0, 13.85, -D / 2 - .2, 1.1, 2.1, .7));
-    for (let i = 0; i < 21; i++) for (let j = 0; j < 9; j++) { const a = (i + .5) * Math.PI / 21, l = D / 9, o = i % 2 ? l * .5 : 0, z0 = Math.max(-D / 2, -D / 2 + j * l - o), z1 = Math.min(D / 2, z0 + l + (j ? 0 : -o)); if (z1 - z0 > .1) P.push(new THREE.BoxGeometry(2 * w * Math.sin(Math.PI / 42) - .05, .34, z1 - z0 - .045).translate(0, w - .0, (z0 + z1) / 2).rotateZ(a - Math.PI / 2).translate(0, 8.6, 0)); }
-    for (const x of [-8.9, -5.6, 5.6, 8.9]) { for (const f of [1, -1]) { const z = f * (D / 2 + .75); P.push(boxAt(x, 1.5, z, 1.7, 3, 1.7), cyl(x, 3, z, .68, .56, 11.3, 18), ...capital(x, 14.3, z), boxAt(x, 15.98, z, 1.9, .5, 1.9), girdle(x, z, 1.7, 1.7, [[3, .14], [3.08, .16], [3.16, .06], [3.2, .05], [3.24, 0], [3.24, -1]]), girdle(x, z, 1.7, 1.7, [[.45, .16], [.5, .14], [.58, .04], [.62, 0]]), new THREE.TorusGeometry(.7, .09, 8, 28).rotateX(Math.PI / 2).translate(x, 3.12, z), new THREE.TorusGeometry(.66, .06, 8, 28).rotateX(Math.PI / 2).translate(x, 3.32, z)); } P.push(...figure(x, 18, D / 2 - .5, 3.6)); }
-    P.push(...(art('dama') ? [carve('dama', 2.1, .3, 25.4, -1.4), carve('dama', 1.2, -2.7, 25.4, .1, .5), carve('dama', 1.2, 2.9, 25.4, .1, -.5)] : [...figure(0, 25.4, 1.2, 6.6, .6), ...figure(-2.6, 25.4, 1.6, 3.6), ...figure(2.6, 25.4, 1.6, 3.6)]), boxAt(-6.6, 24.3, .4, 5, 1.6, 2.6), boxAt(6.6, 24.3, .4, 5, 1.6, 2.6));
-    for (const f of [1, -1]) { const V = 19, R0 = w - .02, R1 = w + 1.05; for (let i = 0; i < V; i++) { const a0 = Math.PI * i / V + .006, a1 = Math.PI * (i + 1) / V - .006, big = i === V >> 1 ? .25 : 0, q = new THREE.Shape(), m = .06; q.moveTo(Math.cos(a0) * R0, Math.sin(a0) * R0); q.lineTo(Math.cos(a0) * (R1 + big), Math.sin(a0) * (R1 + big)); q.lineTo(Math.cos(a1) * (R1 + big), Math.sin(a1) * (R1 + big)); q.lineTo(Math.cos(a1) * R0, Math.sin(a1) * R0); q.closePath(); P.push(new THREE.ExtrudeGeometry(q, { depth: .12 + (i % 2) * .05, bevelEnabled: true, bevelSize: -m, bevelOffset: 0, bevelThickness: .05, bevelSegments: 2 }).rotateY(f > 0 ? 0 : Math.PI).translate(0, 8.6, f * D / 2)); } }
-    P.push(...arms(0, 24.4, 3.15), ...arms(-7.25, 14.2, D / 2 + .1, .62), ...arms(7.25, 14.2, D / 2 + .1, .62));
-    const [c, g] = canvas(1024, 160); g.fillStyle = '#ddd4c0'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#6d6252'; g.textAlign = 'center'; g.font = '46px Marcellus, serif'; g.fillText('VIRTVTIBVS MAIORVM', 512, 62); g.font = '34px Marcellus, serif'; g.fillText('VT SIT OMNIBVS DOCVMENTO · PPD', 512, 122);
-    const [k, q] = canvas(256); q.fillStyle = '#efe8d6'; q.beginPath(); q.arc(128, 128, 126, 0, 7); q.fill(); q.strokeStyle = '#2a2622'; q.lineWidth = 6; q.stroke(); for (let i = 0; i < 12; i++) { q.save(); q.translate(128, 128); q.rotate(i * Math.PI / 6); q.fillStyle = '#2a2622'; q.fillRect(-4, -112, 8, 26); q.restore(); } q.lineWidth = 9; q.beginPath(); q.moveTo(128, 128); q.lineTo(172, 92); q.moveTo(128, 128); q.lineTo(116, 34); q.stroke();
-    const G = group(15.8, 284.2, S, [[lioz, P], [std('#fff', { map: texture(c) }), [new THREE.PlaneGeometry(13, 2).translate(0, 20.6, D / 2 - 2.55)]], [std('#fff', { map: texture(k) }), [new THREE.CircleGeometry(1.9, 32).rotateY(Math.PI).translate(0, 20.6, -D / 2 + 1.35)]]]);
-    for (const f of [-1, 1]) block(15.8, 284.2, S, 6.2, D + 3, f * 7.2);
-  }
+  arco({ group, block, carve, S, lioz, bronze, recesso });
   { // D. José I
     const steps = []; for (let i = 0; i < 6; i++) steps.push(new THREE.CylinderGeometry(7.6 - i * .75, 7.6 - i * .75, .3, 88).translate(0, .15 + i * .3, 0));
     group(47.8, 388, S, [[lioz, [...steps, boxAt(0, 4.4, 0, 4, 5.4, 6), boxAt(0, 2.1, 0, 5, .8, 7),

@@ -6,7 +6,7 @@ import { Batch } from './util.js';
 const REC = -.24;                                              // recuo do caixilho
 const cache = new Map(), G = v => { const k = v.toFixed(2); if (!cache.has(k)) cache.set(k, new THREE.Color(v, v, v)); return cache.get(k); };
 /** o que a parede deixa de ter em cada tipo de piso: meia largura, base, topo, nascente do arco (0 = verga direita) */
-export const HOLES = { door: [.93, 0, 2.95, 2.35], shop: [1.22, 0, 2.95, 0], balcony: [.62, 0, 2.77, 0], sill: [.62, .9, 2.78, 0], attic: [.57, .88, 2.26, 0], tile: [.62, .9, 2.78, 0], noble: [.64, 0, 2.77, 0] };
+export const HOLES = { door: [.8, 0, 2.95, 2.58], shop: [1.22, 0, 2.95, 0], balcony: [.62, 0, 2.77, 0], sill: [.62, .9, 2.78, 0], attic: [.6, .82, 2.5, 2.2], tile: [.62, .9, 2.78, 0], noble: [.64, 0, 2.77, 0] };
 
 /** pormenor com que se constrói: 0 ao pé, 1 a partir de ~18 m (o chanfro já é menor que um píxel), 2 ao longe */
 let LOD = 0;
@@ -50,6 +50,17 @@ function reveal(B, w, y0, y1, d = REC - .04) {
     B.quad([w, y0, b], [w, y0, a], [w, y1, a], [w, y1, b], G(g));
     B.quad([-w, y1, a], [-w, y1, b], [w, y1, b], [w, y1, a], G(g * .55));
     B.quad([-w, y0, a], [w, y0, a], [w, y0, b], [-w, y0, b], G(g * 1.15));
+  }
+}
+/** contorno de um vão de verga curva, da base esquerda à base direita; a mesma curva fura a parede em facades.js */
+const arch = (w, sp, top, n = 14, y0 = 0) => { const o = [[-w, y0], [-w, sp]]; for (let i = 1; i <= n; i++) { const t = i / n; o.push([-w * (1 - t * t), sp + (top - sp) * (1 - (1 - t) ** 2)]); } return [...o, ...o.slice(0, -1).reverse().map(([x, y]) => [-x, y])]; };
+/** cantaria e lados de um vão de verga curva: `a` é a aresta de dentro, `b` a de fora */
+function archway(S, a, b, d, R, dark) {
+  for (let i = 0; i < a.length - 1; i++) {
+    const [p, q, r, s] = [a[i], a[i + 1], b[i + 1], b[i]], v = (e, z) => [e[0], e[1], z], mid = (e, f, k) => [e[0] + (f[0] - e[0]) * k, e[1] + (f[1] - e[1]) * k];
+    const p1 = mid(p, s, .1), q1 = mid(q, r, .1), s1 = mid(p, s, .93), r1 = mid(q, r, .93);
+    S.quad(v(s1, d), v(p1, d), v(q1, d), v(r1, d), G(1)); S.quad(v(p1, d), v(p, d - .02), v(q, d - .02), v(q1, d), G(1.1)); S.quad(v(s, d - .015), v(s1, d), v(r1, d), v(r, d - .015), G(1.1)); S.quad(v(s, 0), v(s, d - .015), v(r, d - .015), v(r, 0), G(.85));
+    for (const [z0, z1, g] of [[d - .02, -.06, .85], [-.06, R, .5]]) S.quad(v(p, z0), v(p, z1), v(q, z1), v(q, z0), G(g * (p[1] > dark ? .7 : 1)));
   }
 }
 const pane = (B, x0, x1, y0, y1, z) => B.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], G(1), [x0, y0, x1, y1]);
@@ -121,7 +132,8 @@ export function openings(lod = 0) {
   LOD = lod;
   const kit = () => ({ stone: new Batch(), wood: new Batch(), iron: new Batch(), glass: new Batch(), lace: new Batch() }), out = {}, make = (k, f) => { const q = kit(); f(q.stone, q.wood, q.iron, q.glass, q.lace); out[k] = q; };
   make('sill', (S, W, I, L) => { frame(S, .62, .9, 2.78, .16, .06, true); reveal(S, .62, .9, 2.78); mould(S, -.8, .8, VERGA(2.94)); casement(W, L, .62, .9, 2.78, 3); });
-  make('attic', (S, W, I, L) => { frame(S, .57, .88, 2.26, .15, .055, true); reveal(S, .57, .88, 2.26); casement(W, L, .57, .88, 2.26, 2); });
+  make('attic', (S, W, I, L) => { const n = LOD ? 3 : 7; archway(S, arch(.6, 2.2, 2.5, n, .82), arch(.75, 2.24, 2.68, n, .82), .055, REC - .04, 2.15);
+    mould(S, -.8, .8, [[.67, 0], [.68, .05], [.72, .06], [.76, .12], [.805, .135], [.82, .12], [.832, 0]]); S.quad([-.6, .82, .1], [.6, .82, .1], [.6, .82, REC], [-.6, .82, REC], G(.85)); casement(W, L, .6, .82, 2.5, 3); });
   make('balcony', (S, W, I, L, F) => { frame(S, .62, 0, 2.77, .16, .06); reveal(S, .62, 0, 2.77); mould(S, -.8, .8, VERGA(2.93)); casement(W, L, .62, 0, 2.77, 4); balcony(S, I, .72, .5, F); });
   make('french', (S, W, I, L) => { frame(S, .62, 0, 2.77, .16, .06); reveal(S, .62, 0, 2.77); mould(S, -.8, .8, VERGA(2.93)); casement(W, L, .62, 0, 2.77, 4); });
   make('gallery', (S, W, I, L, F) => { balcony(S, I, 1.5, .62, F, true); });
@@ -129,32 +141,24 @@ export function openings(lod = 0) {
   for (const [k, op] of [['shutA', [2.9, 2.75]], ['shutB', [2.95, 1.1]]]) make(k, (S, W) => { for (const s of [-1, 1]) { const a = op[s < 0 ? 0 : 1], q = new Batch(), h = 2.74, w = .56; for (const [x0, x1] of [[0, .06], [w - .06, w]]) bev(q, x0, x1, .02, h, 0, .045, .008, 1); for (const y of [.02, h * .5, h - .09]) bev(q, .06, w - .06, y, y + .09, 0, .045, .008, 1, 'lr'); for (let y = .16; y < h - .12; y += .075) if (Math.abs(y - h * .5) > .06) q.quad([.06, y, .036], [w - .06, y, .036], [w - .06, y + .062, .008], [.06, y + .062, .008], G(.85)); const c = Math.cos(a), n = Math.sin(a), R = i => { const x = q.p[i], z = q.p[i + 2]; const X = x * c + z * n, Z = x * n - z * c; return [s * (.66 - X * 1), q.p[i + 1], .085 + Math.abs(Z) * 1]; };
     for (let i = 0; i < q.p.length; i += 12) { const v = [R(i), R(i + 3), R(i + 6), R(i + 9)], col = new THREE.Color(q.c[i], q.c[i + 1], q.c[i + 2]); W.quad(...v, col); W.quad(...v.slice().reverse(), col.clone().multiplyScalar(.7)); } } });
   make('noble', (S, W, I, L, F) => {
-    frame(S, .64, 0, 2.77, .19, .1); reveal(S, .64, 0, 2.77); casement(W, L, .64, 0, 2.77, 4); balcony(S, I, .78, .56, F);
+    frame(S, .64, 0, 2.77, .2, .07); reveal(S, .64, 0, 2.77); casement(W, L, .64, 0, 2.77, 4); balcony(S, I, .78, .56, F);
     mould(S, -.84, .84, [[2.96, .06], [2.99, .09], [3.03, .1], [3.08, .16], [3.14, .22], [3.18, .24], [3.21, .24], [3.23, 0]]);
-    // frontão triangular
-    const y = 3.22, q = 1.06, h = .3, d = .17; S.quad([-q, y, d], [q, y, d], [.03, y + h, d], [-.03, y + h, d], G(.9)); for (const s of [-1, 1]) { const a = [s * (q + .06), y, d + .06], b = [0, y + h + .06, d + .06], c = [0, y + h + .06, 0], e = [s * (q + .06), y, 0]; s < 0 ? S.quad(a, b, c, e, G(1.1)) : S.quad(b, a, e, c, G(1.1)); const f = [s * (q - .1), y, d + .06], g = [0, y + h - .02, d + .06]; s < 0 ? S.quad(a, f, g, b, G(1)) : S.quad(f, a, b, g, G(1)); }
   });
-  const arch = (w, sp, top, n = 14) => { const o = [[-w, 0], [-w, sp]]; for (let i = 1; i <= n; i++) { const t = i / n; o.push([-w * (1 - t * t), sp + (top - sp) * (1 - (1 - t) ** 2)]); } return [...o, ...o.slice(0, -1).reverse().map(([x, y]) => [-x, y])]; };
+  // porta de loja pombalina: verga curva abatida, ombreiras largas até ao soco, bandeira envidraçada por cima de duas folhas
   make('door', (S, W, I, L) => {
-    const a = arch(.93, 2.35, 2.95), b = arch(1.17, 2.37, 3.19), n = a.length, d = .075, R = -.3;
-    for (let i = 0; i < n - 1; i++) {
-      const [p, q, r, s] = [a[i], a[i + 1], b[i + 1], b[i]], v = (e, z) => [e[0], e[1], z], mid = (e, f, k) => [e[0] + (f[0] - e[0]) * k, e[1] + (f[1] - e[1]) * k];
-      const p1 = mid(p, s, .1), q1 = mid(q, r, .1), s1 = mid(p, s, .93), r1 = mid(q, r, .93);
-      S.quad(v(s1, d), v(p1, d), v(q1, d), v(r1, d), G(1)); S.quad(v(p1, d), v(p, d - .02), v(q, d - .02), v(q1, d), G(1.1)); S.quad(v(s, d - .015), v(s1, d), v(r1, d), v(r, d - .015), G(1.1)); S.quad(v(s, 0), v(s, d - .015), v(r, d - .015), v(r, 0), G(.85));
-      for (const [z0, z1, g] of [[d - .02, -.06, .85], [-.06, R, .5]]) S.quad(v(p, z0), v(p, z1), v(q, z1), v(q, z0), G(g * (p[1] > 2.4 ? .7 : 1)));
-    }
-    // fecho do arco, impostas e socos
-    bev(S, -.13, .13, 2.92, 3.32, 0, .115, .02, 1.04); bev(S, -.16, .16, 3.3, 3.365, 0, .14, .015, 1.06);
-    for (const s of [-1, 1]) { const x0 = s < 0 ? -1.2 : .915, x1 = s < 0 ? -.915 : 1.2; bev(S, x0, x1, 2.3, 2.42, 0, .11, .016, 1.05); bev(S, x0, x1, 0, .5, 0, .12, .02, .92, 'b'); bev(S, x0 + (s < 0 ? .0 : 0), x1, .5, .56, 0, .1, .02, 1, 'b'); }
-    S.quad([-.93, .0, .1], [.93, .0, .1], [.93, .05, R], [-.93, .05, R], G(.7));
-    // duas folhas almofadadas
-    for (const s of [-1, 1]) { const x0 = s < 0 ? -.92 : .012, x1 = s < 0 ? -.012 : .92; bev(W, x0, x1, .04, 2.3, R - .03, R + .05, .006, .82, 'tb'); for (const [y0, y1] of [[.16, .62], [.74, 1.46], [1.58, 2.18]]) { bev(W, x0 + .12, x1 - .12, y0, y1, R + .04, R + .068, .024, 1.08); bev(W, x0 + .2, x1 - .2, y0 + .08, y1 - .08, R + .06, R + .084, .018, 1); } }
-    bev(W, -.03, .03, .04, 2.3, R + .02, R + .09, .012, 1.05); bev(W, -.93, .93, 2.28, 2.38, R - .02, R + .1, .014, 1);
-    // bandeira com raios de ferro
-    const lu = a.filter(p => p[1] > 2.36); for (let i = 0; i < lu.length - 1; i++) L.quad([0, 2.38, R + .01], [0, 2.38, R + .01], [lu[i + 1][0], lu[i + 1][1], R + .01], [lu[i][0], lu[i][1], R + .01], G(1), [0, 2.4, 0, 2.6]);
-    for (let i = 1; i < lu.length - 1; i += 2) rod(I, 0, 2.38, R + .04, lu[i][0], lu[i][1], R + .04, .009); curl(I, (t, r) => [Math.cos(t) * r * 1.5, 2.38 + Math.sin(t) * r, R + .045], 0, 3.1416, .26, .26, 10, .009);
-    for (const s of [-1, 1]) { curl(I, (t, r) => [s * .16 + Math.cos(t) * r, 1.38 + Math.sin(t) * r, R + .13], 0, 6.283, .05, .05, 8, .009); bev(I, s * .16 - .035, s * .16 + .035, 1.4, 1.5, R + .08, R + .125, .012, 1); }
-    bev(I, .06, .11, 1.02, 1.2, R + .08, R + .1, .006, .8);
+    const w = .8, n = LOD ? 4 : 8, d = .07, R = -.3, a = arch(w, 2.58, 2.95, n), b = arch(1.0, 2.62, 3.17, n); archway(S, a, b, d, R, 2.6);
+    // soco das ombreiras e fecho da verga
+    bev(S, -.1, .1, 2.93, 3.2, 0, .1, .014, 1.03); for (const s of [-1, 1]) { const x0 = s < 0 ? -1.03 : .785, x1 = s < 0 ? -.785 : 1.03; bev(S, x0, x1, 0, .62, 0, .1, .016, .92, 'b'); }
+    S.quad([-w, .0, .1], [w, .0, .1], [w, .05, R], [-w, .05, R], G(.7));
+    for (const s of [-1, 1]) { const x0 = s < 0 ? -w : .01, x1 = s < 0 ? -.01 : w; bev(W, x0, x1, .04, 2.2, R - .03, R + .05, .006, .82, 'tb'); for (const [y0, y1] of [[.14, .66], [.78, 1.42], [1.54, 2.1]]) { bev(W, x0 + .1, x1 - .1, y0, y1, R + .04, R + .066, .022, 1.08); bev(W, x0 + .17, x1 - .17, y0 + .07, y1 - .07, R + .06, R + .08, .016, 1); } }
+    bev(W, -.028, .028, .04, 2.2, R + .02, R + .085, .012, 1.05); bev(W, -w, w, 2.18, 2.28, R - .02, R + .1, .014, 1);
+    // bandeira: caixilho de quatro vidros, com grade de ferro por fora
+    const lu = [[-w, 2.28], ...a.filter(p => p[1] > 2.3), [w, 2.28]]; for (let i = 0; i < lu.length - 1; i++) L.quad([lu[i][0], 2.28, R + .01], [lu[i + 1][0], 2.28, R + .01], [lu[i + 1][0], lu[i + 1][1], R + .01], [lu[i][0], lu[i][1], R + .01], G(1), [0, 2.4, 0, 2.6]);
+    const top = x => { for (let i = 0; i < lu.length - 1; i++) if (x >= lu[i][0] && x <= lu[i + 1][0] && lu[i + 1][0] > lu[i][0]) return lu[i][1] + (lu[i + 1][1] - lu[i][1]) * (x - lu[i][0]) / (lu[i + 1][0] - lu[i][0]); return 2.6; };
+    for (const x of [-.4, 0, .4]) bev(W, x - .02, x + .02, 2.28, top(x), R - .01, R + .05, .008, .95, 'tb');
+    if (!LOD) for (let x = -.7; x < .75; x += .1) rod(I, x, 2.29, R + .1, x, top(x) - .01, R + .1, .0075);
+    for (const s of [-1, 1]) { curl(I, (t, r) => [s * .14 + Math.cos(t) * r, 1.3 + Math.sin(t) * r, R + .12], 0, 6.283, .045, .045, 8, .008); bev(I, s * .14 - .03, s * .14 + .03, 1.32, 1.41, R + .075, R + .115, .012, 1); }
+    bev(I, .06, .11, 1.0, 1.17, R + .075, R + .095, .006, .8);
   });
   make('shop', (S, W, I, L) => {
     frame(S, 1.22, 0, 2.95, .2, .07); reveal(S, 1.22, 0, 2.95, -.32); for (const s of [-1, 1]) { const x0 = s < 0 ? -1.46 : 1.2, x1 = s < 0 ? -1.2 : 1.46; bev(S, x0, x1, 0, .52, 0, .13, .02, .9, 'b'); }
@@ -168,6 +172,13 @@ export function openings(lod = 0) {
   });
   for (const [k, y] of [['roller0', .02], ['roller1', .86], ['roller2', 1.7]]) make(k, (S, W, I) => roller(I, y));
   make('boards', (S, W) => planks(W, .62, 1, 2.7, 3)); make('boards3', (S, W) => planks(W, .62, 1.3, 2.8, 14)); make('boards4', (S, W) => planks(W, .62, .95, 2.2, 27)); make('boards2', (S, W) => planks(W, 1.2, .5, 2.4, 8));
+  make('parapet', (S) => {
+    const T = 1.36, z0 = -.34; mould(S, -2.1, 2.1, [[0, 0], [.02, .06], [.12, .07], [.17, .02], [.18, 0]]); mould(S, -2.1, 2.1, [[T - .18, 0], [T - .15, .05], [T - .1, .06], [T - .06, .11], [T, .12], [T + .01, 0]]);
+    S.quad([-2.1, T, 0], [2.1, T, 0], [2.1, T, z0], [-2.1, T, z0], G(1.05)); for (const s of [-1, 1]) { const x0 = s < 0 ? -2.1 : .92, x1 = s < 0 ? -.92 : 2.1; S.quad([x0, .16, 0], [x1, .16, 0], [x1, T - .16, 0], [x0, T - .16, 0], G(1)); bev(S, x0 + .2, x1 - .2, .32, T - .32, 0, .03, .012, 1.03); S.quad([s * .92, .16, s < 0 ? 0 : z0], [s * .92, .16, s < 0 ? z0 : 0], [s * .92, T - .16, s < 0 ? z0 : 0], [s * .92, T - .16, s < 0 ? 0 : z0], G(.75)); }
+    S.quad([-.92, .16, 0], [.92, .16, 0], [.92, .16, z0], [-.92, .16, z0], G(.8)); S.quad([2.1, .1, z0], [-2.1, .1, z0], [-2.1, T, z0], [2.1, T, z0], G(.0001 + .8)); 
+    const pr = LOD > 1 ? [[.16, .07], [T - .16, .07]] : LOD ? [[.16, .08], [.42, .11], [.85, .05], [T - .16, .08]] : [[.16, .1], [.24, .1], [.27, .06], [.36, .1], [.5, .115], [.66, .085], [.86, .05], [.98, .045], [1.0, .07], [1.06, .06], [1.1, .1], [T - .16, .1]], N = LOD ? 5 : 9;
+    for (let k = 0; k < 6; k++) { const x = -.92 + (k + .5) * 1.84 / 6; for (let i = 0; i < pr.length - 1; i++) for (let j = 0; j < N; j++) { const a = j / N * 6.2832, b = (j + 1) / N * 6.2832, P = (t, [y, r]) => [x + Math.cos(t) * r, y, z0 / 2 + Math.sin(t) * r]; S.quad(P(b, pr[i]), P(a, pr[i]), P(a, pr[i + 1]), P(b, pr[i + 1]), G(.92 + .12 * Math.sin(b))); } }
+  });
   make('dormer', (S, W, I, L) => {
     const w = .4, y0 = .22, y1 = 1.24, z = .012; bev(S, -w - .13, -w, y0, y1, 0, .07, .012, 1, 'tb'); bev(S, w, w + .13, y0, y1, 0, .07, .012, 1, 'tb'); bev(S, -w - .16, w + .16, y1, y1 + .14, 0, .085, .012, 1.04); mould(S, -w - .16, w + .16, [[y0 - .12, 0], [y0 - .1, .06], [y0 - .03, .11], [y0, .1], [y0 + .01, 0]]);
     casement(W, L, w, y0, y1, 2, z + .02); });
@@ -235,16 +246,19 @@ export function glassMaterial(shop, atlas) {
 }
 
 /** silharia: juntas finas e blocos de tom diferente nas faces direitas da pedra; esculturas e fustes ficam lisos */
-export function ashlar(mat, bw = 1.2, bh = .6) {
+/** `old`: pedra de monumento, de juntas finas e com a fuligem nos recantos e escorridos sob as cornijas */
+export function ashlar(mat, bw = 1.2, bh = .6, old = false) {
   mat.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAp,vAn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAp=position;vAn=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAp,vAn;${HASH}`).replace('#include <color_fragment>', `{vec3 n=abs(normalize(vAn));vec2 q=n.x>.995?vAp.zy:n.z>.995?vAp.xy:vec2(1e5);
       if(q.x<9e4){vec2 c=q/vec2(${glf(bw)},${glf(bh)});float row=floor(c.y);c.x+=mod(row,2.)*.5+vh(vec2(row,3.))*.12;vec2 id=floor(c),f=(fract(c)-.5)*vec2(${glf(bw)},${glf(bh)});vec2 e=vec2(${glf(bw / 2)},${glf(bh / 2)})-abs(f);
-        float w=fwidth(q.x)+fwidth(q.y),m=min(e.x,e.y),chip=.004+.02*pow(vn(q*7.),5.);diffuseColor.rgb*=.86+.24*vh(id);diffuseColor.rgb*=mix(1.,mix(.42,1.,smoothstep(chip*.6,chip*.6+.005+w*.5,m)),smoothstep(.12,.02,w));}
+        float w=fwidth(q.x)+fwidth(q.y),m=min(e.x,e.y),chip=.004+.02*pow(vn(q*7.),5.);diffuseColor.rgb*=${old ? '.95+.09' : '.86+.24'}*vh(id);diffuseColor.rgb*=mix(1.,mix(${old ? '.72' : '.42'},1.,smoothstep(chip*.6,chip*.6+.005+w*.5,m)),smoothstep(.12,.02,w));}
       // veios e fósseis do lioz
-      vec2 v=q.x<9e4?q:vAp.xz;float a=vn(v*3.+vn(v*1.3)*4.);diffuseColor.rgb*=.9+.14*a;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.93,.82),smoothstep(.55,.8,vn(v*.8+9.)));}`);
+      vec2 v=q.x<9e4?q:vAp.xz;float a=vn(v*3.+vn(v*1.3)*4.);diffuseColor.rgb*=.9+.14*a;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.93,.82),smoothstep(.55,.8,vn(v*.8+9.))${old ? '*.4' : ''});
+      ${old ? `float up=vAn.y/length(vAn),hh=vAp.x+vAp.z*1.1,run=vn(vec2(hh*2.3,vAp.y*.13))*.6+vn(vec2(hh*7.,vAp.y*.35))*.4,sp=vn(vec2(hh*1.1,vAp.y*1.1))*.5+vn(vec2(hh*5.,vAp.y*5.))*.3+vn(vec2(hh*19.,vAp.y*19.))*.2;
+      float gr=smoothstep(.48,.78,run*.7+sp*.35)*.55+smoothstep(.1,-.6,up)*.5+smoothstep(.5,.95,up)*smoothstep(.35,.6,sp)*.45;diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.39,.35),clamp(gr,0.,.85));` : ''}}`);
   };
-  mat.userData.pedra = true; mat.customProgramCacheKey = () => `silhar${bw}x${bh}`; return mat;
+  mat.userData.pedra = true; mat.customProgramCacheKey = () => `silhar${bw}x${bh}${old}`; return mat;
 }
 /** moldura corrida à volta de um bloco de `w` por `d`: lista de [altura, saliência] */
 export function girdle(x, z, w, d, prof) {
