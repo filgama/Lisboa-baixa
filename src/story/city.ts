@@ -1,5 +1,6 @@
 /** Recorte da Baixa verdadeira para os lugares ao ar livre, rodado para o eixo da malha ficar em z. */
 import * as THREE from 'three';
+import { drawn } from './textures';
 import type { Seg } from '../game/cityNav';
 import { buildCity } from '../baixa/facades.js';
 import { buildGround, buildSky, makeGround } from '../baixa/environment.js';
@@ -14,7 +15,7 @@ const C = Math.cos(GRID), S = Math.sin(GRID);
 export interface City { floor(x: number, z: number): number; segs: Seg[]; group: THREE.Group; local(x: number, z: number): [number, number] }
 
 /** `cx, cz` passa a ser a origem; -z aponta para o Rossio e +z para o rio */
-export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number; puddles?: number } = {}): City {
+export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number; puddles?: number; skyline?: boolean } = {}): City {
   const data = p.ctx.data, H = makeGround(data.grid) as (x: number, z: number) => number;
   const world = (x: number, z: number): [number, number] => [cx + x * C + z * S, cz - x * S + z * C];
   const local = (x: number, z: number): [number, number] => { const dx = x - cx, dz = z - cz; return [dx * C - dz * S, dx * S + dz * C]; };
@@ -36,11 +37,35 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
     group.children.slice().forEach((m) => weather(m as any));
     if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: o.puddles ?? 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
     if (o.ground !== false && p.ctx.renderer && !p.ctx.soft) mirrorOnce(p);
+    if (o.skyline && !p.ctx.soft) skyline(data.buildings.filter((b: any) => !near(b)), group);
     let last = 0;
     p.tick((_, t, v) => { rainTime.value = t; if (t - last < 0.3 && last) return; last = t; const w = o.follow === false ? [cx, cz] : world(v.player.x, v.player.z); c.update(w[0], w[1], o.reach ?? (p.ctx.soft ? 26 : 55)); });
   }
   const segs = walls.map((s) => [...local(s[0], s[1]), ...local(s[2], s[3])] as Seg).filter((s) => Math.min(Math.hypot(s[0], s[1]), Math.hypot(s[2], s[3])) < r + 60);
   return { floor: (x, z) => H(...world(x, z)), segs, group, local };
+}
+/** o resto da cidade, para lá do que se constrói a sério: as casas verdadeiras do mapa, só paredes e telhado, com umas luzes esparsas */
+function skyline(list: any[], parent: THREE.Object3D): void {
+  const pos: number[] = [], col: number[] = [], uv: number[] = [], lights: number[] = [], walls = ['#6f6a58', '#77705f', '#5f665e', '#7a6656', '#666b6c'].map((c) => new THREE.Color(c)), roof = new THREE.Color('#4a2f26');
+  list.forEach((b, n) => {
+    const q: number[] = b.p, m = q.length / 2, y0 = b.y - 6, top = b.y + b.f.reduce((a: number, v: number) => a + v, 0), c = walls[(n * 7) % 5], k = 0.75 + ((n * 37) % 11) / 22;
+    let cx = 0, cz = 0; for (let i = 0; i < m; i++) { cx += q[i * 2] / m; cz += q[i * 2 + 1] / m; }
+    const span = Math.hypot(q[0] - cx, q[1] - cz), up = Math.min(4, span * 0.32);
+    let run = 0;
+    for (let i = 0; i < m; i++) {
+      const x1 = q[i * 2], z1 = q[i * 2 + 1], x2 = q[((i + 1) % m) * 2], z2 = q[((i + 1) % m) * 2 + 1], l = Math.hypot(x2 - x1, z2 - z1), u = run / 3.2, w = Math.round((run + l) / 3.2 - u) + u, h = (top - y0) / 3.3; run += l;
+      pos.push(x1, y0, z1, x2, y0, z2, x2, top, z2, x1, y0, z1, x2, top, z2, x1, top, z1, x1, top, z1, x2, top, z2, cx, top + up, cz);
+      uv.push(u, -h, w, -h, w, 0, u, -h, w, 0, u, 0, 0.02, 0.02, 0.03, 0.02, 0.02, 0.03);
+      for (let v = 0; v < 6; v++) col.push(c.r * k, c.g * k, c.b * k); for (let v = 0; v < 3; v++) col.push(roof.r * k, roof.g * k, roof.b * k);
+    }
+    if ((n * 13) % 11 === 0) lights.push(q[0] + (q[0] - cx) * 0.06, b.y + 3 + (n % 3) * 3.3, q[1] + (q[1] - cz) * 0.06);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  const map = drawn(64, 64, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#ddd8cc'; c.fillRect(17, 11, 30, 40); c.fillStyle = '#1a2022'; c.fillRect(21, 15, 22, 33); c.fillStyle = '#8d8a80'; c.fillRect(31, 15, 2, 33); c.fillRect(21, 30, 22, 2); });
+  if (map) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 4; }
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); mesh.castShadow = false; parent.add(mesh);
+  const halo = drawn(32, 32, (c) => { const r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,240,210,1)'); r.addColorStop(0.25, 'rgba(255,190,110,.6)'); r.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); });
+  const dots = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lights, 3)), new THREE.PointsMaterial({ map: halo, color: '#ffb469', size: 7, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); parent.add(dots);
 }
 /** reflexo do céu nas poças: um degradê basta à noite */
 let sky6: THREE.CubeTexture | null = null;

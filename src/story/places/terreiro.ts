@@ -1,5 +1,6 @@
 /** Terreiro do Paço, com a triagem abandonada; a porta do Arco fecha a praça a norte. */
 import * as THREE from 'three';
+import { braziers } from './lume';
 import { drawn } from '../textures';
 import { city, nightSky, rain, type City } from '../city';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
@@ -18,7 +19,7 @@ export class Terreiro extends Place {
     super(c);
     this.cell = 1;
     this.startWeapons = ['pistol', 'axe'];
-    this.fog = ['#0f1b1d', 0.013];
+    this.fog = ['#21323a', 0.012];
     this.far = 800;
     this.ambient = 0.42;
     this.view.fov = 60;
@@ -26,7 +27,7 @@ export class Terreiro extends Place {
     // água das sarjetas a subir pela praça
     this.water = 4.26; this.tideLine = 4.5;
     const nav = c.renderer || typeof document !== 'undefined';
-    this.town = city(this, 43, 372, 210, { landmarks: true, reach: nav && !c.soft ? 60 : 0 });
+    this.town = city(this, 43, 372, 210, { skyline: true, landmarks: true, reach: nav && !c.soft ? 60 : 0 });
     this.nodes.push(...this.town.segs);
     this.door = this.town.local(15.8, 284.2);
     const [dx, dz] = this.door, y = (x: number, z: number) => this.floor(x, z);
@@ -57,6 +58,8 @@ export class Terreiro extends Place {
       for (const e of [-1, 1]) { this.bar('ferro', [dx + 0.6 + e * 0.9, h, dz - 23.4], [dx + 0.6, h + 5.2, dz - 23.2], 0.05, '#2a2c2c'); this.box(this.glow('#e6f0ff', 6), dx + 0.6 + e * 0.32, h + 5.2, dz - 23.1, 0.5, 0.42, 0.2); }
       this.glare(dx + 0.6, h + 5.4, dz - 22.6, '#cfe4ff', 9, 0.85); this.shaft([dx + 0.6, h + 5.4, dz - 22.6], [dx - 1.6, 5.4, dz + 40], 0.7, 7.5, '#a9c4dc', 0.2); }
     this.wild(dx, dz);
+    // lume aceso junto às arcadas, dos dois lados do Arco
+    braziers(this, [dx - 13, dx + 13, dx - 30, dx + 30].map((x) => [x, Math.max(y(x, dz + 9), this.water) - 0.02, dz + 9]), 130, 34);
     this.street(dx, dz);
     this.key = new THREE.Group();
     this.box('latao', 0, 0, 0, 0.05, 0.02, 0.2, 0, null, this.key); this.add('latao', new THREE.TorusGeometry(0.06, 0.014, 6, 14).rotateX(Math.PI / 2).translate(0, 0.01, -0.14), null, this.key);

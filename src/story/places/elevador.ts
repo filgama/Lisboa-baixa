@@ -218,7 +218,7 @@ export class Elevador extends Place {
     this.box('madeira', 0, LANDING + 3, 4.5, 6.4, 0.12, 4.4);
     // cidade às escuras em volta
     const base = -0.2;
-    if (c.data) { const q = new THREE.Group(); q.position.set(0, base - 7.5, -3.6); this.world.add(q); const town = city(this, -206.3, -124, c.soft ? 80 : 130, { parent: q, follow: false, reach: c.soft ? 0 : 40 }); carve(town, [{ min: [-3.7, -60, -3.7], max: [3.7, 90, 3.7] }]); }
+    if (c.data) { const q = new THREE.Group(); q.position.set(0, base - 7.5, -3.6); this.world.add(q); const town = city(this, -206.3, -124, c.soft ? 80 : 130, { skyline: true, parent: q, follow: false, reach: c.soft ? 0 : 40 }); carve(town, [{ min: [-3.7, -60, -3.7], max: [3.7, 90, 3.7] }]); }
     const flash = nightSky(this);
     rain(this, 3200, [[-1.86, -0.3, -2.25], [1.86, 2.85, 2.2]]);
     this.hemi('#6b8088', '#26221a', 0.75);

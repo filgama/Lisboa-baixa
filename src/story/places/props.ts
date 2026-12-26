@@ -83,7 +83,7 @@ export function wreck(p: Place, x: number, y: number, z: number, ry: number, i: 
 }
 export function rubble(p: Place, x: number, y: number, z: number, r: number, n = 16, s = 'estuque' as Parameters<Place['add']>[0]): void {
   const R = seeded(Math.round(x * 71 + z * 37));
-  for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r, k = 0.08 + R() * 0.24; p.add(s, new THREE.BoxGeometry(k, k * 0.7, k * 1.2).rotateX(R() * 3).rotateY(R() * 3).translate(x + Math.cos(a) * q, y + k * 0.25, z + Math.sin(a) * q), null); }
+  for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r, k = 0.08 + R() * 0.24; p.add(s, sett(R, k).rotateX(R() * 3).rotateY(R() * 3).translate(x + Math.cos(a) * q, y + k * 0.25, z + Math.sin(a) * q), null); }
 }
 
 /** cópias de um adereço; cada uma leva posição, rotação e escala */

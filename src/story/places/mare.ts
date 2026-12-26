@@ -3,6 +3,7 @@
  * Formas adaptadas do TreeGen (https://github.com/SamG-Coder/treegen-native), MIT, © 2026 SamG-Coder e colaboradores.
  */
 import * as THREE from 'three';
+import { BUMP_GLSL } from '../../ue5/render/shade';
 import type { Place } from '../place';
 import { seeded } from '../place';
 
@@ -27,10 +28,30 @@ class Shape {
 }
 const cache = new Map<string, THREE.BufferGeometry>();
 const once = (k: string, f: () => THREE.BufferGeometry) => { let g = cache.get(k); if (!g) { g = f(); g.userData.keep = true; cache.set(k, g); } return g; };
+/** casca de perto: fibra, poros e lodo calculados no fragmento, com brilho só onde está molhada */
+function grit(m: THREE.MeshStandardMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying vec3 vGp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader = `varying vec3 vGp;float gGrit=0.,gWet=0.;
+      float gh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+      float gn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      ${BUMP_GLSL}
+      ` + s.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {vec3 q=vGp;q+=.12*vec3(gn(q*5.),gn(q*5.+9.),gn(q*5.+17.));
+        float crack=pow(1.-abs(gn(q*vec3(15.,15.,15.))*2.-1.),4.),fibre=gn(q*vec3(38.,60.,38.)),pore=gn(q*110.);
+        gGrit=(gn(q*9.)*.012-crack*.011+fibre*.005+pore*.0022)*smoothstep(16.,3.,length(vViewPosition));
+        float moss=smoothstep(.52,.75,gn(q*2.3)*.7+gn(q*8.)*.3);gWet=smoothstep(.45,.7,gn(q*1.7+4.));
+        diffuseColor.rgb*=(.55+.75*fibre)*(1.-.62*crack);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.028,.04,.014)*(.6+fibre),moss*.7);}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.95,.42,gWet);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=relief(normal,vViewPosition,gGrit);');
+  };
+  m.customProgramCacheKey = () => 'casca1';
+}
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 function mat(k: 'casca' | 'concha' | 'alga'): THREE.MeshStandardMaterial {
   let m = mats.get(k);
-  if (!m) { m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: k === 'casca' ? 0.86 : k === 'alga' ? 0.42 : 0.55, color: k === 'concha' ? '#cfc6b0' : '#ffffff' }); m.userData.keep = true; mats.set(k, m); }
+  if (!m) { m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: k === 'casca' ? 0.86 : k === 'alga' ? 0.42 : 0.55, color: k === 'concha' ? '#cfc6b0' : '#ffffff' }); if (k === 'casca') grit(m); m.userData.keep = true; mats.set(k, m); }
   return m;
 }
 
@@ -52,9 +73,9 @@ const barnacles = (k: number) => once(`craca${k}`, () => {
 });
 /** mexilhões cerrados: o bico na pedra, a ponta redonda para fora */
 const mussels = (k: number) => once(`mex${k}`, () => {
-  const s = new Shape(), R = seeded(70 + k), base = C('#39414f'), edge = C('#8f94a6');
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.39996 + k, q = Math.sqrt((i + 0.3) / 26), tilt = 0.45 + 0.55 * R() + 0.3 * (1 - q), dir = a + (R() - 0.5) * 2, size = 0.062 + R() * 0.035;
+  const s = new Shape(), R = seeded(70 + k), base = C('#4b5563'), edge = C('#b4b5b4');
+  for (let i = 0; i < 44; i++) {
+    const a = i * 2.39996 + k, q = Math.sqrt((i + 0.3) / 44) * (0.82 + 0.36 * R()), tilt = 0.6 + 0.6 * R() + 0.3 * (1 - q), dir = a + (R() - 0.5) * 2, size = 0.045 + R() * 0.035;
     const ax = V(Math.sin(dir) * Math.cos(tilt), Math.sin(tilt), Math.cos(dir) * Math.cos(tilt)), flat = V(0, 1, 0).cross(ax).normalize(), sp = R() * Math.PI, wide = flat.clone().multiplyScalar(Math.cos(sp)).addScaledVector(ax.clone().cross(flat), Math.sin(sp)), thick = ax.clone().cross(wide), foot = V(Math.sin(a) * 0.17 * q, -0.012, Math.cos(a) * 0.17 * q);
     s.patch(8, 12, (u, v) => {
       const w = u * TAU, t = 1 - (1 - v) ** 2.2, body = t ** 0.52 * Math.sqrt(Math.max(0, 1 - t ** 5)), x = Math.cos(w), y = Math.sign(Math.sin(w)) * Math.abs(Math.sin(w)) ** 0.8, g = 0.5 + 0.5 * Math.sin(40 * t);

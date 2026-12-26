@@ -1,5 +1,6 @@
 /** Rua do Ouro às 03:47: a frente do rio sobe a rua com um elétrico a boiar. */
 import * as THREE from 'three';
+import { braziers } from './lume';
 import { carve, city, nightSky, rain, type City } from '../city';
 import { drawn } from '../textures';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
@@ -48,6 +49,8 @@ export class Rua extends Place {
     for (let i = 0; i < 5; i++) { const z = 96 - i * 44, a = (R() - 0.5) * 6; this.bar('ferro', [-5, y(-5, z) + 5.6, z], [a, y(a, z - 5) + 0.05, z - 5], 0.02, '#4a4f4c'); this.bar('ferro', [a, y(a, z - 5) + 0.05, z - 5], [a + 1.4, y(a, z - 9) + 0.05, z - 9], 0.02, '#4a4f4c'); }
     const stone = this.paint('#16181a', 0.6), pale = this.paint('#c6bfac', 0.7);
     for (let i = 0; i < 6; i++) { const z = 90 - i * 36; for (let n = 0; n < 40; n++) { const t = n / 40, x = (t < 0.6 ? (n % 2 ? 0.12 : -0.12) : (n % 2 ? 1 : -1) * (1 - t) * 2), q = z + 1.6 - t * 3.4; this.box(n % 7 === 6 ? pale : stone, x + (R() - 0.5) * 0.1, y(x, q) + 0.002, q, 0.12, 0.035, 0.12, R() * 3); } }
+    // quem ficou acendeu lume: é a única luz quente da rua
+    braziers(this, ([[-4.6, 84], [4.5, 63], [-4.6, 36], [4.4, 14], [-4.5, -20], [4.5, -52], [-4.5, -76]] as const).map(([x, z]) => [x, y(x, z), z]), 70, 24);
     // esplanadas, papéis, candeeiros e as barreiras do último dia; ao fundo ainda pisca um farolim
     for (const [i, [x, z]] of ([[4.1, 107], [-4.2, 99], [4.3, 78], [-4.3, 50], [4.2, 26], [-4.1, -4], [4.3, -48], [-4.2, -58], [4.2, -98]] as const).entries()) { terrace(this, x, y(x, z), z, i); if (i % 2) terrace(this, x * 0.97, y(x, z - 2.1), z - 2.1, i + 3); }
     for (const z of [104, 70, 34, -2, -42, -86]) { papers(this, 0, y(0, z) + 0.012, z, 8, 6, 9, Math.round(z + 200)); cobbles(this, z % 3 ? 2.8 : -3, y(2.8, z - 6), z - 6, 1.1, 16); }

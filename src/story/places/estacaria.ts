@@ -32,7 +32,7 @@ export class Estacaria extends Place {
       const x = i * 1.9 + (k % 2 ? 0.95 : 0) + (R() - 0.5) * 0.3, z = k * 1.75 + (R() - 0.5) * 0.3, inside = Math.abs(x) < 13.5 && z > -21 && z < 19.5;
       if (inside && (this.lane(x, z) || R() < 0.2)) continue;
       const r = 0.14 + R() * 0.07, lean = (R() - 0.5) * 0.12, rot = R() < 0.14;
-      this.bar(rot ? 'fungo' : 'madeira', [x, -0.2, z], [x + lean, 3, z + (R() - 0.5) * 0.12], r, rot ? '#8a5a34' : ['#5a4129', '#6b4e31', '#4a3622'][Math.floor(R() * 3)]);
+      this.bar('madeira', [x, -0.2, z], [x + lean, 3, z + (R() - 0.5) * 0.12], r, rot ? '#3f3a2a' : ['#5a4129', '#6b4e31', '#4a3622'][Math.floor(R() * 3)]);
       if (rot) this.growth(x, 0.9 + R(), z, 0.24, 8, i + k);
       if (inside) this.round(x, z, r + 0.02);
     }

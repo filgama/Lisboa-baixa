@@ -1,5 +1,6 @@
 /** Telhados da Baixa: águas de telha, paredes corta-fogo e tábuas entre prédios, com a rua lá em baixo. */
 import * as THREE from 'three';
+import { braziers } from './lume';
 import { nightSky, rain } from '../city';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
@@ -16,7 +17,7 @@ export class Telhados extends Place {
   constructor(c: PlaceCtx) {
     super(c);
     this.startWeapons = ['pistol', 'axe', 'shotgun'];
-    this.fog = ['#1a2523', 0.013];
+    this.fog = ['#22302d', 0.012];
     this.far = 600;
     this.ambient = 0.35;
     this.view = { arm: 2.3, height: 1.68, shoulder: 0.6, fov: 60, ceiling: 9 };
@@ -47,13 +48,22 @@ export class Telhados extends Place {
     this.gate('roupa', null);
     this.solid('madeira', 1.4, 0.7, -14.4, 1, 1.3, 0.9, 0, '#8f9a88'); this.box('telha', 1.4, 2, -14.4, 1.3, 0.1, 1.2);
     for (const k of [0, 1]) { const g = new THREE.BoxGeometry(1.5, 0.05, 1).rotateX(-0.5).translate(-4.4, 1.9, -14 - k * 1.3); this.add(this.paint('#121c30', 0.12, 0.4), g); }
+    // lume de quem subiu para fugir à água: abrigo de lona, caldeiro, garrafões, cadeira
+    braziers(this, [[1.2, 0, -5.9], [3.3, 0.7, -19.2], [-3.4, 0, -36.6]], 40, 15);
+    { const tarp = new THREE.PlaneGeometry(3, 2.6, 18, 14), q = tarp.attributes.position; for (let i = 0; i < q.count; i++) { const a = q.getX(i) / 1.5, b = q.getY(i) / 1.3; q.setZ(i, -0.22 * (1 - a * a) * (1 - b * b) + Math.sin(a * 7 + b * 3) * 0.02 + Math.sin(b * 9) * 0.015); } tarp.computeVertexNormals();
+      const m = this.paint('#3c5a78', 0.55); this.add(m, tarp.rotateX(-Math.PI / 2).rotateZ(-0.32).translate(-4.9, 2.5, -19.8)); for (const [x, z] of [[-6.3, -21], [-6.3, -18.6], [-3.5, -21], [-3.5, -18.6]]) this.bar('madeira', [x, 0.7, z], [x, x < -5 ? 2.98 : 2.02, z], 0.035, '#7d6648');
+      this.box('pano', -5, 0.7, -20, 1.9, 0.12, 0.8, 0.1, '#6d7466'); this.box('pano', -5.6, 0.82, -20, 0.5, 0.1, 0.6, 0.2, '#8d8a78'); for (const [x, z] of [[-3.9, -20.6], [-3.75, -20.3], [-4.05, -20.25]]) { this.cyl(this.paint('#7fa3ab', 0.15), x, 0.7, z, 0.1, 0.3, null, 18); this.cyl(this.paint('#29508a', 0.4), x, 1, z, 0.035, 0.05, null, 12); } this.block(-5, -19.8, 2.6, 2.2); }
+    // vasos secos, antenas parabólicas, escada tombada
+    for (const [x, y, z, r] of [[-3.1, 0, 5.4, 0.17], [-2.7, 0, 5.6, 0.12], [2.2, 0, -5.9, 0.15], [4.7, 0.7, -22.9, 0.16], [2.6, 0, -28, 0.14]]) { this.add('tijolo', new THREE.CylinderGeometry(r, r * 0.7, r * 1.7, 20).translate(x, y + r * 0.85, z), '#b5714a'); this.add('tijolo', new THREE.TorusGeometry(r, 0.018, 6, 20).rotateX(Math.PI / 2).translate(x, y + r * 1.7, z), '#b5714a'); for (let k = 0; k < 7; k++) this.bar('madeira', [x, y + r * 1.6, z], [x + Math.sin(k * 2.4) * r * 1.7, y + r * (2.6 + (k % 3) * 0.8), z + Math.cos(k * 2.4) * r * 1.7], 0.005, '#6b5a35'); }
+    for (const [x, y, z, a] of [[3.6, 0.65, -4.2, 0.6], [-6.2, 1.5, -13, 2.4]]) { const d = new THREE.SphereGeometry(0.42, 28, 10, 0, 6.283, 0, 0.75).rotateX(-Math.PI / 2 - 0.5).rotateY(a); this.add(this.paint('#9ea39c', 0.5, 0.2), d.translate(x, y + 0.7, z)); this.bar('ferro', [x, y, z], [x, y + 0.9, z], 0.025, '#6d726c'); }
+    for (const s of [-0.17, 0.17]) this.bar('madeira', [-4 + s, 0.05, -29], [-2.6 + s, 0.05, -31.6], 0.028, '#8d7350'); for (let k = 0; k < 8; k++) this.bar('madeira', [-4.17 + k * 0.175 + 0.09, 0.06, -29.2 - k * 0.325], [-3.83 + k * 0.175 + 0.09, 0.06, -29.2 - k * 0.325], 0.016, '#8d7350');
     crate(this, -1.4, 0, 3, 0.7, 0.3); crate(this, 1.6, 0.7, -21, 0.7, 0.8);
     this.solid('estuque', 1, 0, -38, 4, 0.95, 0.35, 0, '#d8ccb0');
     this.chalk('seta', -4.2, 2, -10.18, 0, 0.7); this.chalk('circulo', 4.6, 1.6, -26.7, 0, 0.6);
     this.town();
     const flash = nightSky(this, { hor: '#33423f', k: 1.3 });
     rain(this, 4200);
-    this.hemi('#7d9694', '#24302c', 0.75);
+    this.hemi('#7d9694', '#24302c', 1.05);
     this.lamp(1, STREET + 5, -62, '#ffb25e', 420, 46); this.lamp(0.9, 1.75, -11.4, '#ffb161', 7, 9); lantern(this, 0.9, 1.4, -11.4); this.solid('madeira', 0.9, 0.7, -11.4, 0.5, 0.7, 0.45, 0.2, '#7a5f42');
     this.lightning([0.6, 0.6, -0.6], 3, 8, flash);
     this.root.add(this.runner);

@@ -48,12 +48,12 @@ export class Cais extends Place {
       for (let i = 0, cx = 0, cz = 0; i < 300; i++) {
         // em colónias, no espelho e na quina dos degraus, e cada uma à sua altura da maré
         if (i % 9 === 0) { cx = (R() < 0.5 ? -1 : 1) * (8 - R() * R() * 8); cz = 8 + R() * 11; }
-        const z = Math.max(5.6, cz + (R() - 0.5) * 1.5), x = Math.max(-8.2, Math.min(8.2, cx + (R() - 0.5) * 1.7)), edge = R() < 0.62, k = Math.floor((z - 5) / 0.7), zz = edge ? 5 + (k + 1) * 0.7 - 0.02 : z, y = this.floor(x, edge ? zz - 0.05 : z); if (y > 1.7) continue;
-        const kind = y > 1.4 ? 'craca' : R() < 0.5 ? 'mexilhao' : R() < 0.8 ? 'craca' : 'sargaco';
+        const z = Math.max(5.6, cz + (R() - 0.5) * 1.5), x = Math.max(-8.2, Math.min(8.2, cx + (R() - 0.5) * 1.7)), edge = R() < 0.62, k = Math.floor((z - 5) / 0.7), zz = edge ? 5 + (k + 1) * 0.7 - 0.02 : z, y = this.floor(x, edge ? zz - 0.05 : z); if (y > 1.05) continue;
+        const kind = y > 0.7 ? 'craca' : R() < 0.5 ? 'mexilhao' : R() < 0.8 ? 'craca' : 'sargaco';
         list[kind].push([x, edge ? y - R() * 0.14 : y, zz + (edge ? 0.02 : 0), edge ? Math.PI / 2 : 0, edge ? 0 : R() * 6.28, (kind === 'sargaco' ? 0.3 : 0.5) + R() * (kind === 'sargaco' ? 0.35 : 0.7)]);
       }
       for (let i = 0; i < 9; i++) list.sargaco.push([(R() - 0.5) * 16, this.floor(0, 11.6 + R() * 0.6) + 0.02, 11.4 + R() * 0.9, 0, R() * 6.28, 0.35 + R() * 0.5]); // o que a última vaga deixou
-      for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const a = R() * 6.28, h = R() * 1.5; list[h > 0.9 ? 'craca' : 'mexilhao'].push([s * 6.2 + Math.sin(a) * 0.55, this.floor(6.2, 13.6) + 0.75 + h, 13.6 + Math.cos(a) * 0.55, Math.PI / 2, a, 0.6 + R() * 0.5]); }
+      for (const s of [-1, 1]) for (let i = 0; i < 30; i++) { const a = R() * 6.28, h = R() * R() * 1.4; list[h > 0.9 ? 'craca' : 'mexilhao'].push([s * 6.2 + Math.sin(a) * 0.55, this.floor(6.2, 13.6) + 0.75 + h, 13.6 + Math.cos(a) * 0.55, Math.PI / 2, a, 0.45 + R() * 0.4]); }
       for (const k of ['craca', 'mexilhao', 'sargaco'] as const) shore(this, k, list[k]);
     }
     // argolas
@@ -87,7 +87,7 @@ export class Cais extends Place {
     this.boat.add(launch(this));
     this.boat.rotation.y = Math.PI;
     this.boat.position.set(0.4, 0.1, 22.4); this.world.add(this.boat);
-    if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { parent: q, ground: false, landmarks: true, follow: false, reach: 0 }); }
+    if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { skyline: true, parent: q, ground: false, landmarks: true, follow: false, reach: 0 }); }
     const flash = nightSky(this, { k: 1.25 });
     rain(this, 3600);
     this.hemi('#6f8a94', '#1a211f', 0.85);
