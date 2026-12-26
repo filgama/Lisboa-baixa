@@ -559,7 +559,7 @@ export function buildSurvivorCharacterRig(
 
   // Volumetric Flashlight Scattering Cone
   const beamLen = 11.5;
-  const beamGeo = new THREE.ConeGeometry(1.0, beamLen, 28, 1, true);
+  const beamGeo = new THREE.ConeGeometry(1.0, beamLen, 28, 1);
   beamGeo.translate(0, -beamLen / 2, 0);
   beamGeo.rotateX(-Math.PI / 2);
 
@@ -601,25 +601,25 @@ export function buildSurvivorCharacterRig(
         float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0;
         // só o troço do olhar que está dentro do cone: entra pela casca, pela boca, ou já lá está
         vec3 d = vP - vEye;
-        float A = dot(d.xy, d.xy) - d.z * d.z / (LEN * LEN), C = dot(vEye.xy, vEye.xy) - vEye.z * vEye.z / (LEN * LEN);
-        float t0 = 0.0;
-        if (C > 0.0 || vEye.z < 0.0 || vEye.z > LEN) {
-          float s = abs(A) > 1e-7 ? C / A : -1.0;
-          if (s > 0.0 && s < 1.0 && vEye.z + d.z * s > 0.0 && vEye.z + d.z * s < LEN) t0 = s;
-          else if (abs(d.z) > 1e-5) t0 = clamp((LEN - vEye.z) / d.z, 0.0, 1.0);
-          if (t0 >= 1.0) t0 = 0.0;
-        }
+        float A = dot(d.xy, d.xy) - d.z * d.z / (LEN * LEN), H = dot(vEye.xy, d.xy) - vEye.z * d.z / (LEN * LEN), C = dot(vEye.xy, vEye.xy) - vEye.z * vEye.z / (LEN * LEN);
+        float t0 = 0.0, disc = H * H - A * C;
+        // a atravessar o cone de lado há duas raízes e entra-se pela primeira; ao longo dele já se vem de dentro
+        if (A > 1e-6 && disc > 0.0) t0 = (-H - sqrt(disc)) / A;
+        if (d.z < -1e-5) t0 = max(t0, (LEN - vEye.z) / d.z);
+        t0 = clamp(t0, 0.0, 1.0);
         for (int i = 0; i < 14; i++) {
           vec3 q = vEye + d * mix(t0, 1.0, (float(i) + n) / 14.0);
           float z = q.z / LEN;
           if (z <= 0.0) continue;
           float r = length(q.xy) / max(z, 0.02);
           float mist = 0.8 + 0.2 * sin(q.x * 2.3 + q.z * 0.8 + uTime * 0.7) * cos(q.y * 3.1 - uTime * 0.5);
-          sum += exp(-r * r * 4.5) / (0.05 + z * 1.6) * (1.0 - z) * mist * (1.0 - smoothstep(uReach * 0.8, uReach, q.z));
+          sum += exp(-r * r * 4.5) / (0.16 + z * 1.6) * smoothstep(0.015, 0.2, z) * (1.0 - z) * mist * (1.0 - smoothstep(uReach * 0.8, uReach, q.z));
         }
-        // o nevoeiro espalha para a frente e para trás, pouco para o lado
-        float along = abs(normalize(d).z), phase = 0.16 + 0.84 * along * along * along;
+        // junto à lente o corpo taparia o feixe, e aqui não há profundidade para o saber: começa a ver-se mais adiante
+        // ao longo do eixo o olhar soma metros de feixe: compensa-se, para nunca tapar o alvo
+        float along = abs(normalize(d).z), phase = mix(0.3, 0.05, along * along * along);
         float a = sum / 14.0 * min(length(d) * (1.0 - t0), LEN) * phase * uIntensity * uFogFactor;
+        a /= 1.0 + 3.0 * a;
         gl_FragColor = vec4(uColor * a, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
