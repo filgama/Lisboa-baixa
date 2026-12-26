@@ -93,7 +93,7 @@ async function start() {
 
   let prev = performance.now(), tick = 0, slow = 0, frames = 0, name = ''; const v = new THREE.Vector3();
   function frame(now) {
-    const real = (now - prev) / 1000, dt = Math.min(.05, real); prev = now; tick += dt; frames++;
+    const real = (now - prev) / 1000, dt = Math.max(0, Math.min(.05, real)); prev = now; tick += dt; frames++;
     P.update(dt); water(still ? 0 : dt); if (!still) { life.update(dt, P); sky.U.t.value += dt; } marcos(P.x, P.z, P.fly ? 3 : 1); city.update(P.x, P.z, P.fly ? QUAL[q].r * .6 : QUAL[q].r);
     const t = SH * 2 / QUAL[q].sh * 8; v.set(Math.round((P.x - Math.sin(P.yaw) * 45) / t) * t, H(P.x, P.z), Math.round((P.z - Math.cos(P.yaw) * 45) / t) * t); sun.target.position.copy(v); sun.position.copy(v).addScaledVector(dir, 260);
     if (tick > .2 || frames < 3) {

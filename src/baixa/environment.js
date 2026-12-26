@@ -93,7 +93,7 @@ const kept = {};
 export function buildGround(data, H, scene, wet = null) {
   const [mA, mB] = kept.masks ??= masks(data), step = 5, nx = 236, nz = 260, P = [], N = [];
   const gx0 = data.grid.x, gz0 = data.grid.z;
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = gx0 + i * step, z = gz0 + j * step; P.push(x, H(x, z), z); const a = H(x + 3, z) - H(x - 3, z), b = H(x, z + 3) - H(x, z - 3), l = Math.hypot(a, 6, b); N.push(-a / l, 6 / l, -b / l); }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = gx0 + i * step, z = gz0 + j * step; const sr = (x - 78) * .295 + (z - 478) * .955, lr = Math.abs((x - 78) * .955 - (z - 478) * .295); P.push(x, H(x, z) - (sr > 0 && lr < 19 ? .45 : 0), z); const a = H(x + 3, z) - H(x - 3, z), b = H(x, z + 3) - H(x, z - 3), l = Math.hypot(a, 6, b); N.push(-a / l, 6 / l, -b / l); }
   // em talhões: só se desenham os que estão à vista, cada um com o pormenor da sua distância
   const tiles = [], TX = 47, TZ = 52;
   for (let tz = 0; tz < nz - 1; tz += TZ) for (let tx = 0; tx < nx - 1; tx += TX) {

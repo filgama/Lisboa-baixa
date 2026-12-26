@@ -52,9 +52,23 @@ export function buildLandmarks(data, H, scene, colliders, art = () => null) {
   longe(rossio, 300); longe(justa, 430); longe(teatro, 320); longe(estacao, 260);
   group(-55.9, -287.5, S, [[lioz, [boxAt(0, .3, 0, 8, .6, 9), boxAt(0, 2.6, 0, 3.4, 4.4, 5.6), boxAt(0, 5, 0, 3.9, .5, 6)]], [bronze, art('rei') ? [carve('rei', 1.05, 0, 5.2, 0)] : rider().map(g => g.scale(.95, .95, .95).translate(0, 5.2, 0))]]); block(-55.9, -287.5, S, 8, 9);
 
-  { // Cais das Colunas
-    const P = []; for (const p of data.pillars) if (p[1] > 500 && p[1] < 520) P.push(cyl(p[0], -1.5, p[1], 1, 1, 2.2, 14), cyl(p[0], .5, p[1], .62, .54, 5.2, 16), cyl(p[0], 5.7, p[1], .75, .75, .4, 16), ball(p[0], 6.6, p[1], .62));
-    group(0, 0, 0, [[lioz, P]], 0); const st = []; for (let i = 0; i < 14; i++) st.push(boxAt(0, -.2, i * 2.2, 26, .5, .5)); const g = group(80, 484, S, [[lioz, st.map((q, i) => q.translate(0, H(80 + .295 * i * 2.2, 484 + .955 * i * 2.2) - 0, 0))]], 0);
+  { // Cais das Colunas: escadaria de lioz a toda a largura, a descer até à maré entre as duas colunas
+    const N = 18, D = 34 / N, at = (s, l) => [78 + .295 * s + .955 * l, 478 + .955 * s - .295 * l], L = data.land;
+    const dry = (x, z) => { let c = false; for (let i = 0, j = L.length - 2; i < L.length; j = i, i += 2) if (L[i + 1] > z !== L[j + 1] > z && x < (L[j] - L[i]) * (z - L[i + 1]) / (L[j + 1] - L[i + 1]) + L[i]) c = !c; return c; };
+    // largura de cada degrau, medida na linha da margem
+    const span = s => { let a = null, b = null; for (let l = -17.5; l <= 17.6; l += .25) if (dry(...at(s, l))) { a ??= l; b = l; } return a === null ? null : [a - .3, b + .3]; };
+    const lodo = ashlar(std('#6d6f54', { roughness: .7 }), 2.4, D / 2, true), seco = [], verde = [], guarda = [], col = [];
+    for (let i = -1; i < N; i++) {
+      const s0 = i * D, u = span(Math.max(.1, s0)), v = span(s0 + D), w = u && v ? [Math.max(u[0], v[0]), Math.min(u[1], v[1])] : u || v; if (!w) continue;
+      const m = s0 + D / 2, y = i < 0 ? 3.46 : H(...at(m, Math.max(w[0], Math.min(w[1], 0)))) + .02, W = w[1] - w[0];
+      // o cobertor sai dois dedos do espelho: é essa sombra que desenha o degrau
+      const lista = y < .95 ? verde : seco; for (const g of [new THREE.BoxGeometry(W, .1, D + .06).translate(0, y - .05, .03), new THREE.BoxGeometry(W, 1.1, D).translate(0, y - .65, 0)]) lista.push(g.translate((w[0] + w[1]) / 2, 0, m));
+    }
+    // guardas baixas a seguir a margem e, a poente, o muro que segura o terrapleno
+    for (let i = 0; i < L.length; i += 2) { const p = [L[i], L[i + 1]], q = [L[(i + 2) % L.length], L[(i + 3) % L.length]], f = ([x, z]) => [(x - 78) * .295 + (z - 478) * .955, (x - 78) * .955 - (z - 478) * .295], [s0, l0] = f(p), [s1, l1] = f(q); if (Math.min(s0, s1) < 1 || Math.max(s0, s1) > 36 || Math.max(Math.abs(l0), Math.abs(l1)) > 19) continue; if (Math.min(s0, s1) > 33.5) continue; const ln = Math.hypot(q[0] - p[0], q[1] - p[1]), ya = H(...p), yb = H(...q), g = new THREE.BoxGeometry(ln + .5, 1.3, .6), c = new THREE.BoxGeometry(ln + .56, .14, .74).translate(0, .7, 0); guarda.push(new THREE.BoxGeometry(ln + .5, Math.min(ya, yb) + 1.4, .62).rotateY(Math.atan2(-(q[1] - p[1]), q[0] - p[0])).translate((p[0] + q[0]) / 2, (Math.min(ya, yb) - 1) / 2, (p[1] + q[1]) / 2)); for (const k of [g, c]) guarda.push(k.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.atan2(yb - ya, ln))).rotateY(Math.atan2(-(q[1] - p[1]), q[0] - p[0])).translate((p[0] + q[0]) / 2, (ya + yb) / 2, (p[1] + q[1]) / 2)); }
+    { let fim = 0; while (fim < 30 && dry(...at(fim, -17.8))) fim += .5; if (fim > 1) { const [x, z] = at(fim / 2, -17.9); guarda.push(new THREE.BoxGeometry(.7, 4, fim + .6).rotateY(S).translate(x, 1.95, z), new THREE.BoxGeometry(.86, .16, fim + .7).rotateY(S).translate(x, 4, z)); } }
+    for (const p of data.pillars) if (p[1] > 500 && p[1] < 520) { const [x, z] = p; col.push(boxAt(x, .1, z, 2.3, 2.4, 2.3).translate(-x, 0, -z).rotateY(S).translate(x, 0, z), cyl(x, 1.3, z, .92, .8, .3, 24)); for (let i = 0; i < 5; i++) col.push(cyl(x, 1.6 + i * 1.02, z, .66 - i * .015, .65 - i * .015, 1.0, 24), cyl(x, 2.6 + i * 1.02, z, .62 - i * .015, .62 - i * .015, .02, 24)); col.push(cyl(x, 6.7, z, .6, .84, .22, 24), boxAt(x, 7.02, z, 1.7, .22, 1.7).translate(-x, 0, -z).rotateY(S).translate(x, 0, z), cyl(x, 7.13, z, .5, .36, .3, 20), ball(x, 7.95, z, .56)); }
+    group(78, 478, S, [[ashlar(std('#c9bea8'), 2.4, D / 2, true), seco], [lodo, verde]], 0); group(0, 0, 0, [[lioz, [...guarda, ...col]]], 0);
   }
   { // Castelo de São Jorge, silhueta na colina
     const c = std('#b9a684', { roughness: 1 }), P = [], pts = [[262, -372], [300, -385], [338, -362], [345, -318], [318, -285], [276, -300], [255, -335]];

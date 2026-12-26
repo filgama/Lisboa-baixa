@@ -251,12 +251,12 @@ export function glassMaterial(shop, atlas, whole = false) {
 export function ashlar(mat, bw = 1.2, bh = .6, old = false) {
   mat.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAp,vAn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAp=position;vAn=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAp,vAn;${HASH}`).replace('#include <color_fragment>', `{vec3 n=abs(normalize(vAn));vec2 q=n.x>.995?vAp.zy:n.z>.995?vAp.xy:vec2(1e5);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAp,vAn;${HASH}`).replace('#include <color_fragment>', `{vec3 n=abs(normalize(vAn));vec2 q=n.x>.995?vAp.zy:n.z>.995?vAp.xy:${old ? 'n.y>.995?vAp.xz:' : ''}vec2(1e5);
       if(q.x<9e4){vec2 c=q/vec2(${glf(bw)},${glf(bh)});float row=floor(c.y);c.x+=mod(row,2.)*.5+vh(vec2(row,3.))*.12;vec2 id=floor(c),f=(fract(c)-.5)*vec2(${glf(bw)},${glf(bh)});vec2 e=vec2(${glf(bw / 2)},${glf(bh / 2)})-abs(f);
         float w=fwidth(q.x)+fwidth(q.y),m=min(e.x,e.y),chip=.004+.02*pow(vn(q*7.),5.);diffuseColor.rgb*=${old ? '.95+.09' : '.86+.24'}*vh(id);diffuseColor.rgb*=mix(1.,mix(${old ? '.72' : '.42'},1.,smoothstep(chip*.6,chip*.6+.005+w*.5,m)),smoothstep(.12,.02,w));}
       // veios e fósseis do lioz
       vec2 v=q.x<9e4?q:vAp.xz;float a=vn(v*3.+vn(v*1.3)*4.);diffuseColor.rgb*=.9+.14*a;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.93,.82),smoothstep(.55,.8,vn(v*.8+9.))${old ? '*.4' : ''});
-      ${old ? `float up=vAn.y/length(vAn),hh=vAp.x+vAp.z*1.1,run=vn(vec2(hh*2.3,vAp.y*.13))*.6+vn(vec2(hh*7.,vAp.y*.35))*.4,sp=vn(vec2(hh*1.1,vAp.y*1.1))*.5+vn(vec2(hh*5.,vAp.y*5.))*.3+vn(vec2(hh*19.,vAp.y*19.))*.2;
+      ${old ? `float up=vAn.y/length(vAn),hh=vAp.x+vAp.z*1.1,chao=smoothstep(.5,.9,up),run=vn(vec2(hh*2.3,vAp.y*.13))*.6+vn(vec2(hh*7.,vAp.y*.35))*.4,sv=vAp.y;vec2 sq=mix(vec2(hh,sv),vAp.xz,step(.7,up));float sp=vn(sq*1.1)*.5+vn(sq*5.)*.3+vn(sq*19.)*.2;run*=1.-chao;
       float gr=smoothstep(.48,.78,run*.7+sp*.35)*.55+smoothstep(.1,-.6,up)*.5+smoothstep(.5,.95,up)*smoothstep(.35,.6,sp)*.45;diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.39,.35),clamp(gr,0.,.85));` : ''}}`);
   };
   mat.userData.pedra = true; mat.customProgramCacheKey = () => `silhar${bw}x${bh}${old}`; return mat;
