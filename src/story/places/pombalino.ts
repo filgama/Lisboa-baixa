@@ -1,4 +1,5 @@
 /** Dois prédios pombalinos atravessados por dentro: a gaiola de madeira vê-se onde o estuque caiu. */
+import { cabinet, chair, table } from './moveis';
 import * as THREE from 'three';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
@@ -82,14 +83,14 @@ export class Pombalino extends Place {
   private tried = 0;
   private life(): void {
     // mesa posta
-    this.solid('madeira', 1.4, 0, 6, 1.7, 0.76, 1.1, 0.05, '#9a6f45');
+    table(this, 1.4, 0, 6, 1.7, 0.76, 1.1, 0.05, '#7d5836');
     this.box('pano', 1.4, 0.76, 6, 1.5, 0.015, 1, 0.05, '#d8d3c0');
     const china = this.paint('#e4e0d4', 0.25);
     for (const [a, b] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) { this.cyl(china, 1.4 + a, 0.78, 6 + b, 0.13, 0.015, null, 18, 0.15); this.cyl(china, 1.4 + a * 0.55, 0.78, 6 + b * 0.6, 0.035, 0.12, null, 10); }
     this.cyl('latao', 1.4, 0.78, 6, 0.09, 0.16, null, 14);
-    for (const [a, b, r] of [[-1.2, 0, 1.57], [1.2, 0.2, -1.4]]) { this.box('madeira', 1.4 + a, 0.42, 6 + b, 0.42, 0.05, 0.42, r); this.box('madeira', 1.4 + a * 1.17, 0.45, 6 + b, 0.05, 0.55, 0.42, 0); for (const q of [-0.18, 0.18]) for (const v of [-0.18, 0.18]) this.box('madeira', 1.4 + a + q, 0, 6 + b + v, 0.04, 0.42, 0.04); }
+    chair(this, 0.2, 0, 6, Math.PI / 2 - 0.1); chair(this, 2.62, 0, 6.2, -Math.PI / 2 + 0.2); chair(this, 1.1, 0, 7.15, Math.PI + 0.25); chair(this, 1.9, 0, 4.5, 0.6, '#6d4a2e', true);
     // televisão sem emissão
-    this.solid('madeira', -4.2, UP, -12.4, 0.6, 0.6, 1.3, 0, '#6d4a2b');
+    cabinet(this, -4.2, UP, -12.4, 1.3, 0.6, 0.6, Math.PI / 2, '#5d4028');
     this.box(this.paint('#26221c', 0.5), -4.2, UP + 0.6, -12.4, 0.5, 0.52, 0.66);
     const tv = this.decal(drawn(128, 96, (g, w, h) => { const im = g.createImageData(w, h), R = seeded(3); for (let i = 0; i < w * h; i++) { const v = 60 + R() * 180; im.data.set([v, v, v * 1.05, 255], i * 4); } g.putImageData(im, 0, 0); }), -3.94, UP + 0.87, -12.4, 0.54, 0.4, Math.PI / 2, 1.3);
     this.tick((_, t) => { const m = (tv.material as THREE.MeshStandardMaterial).map; if (m) { m.wrapS = m.wrapT = THREE.RepeatWrapping; m.offset.set(Math.sin(t * 91) * 0.5, Math.cos(t * 77) * 0.5); } });
@@ -98,8 +99,8 @@ export class Pombalino extends Place {
     this.solid('pano', -3.7, UP, -18, 1.4, 0.5, 2, 0, '#b8b3a0'); this.box('madeira', -3.7, UP, -19.1, 1.5, 1.2, 0.08); this.box('pano', -3.7, UP + 0.5, -18.7, 1, 0.14, 0.4, 0, '#dedacb');
     this.bar('ferro', [-4.8, UP + 2.2, -22.6], [4.8, UP + 2.2, -22.9], 0.008, '#d8d4c4');
     for (let i = 0; i < 7; i++) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9 + (i % 3) * 0.2, 4, 4), new THREE.MeshStandardMaterial({ color: ['#c9c4b0', '#8fa0a4', '#a87a5c', '#d8d2be', '#5f7468', '#c9c4b0', '#9a8f9c'][i], side: THREE.DoubleSide, roughness: 0.95 })); o.position.set(-4 + i * 1.25 + (i > 2 ? 0.7 : 0), UP + 1.7, -22.7); this.world.add(o); this.tick((_, t) => { o.rotation.x = Math.sin(t * 1.2 + i) * 0.09; }); }
-    this.solid('madeira', 3.8, 0, 0.2 - 2, 0.5, 2, 1.2, 0, '#6d4a2b'); this.solid('madeira', -4.3, 0, 10.6, 0.7, 0.9, 1.6, 0, '#7d5833');
-    this.solid('madeira', 3.9, UP, -11.2, 1, 1.9, 0.6, -1.57, '#6d4a2b');
+    cabinet(this, 3.8, 0, 0.2 - 2, 1.2, 2, 0.5, -Math.PI / 2, '#5d4028'); cabinet(this, -4.3, 0, 10.6, 1.6, 0.9, 0.7, Math.PI / 2, '#6a4a2c');
+    cabinet(this, 3.9, UP, -11.2, 1, 1.9, 0.6, -1.57, '#5d4028');
     // claraboia por onde sai o feixe
     this.box(this.glow('#a8c4d0', 0.8), 0.6, UP + 2.98, -23.2, 1.6, 0.03, 1.6);
     this.stairs('madeira', 0.6, -25.2, 0.6, -24.1, UP + 0.2, UP + 1.2, 0.9);

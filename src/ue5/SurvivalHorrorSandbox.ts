@@ -319,7 +319,7 @@ export class SurvivalHorrorSandbox {
       const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
       this.story = new Director({
         renderer: this.contextLost ? null : this.renderer, textures: this.textures, data: baixaData, soft: this.isSoftwareGl, host: this.host(),
-        spawnPickup: (p) => createPickupSpawner(p.root as unknown as THREE.Scene, p.pickups, (x, z) => p.floor(x, z)),
+        spawnPickup: (p) => createPickupSpawner(p.root as unknown as THREE.Scene, p.pickups, (x, z) => p.floor(x, z), true),
         beacon: (root) => createObjectiveBeacon(root as unknown as THREE.Scene),
       }, loadSave(store, touch), store, (p) => this.enterPlace(p));
       this.level = this.story.place;
@@ -1324,7 +1324,14 @@ export class SurvivalHorrorSandbox {
       if (p.kind === 'insulin') p.mesh.visible = !p.collected && this.isPharmacyUnlocked();
       if (p.collected) continue;
       const floater = p.mesh.getObjectByName('pickupFloat');
-      if (floater) {
+      if (floater && stage && p.mesh.userData.rest !== undefined) {
+        // pousado; se a água lá chega, boia
+        const rest = p.mesh.userData.rest as number, lift = stage.waterAt(p.x, p.z) - stage.floor(p.x, p.z) - 0.05, t = this.elapsedTime, afloat = lift > rest + 0.02;
+        floater.position.y = afloat ? lift + Math.sin(t * 1.3 + p.x) * 0.012 : rest;
+        floater.rotation.set(afloat ? Math.sin(t * 1.1 + p.z) * 0.06 : 0, afloat ? Math.sin(t * 0.23 + p.x) * 0.5 : 0, afloat ? Math.cos(t * 0.9 + p.x) * 0.06 : 0);
+        const g = p.mesh.getObjectByName('brilho') as THREE.Sprite, d = Math.hypot(p.x - this.playerPos.x, p.z - this.playerPos.z), k = Math.max(0, 1 - Math.abs(((t * 0.42 + p.x * 0.37 + p.z * 0.21) % 1) - 0.5) * 9), near = Math.min(1, Math.max(0, (11 - d) / 3)) * Math.min(1, Math.max(0, d - 0.8));
+        g.visible = k * near > 0.01; g.position.y = floater.position.y + 0.16; g.scale.setScalar(0.05 + 0.2 * k * near); g.material.opacity = k * near; g.material.rotation = k * 0.5;
+      } else if (floater) {
         floater.position.y = p.baseY + Math.sin(this.elapsedTime * 2.6 + p.x) * 0.055;
         floater.rotation.y = this.elapsedTime * 1.4;
       }

@@ -1,4 +1,5 @@
 /** Sala do Relógio, dentro do Arco: a máquina à escala da sala e o mostrador visto por trás. */
+import { desk } from './moveis';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clockHands } from '../core';
@@ -89,7 +90,7 @@ export class Relogio extends Place {
     this.block(5.55, 3.4, 0.6, 2.25);
     // cordas enroladas e ferramentas penduradas na parede
     for (const [z, r] of [[-4.6, 0.2], [-3.9, 0.15]]) for (let k = 0; k < 4; k++) this.add('pano', new THREE.TorusGeometry(r + (k % 2) * 0.02, 0.018, 6, 26).scale(1, 1.25, 1).rotateY(Math.PI / 2).translate(5.68 - k * 0.018, 1.75 - k * 0.012, z), '#8a7550');
-    this.box('madeira', 5.7, 1.98, -4.25, 0.05, 0.09, 1.5, 0, '#5d4630'); this.solid('madeira', -5, 0, 2.6, 0.8, 0.85, 2, 0, '#c9a679');
+    this.box('madeira', 5.7, 1.98, -4.25, 0.05, 0.09, 1.5, 0, '#5d4630'); desk(this, -5, 0, 2.6, 2, 0.85, 0.8, Math.PI / 2, '#7a5636');
     crate(this, 4.6, 0, -4.8, 0.8, 0.2); crate(this, 4.9, 0.8, -4.8, 0.5, 0.6, false);
     wreck(this, -5.72, 2.6, 2.6, Math.PI / 2, 0, 2.2);
     this.chalk('seta', 5.72, 1.7, 0.6, -Math.PI / 2, 0.7);
