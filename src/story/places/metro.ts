@@ -5,8 +5,14 @@ import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
 import { storyAudio } from '../audio';
 import { rubble, wreck } from './props';
+import { papers, pipe } from './vestir';
 
 const TOP = 9;
+/** sujidade e tinta de graffiti nas chapas do comboio */
+const grimeMap = () => drawn(1024, 96, (g, w, h) => {
+  const R = seeded(77); for (let i = 0; i < 190; i++) { const x = R() * w, l = 20 + R() * 70, q = g.createLinearGradient(0, 0, 0, l); q.addColorStop(0, `rgba(30,26,16,${0.15 + R() * 0.4})`); q.addColorStop(1, 'rgba(30,26,16,0)'); g.fillStyle = q; g.fillRect(x, 0, 1 + R() * 7, l); }
+  const b = g.createLinearGradient(0, h, 0, h * 0.4); b.addColorStop(0, 'rgba(34,32,20,.85)'); b.addColorStop(1, 'rgba(34,32,20,0)'); g.fillStyle = b; g.fillRect(0, 0, w, h);
+});
 export class Metro extends Place {
   spawn = { x: -3, z: 42.5, yaw: Math.PI };
   private lights: Array<{ m: THREE.MeshStandardMaterial; z: number }> = [];
@@ -42,6 +48,7 @@ export class Metro extends Place {
     this.wall('azulejoBranco', -7.6, 21, 9, 21, 0, 6.5, 0.3, [[0.2, 8.7, 4.3]]);
     this.wall('azulejoBranco', -7.6, -35, 9, -35, -1.4, 8, 0.3);
     this.seg(-7.4, 21, -7.4, -35); this.seg(1.5, 21, 1.5, -8.4); this.seg(1.5, -11.6, 1.5, -35); 
+    this.hall();
     this.train();
     // painéis de luz, bancos, publicidade parada
     for (let i = 0; i < 9; i++) { const z = 17 - i * 6, m = this.glow('#dcebe2', i % 4 === 2 ? 0 : 1.6); this.box(m, -3, 5.55, z, 0.3, 0.06, 2.4, 0, null); if (i % 4 !== 2) this.lights.push({ m, z }); }
@@ -71,15 +78,49 @@ export class Metro extends Place {
     // as luzes apagam-se em fila, de cima para baixo
     this.tick((dt, t) => { if (this.off > -900) this.off -= dt * 11; const o = this.off > -900 ? this.off : 999; for (const q of this.lights) q.m.emissiveIntensity = q.z > o ? 0 : 1.6 * (Math.sin(t * 13 + q.z) > -0.93 ? 1 : 0.2); L.forEach((l, i) => { l.intensity = [12, -14, 41][i] > o ? 0 : base[i]; }); hemi.intensity = o < -20 ? Math.max(0.05, hemi.intensity - dt * 0.4) : 0.42; });
   }
+  /** átrio de cima: canais de acesso, máquinas, sinalética e luminárias */
+  private hall(): void {
+    const Y = TOP, steel = this.paint('#7f8685', 0.38, 0.3), dark = this.paint('#15191a', 0.35, 0.3), red = this.paint('#7d2a22', 0.45);
+    // canais: corpos de inox com portas de vidro partidas
+    for (const [i, x] of [-6.6, -5.1, -3.75, -2.25, -0.9, 0.6].entries()) {
+      this.box(steel, x, Y, 40.7, 0.28, 0.98, 1.5); this.box(dark, x, Y + 0.98, 40.7, 0.3, 0.05, 1.54); this.block(x, 40.7, 0.28, 1.5);
+      this.box(red, x, Y + 0.2, 41.462, 0.2, 0.5, 0.01); this.box(this.glow(i === 2 ? '#a83a22' : '#1e2a22', i === 2 ? 1.4 : 0.1), x, Y + 0.84, 41.47, 0.12, 0.07, 0.01);
+    }
+    // máquinas de bilhetes, uma arrombada
+    for (const [i, z] of [42.6, 43.9].entries()) { this.solid(steel, 1.12, Y, z, 0.55, 1.95, 1.05); this.box(red, 0.835, Y + 1.62, z, 0.012, 0.28, 1); this.box(i ? this.glow('#28454a', 0.5) : dark, 0.835, Y + 1.02, z - 0.12, 0.012, 0.4, 0.56); this.box(dark, 0.83, Y + 0.42, z, 0.02, 0.22, 0.42); }
+    this.sign('BILHETES', 0.82, Y + 1.76, 43.25, 0.9, 0.18, Math.PI / 2 * -1, '#7d2a22', '#efe9da', 0.2);
+    // painel suspenso e diagrama da linha
+    this.box(dark, -3, Y + 2.42, 39.1, 5.6, 0.52, 0.12); for (const x of [-5.4, -0.6]) this.bar(steel, [x, Y + 2.94, 39.1], [x, Y + 3.3, 39.1], 0.02);
+    this.decal(drawn(1024, 96, (g, w, h) => { g.fillStyle = '#12171a'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f7a4c'; g.beginPath(); g.arc(60, 48, 26, 0, 7); g.fill(); g.fillStyle = '#2a5fa0'; g.beginPath(); g.arc(128, 48, 26, 0, 7); g.fill(); g.fillStyle = '#e9e6da'; g.font = '600 44px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('BAIXA-CHIADO', 180, 51); g.font = '400 30px Arial, sans-serif'; g.fillText('Cais   Linhas Verde e Azul  ↓', 560, 51); }), -3, Y + 2.68, 39.17, 5.4, 0.48, 0, 0.28);
+    // luminárias corridas, com tubos mortos
+    for (const x of [-5.4, -0.6]) for (const z of [39.4, 42.4, 45.4]) { const on = !(x < -3 && z > 41); this.box(steel, x, Y + 3.19, z, 0.34, 0.08, 1.7); this.box(this.glow(on ? '#dcebe2' : '#2a2f2c', on ? 1.5 : 0), x, Y + 3.165, z, 0.2, 0.03, 1.55); }
+    // rodapé, bancada de vigilante e lixo
+    for (const x of [-7.33, 1.33]) this.box('marmore', x, Y, 42.5, 0.05, 0.16, 9, 0, '#4d524e');
+    this.solid(steel, -6.75, Y, 44.6, 0.8, 1.05, 1.7); this.box(this.paint('#1b2c2c', 0.08, 0.2), -6.75, Y + 1.05, 44.6, 0.76, 0.85, 1.66); this.box(steel, -6.75, Y + 1.9, 44.6, 0.86, 0.08, 1.76);
+    papers(this, -3, Y, 42.5, 7, 7, 22, 5); papers(this, -4, 0, -4, 5, 40, 24, 8);
+    this.tape([-7.3, Y + 1.05, 38.7], [-4.7, Y + 0.9, 38.5]);
+    // saias de inox das escadas: os corrimões deixavam de ser tábuas pretas
+    for (const x of [-5.3, -0.7]) for (const s of [-1, 1]) { const X = x + s * 0.98; this.box(steel, X, Y, 38.75, 0.18, 0.9, 1.1); this.add(this.rubber, new THREE.CylinderGeometry(0.47, 0.47, 0.09, 22, 1, false, 0, Math.PI).rotateZ(-Math.PI / 2).rotateX(-Math.PI / 2).translate(X, Y + 0.53, 39.28)); this.box(this.glow('#cfe3d6', 0.7), X - s * 0.095, Y + 0.12, 38.75, 0.008, 0.03, 1.06); }
+    // calhas de cabos e tubagem ao longo do cais
+    for (const y of [3.3, 3.42]) this.bar(this.rubber, [-7.3, y, 20.8], [-7.3, y, -34.8], 0.028); pipe(this, [[8.3, 2.5, 20.6], [8.3, 2.5, -34.6]], 0.07, '#7a2f26');
+  }
   private readonly rubber = this.paint('#15181a', 0.7);
   private train(): void {
-    const body = this.paint('#c9ccc8', 0.35, 0.5), red = this.paint('#9a2f28', 0.5), dark = this.paint('#0c1112', 0.15), X = 4.45;
+    const body = this.paint('#8f948f', 0.42, 0.25), red = this.paint('#9a2f28', 0.5), dark = this.paint('#0c1112', 0.15), X = 4.45;
     for (let k = 0; k < 2; k++) {
       const z = -2.5 - k * 17;
       this.box(body, X, -0.95, z, 2.7, 0.95, 16.4); this.box(body, X, 2.35, z, 2.7, 0.4, 16.4); this.box(body, X + 1.3, 0, z, 0.1, 2.4, 16.4); this.box(red, X - 1.34, -0.35, z, 0.05, 0.24, 16.4);
       for (let i = 0; i < 6; i++) { const q = z - 6.8 + i * 2.72, open = k === 0 && i === 0; if (i % 2 === 0) { if (!open) this.box(dark, X - 1.3, 0, q, 0.06, 2.3, 1.36); } else { this.box(body, X - 1.3, 0, q, 0.08, 1, 1.36); this.box(dark, X - 1.3, 1, q, 0.05, 0.95, 1.36); this.box(body, X - 1.3, 1.95, q, 0.08, 0.42, 1.36); } this.box(body, X - 1.3, 0, q + 1.02, 0.1, 2.4, 0.68); }
       this.box('tacto', X, 0, z, 2.6, 0.03, 16.4); for (let i = 0; i < 6; i++) this.box(red, X + 0.9, 0.42, z - 6.6 + i * 2.6, 0.55, 0.1, 1.5);
       for (const e of [-8.2, 8.2]) this.box(body, X, 0, z + e, 2.7, 2.5, 0.12);
+      // cabina: para-brisas, faixa, faróis, limpa-vidros, engate; sujidade escorrida por baixo das janelas
+      for (const e of [-1, 1]) {
+        const f = z + e * 8.27, B = (w: number, h: number, x: number, y: number, m: THREE.Material, d = 0.04, o = 0) => this.box(m, X + x, y, f + e * o, w, h, d);
+        B(2.2, 0.95, 0, 1.12, dark); B(2.7, 0.3, 0, 0.42, red, 0.05); B(2.62, 0.5, 0, 2.2, dark, 0.03); B(0.05, 1, 0, 1.1, body, 0.05, 0.01);
+        for (const s of [-1, 1]) { B(0.42, 0.2, s * 0.95, 0.12, this.paint('#22282a', 0.3), 0.06, 0.01); this.cyl(this.paint('#c8cfc6', 0.15), X + s * 0.95, 0.15, f + e * 0.05, 0.07, 0.012, null, 16); this.bar('ferro', [X + s * 0.55, 1.12, f + e * 0.04], [X + s * 0.2, 1.72, f + e * 0.05], 0.009); }
+        this.box('ferro', X, -0.75, f + e * 0.16, 0.34, 0.24, 0.36);
+      }
+      this.decal(grimeMap(), X - 1.372, 0.55, z, 16.2, 1.25, -Math.PI / 2);
     }
     // interior da carruagem aberta, a terceira via
     this.seg(1.5, -8.4, 3.2, -8.4); this.seg(1.5, -11.6, 3.2, -11.6); this.seg(3.2, -8.4, 3.2, -1); this.seg(3.2, -11.6, 3.2, -12); this.seg(5.4, -12, 5.4, -1); this.seg(3.2, -1, 5.4, -1); this.seg(3.2, -12, 5.4, -12);

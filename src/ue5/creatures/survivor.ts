@@ -43,9 +43,34 @@ function watch(S: Sculpture, J: Joints): void {
   S.strap(Array.from({ length: 17 }, (_, k) => { const a = (k / 16) * 6.283; return { from: [q[0] + Math.sin(a) * 0.09, q[1], q[2] + Math.cos(a) * 0.09] as V3, to: q }; }), 0.02, 0.004, leather);
 }
 
+/** capacete de espeleologia com francalete e lanterna, riscado e sujo */
+function helmet(S: Sculpture, f: { top: number; z: number; front: number; w: number }, J: Joints): void {
+  const N = 48, M = 16, r = f.w / 2 + 0.017, y0 = f.top - 0.088, H = 0.1, cz = f.z + 0.004, len = 1.24, shell = rgb('#b8b3a2'), dark = rgb('#1a1c1c');
+  const dome = new THREE.SphereGeometry(1, N, M, 0, Math.PI * 2, 0, Math.PI / 2), p = dome.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), v = Math.max(0, y), rib = Math.exp(-((x / 0.13) ** 2)) * 0.05 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) + Math.exp(-(((Math.abs(x) - 0.42) / 0.07) ** 2)) * 0.026 * v, flat = Math.pow(Math.max(0, 1 - v), 0.12);
+    p.setXYZ(i, x * r * (0.94 + 0.06 * flat) * (1 + rib), y * H * (1 + rib), z * r * len * (1 + rib));
+  }
+  dome.computeVertexNormals(); S.add(dome.translate(0, y0, cz), B.head, shell, 9, 0.62);
+  // aba, mais comprida à frente
+  const brim = new THREE.TorusGeometry(1, 0.075, 8, N).rotateX(Math.PI / 2), q = brim.attributes.position;
+  for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), front = Math.max(0, z) ** 3; q.setXYZ(i, x * r * 1.02, q.getY(i) * 0.05 - front * 0.004, z * r * len * (1.02 + front * 0.17)); }
+  brim.computeVertexNormals(); S.add(brim.translate(0, y0, cz), B.head, shell, 9, 0.62);
+  S.add(new THREE.TorusGeometry(1, 0.05, 6, N).scale(r * 1.012, r * len * 1.012, 0.16).rotateX(Math.PI / 2).translate(0, y0 + 0.022, cz), B.head, dark, 2, 0.9);
+  // lanterna de cabeça
+  const lz = cz + r * len + 0.006;
+  S.add(pillow(0.062, 0.04, 0.034).translate(0, y0 + 0.034, lz), B.head, dark, 3, 0.55);
+  S.add(new THREE.CylinderGeometry(0.0155, 0.0175, 0.012, 22).rotateX(Math.PI / 2).translate(0, y0 + 0.034, lz + 0.019), B.head, rgb('#8d8f8a'), 4, 0.35);
+  S.add(new THREE.CircleGeometry(0.0135, 20).translate(0, y0 + 0.034, lz + 0.0256), B.head, rgb('#e9f1ee'), 3, 0.12);
+  S.add(pillow(0.05, 0.034, 0.024).translate(0, y0 + 0.03, cz - r * len - 0.006), B.head, dark, 3, 0.6);
+  // francalete até ao queixo
+  const chin = J[B.head][1] + 0.012;
+  S.strap(Array.from({ length: 19 }, (_, k) => { const a = -1 + (2 * k) / 18, u = Math.abs(a), y = y0 + 0.004 - (1 - u ** 2.4) * (y0 - chin + 0.004); return { from: [a * 0.2, y - (1 - u) * 0.09, cz + 0.02 + (1 - u * u) * 0.055] as V3, to: [0, y + (1 - u) * 0.02, cz + 0.02 + (1 - u * u) * 0.03] as V3 }; }), 0.011, 0.003, dark);
+}
+
 /** Inês: fato e colete vêm do modelo; máscara, cinto, coldre e botija do maçarico por cima */
 function buildInes(soft: boolean): THREE.BufferGeometry {
-  const { S } = open('ines', soft), J = HEROES.ines.J, sy = J[B.armL][1], cy = J[B.chest][1], hip = J[B.hips][1];
+  const { S, f } = open('ines', soft), J = HEROES.ines.J, sy = J[B.armL][1], cy = J[B.chest][1], hip = J[B.hips][1];
   const DARK = rgb('#22262a'), LEA = rgb('#3a2517'), RUB = rgb('#15181a'), STEEL = rgb('#8d8f8a');
   // máscara de meia face pendurada ao pescoço
   const m = S.stick([0, sy + 0.005, 0.4], [0, sy + 0.005, 0]).p;
@@ -71,9 +96,27 @@ function buildInes(soft: boolean): THREE.BufferGeometry {
   // botija e mangueira do maçarico às costas
   const b = S.stick([0.045, cy - 0.02, -0.4], [0.045, cy - 0.02, 0]).p;
   for (const [x, c, h] of [[0.06, '#b5532a', 0.3], [-0.05, '#355a7a', 0.26]] as Array<[number, string, number]>) {
-    S.add(new THREE.CapsuleGeometry(0.047, h, 6, 18).translate(x, cy - 0.02, b[2] - 0.05), B.chest, rgb(c), 4, 0.5);
-    S.add(new THREE.CylinderGeometry(0.014, 0.018, 0.05, 10).translate(x, cy + h / 2 + 0.045, b[2] - 0.05), B.chest, STEEL, 4, 0.35);
+    const z = b[2] - 0.05, top = cy - 0.02 + h / 2 + 0.03;
+    const pts: Array<[number, number]> = [[0, -h / 2 - 0.036], [0.03, -h / 2 - 0.036], [0.034, -h / 2 - 0.026], [0.045, -h / 2 - 0.012], [0.047, -h / 2 + 0.01], [0.047, h / 2 - 0.012], [0.043, h / 2 + 0.008], [0.03, h / 2 + 0.026], [0.018, h / 2 + 0.034], [0.018, h / 2 + 0.05], [0, h / 2 + 0.05]];
+    S.add(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 30).translate(x, cy - 0.02, z), B.chest, rgb(c), 9, 0.55);
+    // colar soldado, válvula com volante, manómetro
+    S.add(new THREE.TorusGeometry(0.0475, 0.0022, 6, 30).rotateX(Math.PI / 2).translate(x, cy + h * 0.28, z), B.chest, rgb(c), 9, 0.6);
+    S.add(new THREE.CylinderGeometry(0.0115, 0.014, 0.05, 14).translate(x, top + 0.04, z), B.chest, rgb('#9a7a3e'), 4, 0.4);
+    S.add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 10).rotateZ(Math.PI / 2).translate(x + 0.02, top + 0.045, z), B.chest, rgb('#9a7a3e'), 4, 0.4);
+    S.add(new THREE.TorusGeometry(0.0165, 0.0036, 6, 20).rotateX(Math.PI / 2).translate(x, top + 0.072, z), B.chest, rgb(c), 9, 0.6);
+    for (let k = 0; k < 3; k++) S.add(new THREE.BoxGeometry(0.032, 0.003, 0.004).rotateY((k * Math.PI) / 3).translate(x, top + 0.072, z), B.chest, STEEL, 4, 0.5);
+    S.add(new THREE.CylinderGeometry(0.017, 0.017, 0.011, 20).rotateX(Math.PI / 2).translate(x + 0.044, top + 0.052, z - 0.012), B.chest, rgb('#9a7a3e'), 4, 0.4);
+    S.add(new THREE.CircleGeometry(0.0145, 20).rotateY(Math.PI).translate(x + 0.044, top + 0.052, z - 0.0185), B.chest, rgb('#cfcaba'), 3, 0.3);
+    // mangueira: sai da válvula, dá a volta ao ombro direito e desce ao cinto
+    S.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(([[x + 0.005, top + 0.03, z], [x - 0.05, top + 0.07, z + 0.02], [-0.15, sy - 0.03, -0.17], [-0.2, sy - 0.16, -0.13], [-0.19, hip + 0.2, -0.12], [-0.19, hip + 0.06, -0.06]] as V3[]).map((q) => new THREE.Vector3(...q))), 44, 0.0052, 8), B.chest, rgb(x > 0 ? '#5c2018' : '#1f3646'), 3, 0.6);
   }
+  // berço das botijas: chapa, cintas e base
+  const bz = b[2] - 0.05;
+  S.add(pillow(0.2, 0.36, 0.022).translate(0.005, cy - 0.03, bz + 0.05), B.chest, DARK, 2, 0.9);
+  const loop = new THREE.CatmullRomCurve3(Array.from({ length: 36 }, (_, i) => { const a = (i / 36) * 6.283, s = Math.sin(a), c = Math.cos(a); return new THREE.Vector3((c >= 0 ? 0.06 : -0.05) + c * 0.0495, 0, s * 0.0495); }), true);
+  for (const y of [-0.11, 0.06]) { const t = new THREE.TubeGeometry(loop, 72, 0.0035, 6, true).scale(1, 3.4, 1); t.computeVertexNormals(); S.add(t.translate(0, cy + y, bz), B.chest, rgb('#1b1d1d'), 2, 0.85); }
+  for (const y of [-0.11, 0.06]) S.add(new THREE.BoxGeometry(0.03, 0.028, 0.008).translate(0.005, cy + y, bz - 0.05), B.chest, STEEL, 4, 0.45);
+  helmet(S, f.meta.face, J);
   watch(S, J);
   return S.geometry();
 }

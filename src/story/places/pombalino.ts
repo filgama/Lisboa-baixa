@@ -4,6 +4,7 @@ import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
 import { storyAudio } from '../audio';
 import { rubble, wreck } from './props';
+import { casing, lantern, papers, pipe } from './vestir';
 
 const UP = 3.2;
 export class Pombalino extends Place {
@@ -41,6 +42,11 @@ export class Pombalino extends Place {
     for (const [x, z, y, ry] of [[-4.84, 5.6, 0, 1], [-4.84, -11.6, UP, 1], [4.84, -17.4, UP, 1]]) this.bare(x, y, z, ry);
     // tetos de masseira
     for (const [y, z, d] of [[2.6, 5.8, 5.2], [UP + 2.6, -11.5, 5.4], [UP + 2.6, -17.2, 5.2]]) for (const s of [-1, 1]) { this.box('madeira', s * 4.6, y, z, 0.9, 0.08, d, 0, '#cdbfa2'); this.box('madeira', 0, y, z + s * (d / 2 - 0.35), 9, 0.08, 0.7, 0, '#cdbfa2'); }
+    for (const [x, y, z, w, h] of [[0, 0, 8.6, 1.2, 2.3], [2.4, 0, -3, 1.6, 2.5], [3.15, UP, -14.4, 1.1, 2.3], [1.5, UP, -20, 1.2, 2.3]]) casing(this, x, y, z, 0, w, h);
+    for (const [x, y, z] of [[4.86, 0, 11.4], [4.86, 0, 0.2]]) casing(this, x, y, z, Math.PI / 2, 1.09, 2.27, 0.1);
+    papers(this, 0, 0, 5, 8, 14, 16, 3); papers(this, 0, UP, -17, 8, 14, 16, 4); lantern(this, 2.1, 0.78, 5.75, 0.9);
+    pipe(this, [[-4.82, 2.75, 13.8], [-4.82, 2.75, 9], [-4.82, 0.2, 9]], 0.022, '#7b7468');
+    for (const [x, y, z, n] of [[-4.2, 0, 7.6, 20], [4.1, 0, 4, 16], [-1.2, UP, -13.6, 18], [4.2, UP, -19.2, 16]]) rubble(this, x, y, z, 0.7, n);
     this.life();
     this.lamp(1.4, 2.2, 6, '#ffb45e', 7, 9); this.lamp(-3.6, UP + 1.1, -12.4, '#9fc3ff', 5, 7); this.lamp(0.6, UP + 3.4, -23, '#9db8c4', 14, 11); this.lamp(-1, 2.3, -0.4, '#d8a25a', 4, 7);
     this.hemi('#7d8468', '#241c12', 0.35);

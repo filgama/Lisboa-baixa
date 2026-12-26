@@ -58,7 +58,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
   const tex = detail();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   mat.userData.u = u;
-  mat.customProgramCacheKey = () => 'organic-v9';
+  mat.customProgramCacheKey = () => 'organic-v10';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { tSkin: { value: tex.skin }, tFungus: { value: tex.fungus }, tCloth: { value: tex.cloth }, tBody: { value: maps.albedo }, tBodyN: { value: maps.normal } });
     s.vertexShader = s.vertexShader
@@ -86,6 +86,9 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         vec3 dt=mix(vec3(1.),tx,cover*.85);
         if(is(5.)>0.){float g=sin(vBP.x*420.+sin(vBP.z*21.)*2.4+vBP.y*260.)*.5+.5;dt*=mix(1.,.74+.34*g,is(5.));}
         if(is(4.)>0.){vec3 g=tri(tCloth,vBP*5.5,bn);float wear=smoothstep(.30,.52,g.r);dt*=mix(1.,.55+.75*wear,is(4.));}
+        // tinta gasta (9): lascas até ao metal, riscos e lama
+        if(is(9.)>0.){float a=tri(tCloth,vBP*4.3,bn).g,b9=tri(tSkin,vBP*11.,bn).r,l9=dot(tri(tFungus,vBP*2.1,bn),vec3(.33)),w9=a*1.5+b9*.95,ch=smoothstep(1.02,1.2,w9);
+          dt*=.55+.45*w9;dt=mix(dt,vec3(.3,.24,.2)/max(vColor.rgb,vec3(.06)),ch*.75);dt*=mix(.4,1.,smoothstep(.05,.22,l9));}
         gBody=texture2D(tBodyN,vBU).rgb;
         gOwn=max(max(is(6.),is(7.)),is(8.));
         vec4 own=texture2D(tBody,vBU);dt=mix(dt,own.rgb,gOwn);

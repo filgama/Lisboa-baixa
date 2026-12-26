@@ -172,7 +172,7 @@ export abstract class Place implements Level {
   private sayT = 0;
   private readonly ticks: Array<(dt: number, t: number, v: LevelView) => void> = [];
   private readonly floaters: Floater[] = [];
-  private readonly batches = new Map<string, { mat: THREE.Material; p: number[]; n: number[]; u: number[]; c: number[]; parent: THREE.Object3D; cast: boolean }>();
+  private readonly batches = new Map<string, { mat: THREE.Material; p: number[]; n: number[]; u: number[]; c: number[]; w: number[]; parent: THREE.Object3D; cast: boolean }>();
   private readonly mats = new Map<Surface, THREE.MeshStandardMaterial>();
   protected readonly tideU = { value: new THREE.Vector2(-99, -99) };
   /** nível atual da água e linha que ela já atingiu */
@@ -218,6 +218,7 @@ export abstract class Place implements Level {
       g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+      if (b.w.length) g.setAttribute('aWall', new THREE.Float32BufferAttribute(b.w, 2));
       const m = new THREE.Mesh(g, b.mat);
       m.castShadow = b.cast && !this.ctx.soft;
       m.receiveShadow = !this.ctx.soft;
@@ -236,11 +237,20 @@ export abstract class Place implements Level {
     m.customProgramCacheKey = () => 'mare';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTide = this.tideU; sh.uniforms.uAgua = clock;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTide=(modelMatrix*vec4(position,1.)).xyz;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aWall;varying vec2 vWall;varying vec3 vTide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall=10.-aWall;vTide=(modelMatrix*vec4(position,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vTide;uniform vec2 uTide;uniform float uAgua;float slime;${CAUSTIC_GLSL}${BUMP_GLSL}float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}`)
+        .replace('#include <common>', `#include <common>\nvarying vec2 vWall;varying vec3 vTide;uniform vec2 uTide;uniform float uAgua;float slime;${CAUSTIC_GLSL}${BUMP_GLSL}float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float tq=tn(vec2(vTide.x+vTide.z,vTide.x-vTide.z)*2.3)*.5+tn(vec2(vTide.x+vTide.z,vTide.y*2.)*7.)*.5;
+          // uso: tons largos que quebram a repetição, salpicos junto ao chão, humidade no teto e escorridos
+          float al=vTide.x+vTide.z*1.13,wide=tn(vec2(al,vTide.y*1.2+vTide.x*.4)*.43)*.62+tn(vec2(al*1.7,vTide.y*2.+vTide.x)*.9)*.38;
+          diffuseColor.rgb*=.74+.46*wide;
+          if(vWall.x<9.5){
+            float fray=tn(vec2(al*3.1,vTide.y*2.7)),run=tn(vec2(al*7.3,vTide.y*.33))*tn(vec2(al*2.1,3.7));
+            float low=smoothstep(1.05,.0,vWall.x+(fray-.5)*.9),top=smoothstep(.95,.0,vWall.y+(fray-.5)*.8);
+            diffuseColor.rgb*=mix(vec3(1.),vec3(.36,.34,.28),low*.8)*mix(vec3(1.),vec3(.42,.42,.38),top*.7)*(1.-.5*smoothstep(.3,.62,run)*smoothstep(3.4,.3,vWall.y));
+            diffuseColor.rgb*=1.-.55*smoothstep(.12,.0,vWall.x);
+          }
           float over=vTide.y-uTide.x-(tq-.5)*.16;slime=smoothstep(.02,-.22,over);
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.44,.45,.34)+vec3(.003,.005,.002),slime*(.7+.3*tq));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.49,.38),smoothstep(.05,.0,abs(over-.015))*smoothstep(.35,.75,tq)*.55*step(-50.,uTide.x));`)
@@ -259,10 +269,10 @@ export abstract class Place implements Level {
     return m;
   }
   /** junta uma geometria já colocada; as coordenadas da textura são em metros */
-  add(s: Surface | THREE.Material, g: THREE.BufferGeometry, tint: string | null = null, parent: THREE.Object3D = this.world, cast = true, keepUv = false): void {
+  add(s: Surface | THREE.Material, g: THREE.BufferGeometry, tint: string | null = null, parent: THREE.Object3D = this.world, cast = true, keepUv = false, wall: [number, number] | null = null): void {
     const named = typeof s === 'string', mat = named ? this.mat(s) : s, key = `${named ? s : mat.uuid}|${parent.uuid}|${cast}`;
     let b = this.batches.get(key);
-    if (!b) this.batches.set(key, (b = { mat, p: [], n: [], u: [], c: [], parent, cast }));
+    if (!b) this.batches.set(key, (b = { mat, p: [], n: [], u: [], c: [], w: [], parent, cast }));
     const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal, uv = q.attributes.uv, m = named ? surfaceDef(s).m || 1 : 1, c = tint ? new THREE.Color(tint) : WHITE, e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), f = new THREE.Vector3();
     for (let i = 0; i < p.count; i += 3) {
       f.crossVectors(e1.set(p.getX(i + 1) - p.getX(i), p.getY(i + 1) - p.getY(i), p.getZ(i + 1) - p.getZ(i)), e2.set(p.getX(i + 2) - p.getX(i), p.getY(i + 2) - p.getY(i), p.getZ(i + 2) - p.getZ(i))).normalize();
@@ -277,12 +287,13 @@ export abstract class Place implements Level {
         else if (ay > 0.75 && ay >= ax && ay >= az) b.u.push(x / m, z / m);
         else b.u.push((x * tx + z * tz) / m, y / m);
         b.c.push(c.r, c.g, c.b);
+        if (named) { if (wall) b.w.push(10 - (y - wall[0]), 10 - (wall[1] - y)); else b.w.push(0, 0); }
       }
     }
   }
   /** caixa; `y` é a base */
-  box(s: Surface | THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, tint: string | null = null, parent?: THREE.Object3D): void {
-    this.add(s, new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z), tint, parent);
+  box(s: Surface | THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, tint: string | null = null, parent?: THREE.Object3D, wall: [number, number] | null = null): void {
+    this.add(s, new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z), tint, parent, true, false, wall);
   }
   cyl(s: Surface | THREE.Material, x: number, y: number, z: number, r: number, h: number, tint: string | null = null, n = 14, r1 = r, parent?: THREE.Object3D): void {
     this.add(s, new THREE.CylinderGeometry(r1, r, h, n, 1).translate(x, y + h / 2, z), tint, parent);
@@ -304,8 +315,10 @@ export abstract class Place implements Level {
     const piece = (a: number, b: number, y0: number, y1: number) => {
       if (b - a < 0.01 || y1 - y0 < 0.01) return;
       const m = (a + b) / 2, lo = dado ? Math.min(y1, y + dado[1]) : y0;
-      if (dado && lo > y0) this.box(dado[0], x1 + dx * m, y0, z1 + dz * m, b - a, lo - y0, t + 0.03, ry);
-      if (y1 > lo) this.box(s, x1 + dx * m, lo, z1 + dz * m, b - a, y1 - lo, t, ry, tint);
+      if (dado && lo > y0) this.box(dado[0], x1 + dx * m, y0, z1 + dz * m, b - a, lo - y0, t + 0.03, ry, null, undefined, [y, y + h]);
+      // rodapé e régua a rematar o azulejo
+      if (dado && lo > y0 && lo - y > dado[1] - 0.01) { const X = x1 + dx * m, Z = z1 + dz * m; if (y0 - y < 0.01) this.box('madeira', X, y, Z, b - a, 0.13, t + 0.075, ry, '#4b3a28'); this.box('madeira', X, lo - 0.02, Z, b - a, 0.055, t + 0.09, ry, '#5f4b34'); }
+      if (y1 > lo) this.box(s, x1 + dx * m, lo, z1 + dz * m, b - a, y1 - lo, t, ry, tint, undefined, [y, y + h]);
     };
     let at = 0;
     for (const [a, w, gh, gy = 0] of [...gaps].sort((p, q) => p[0] - q[0])) {

@@ -1,18 +1,24 @@
 /** Sala do Relógio, dentro do Arco: a máquina à escala da sala e o mostrador visto por trás. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clockHands } from '../core';
 import { nightSky } from '../city';
 import { Place, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
 import { storyAudio } from '../audio';
-import { crate, wreck } from './props';
+import { crate, rubble, wreck } from './props';
+import { lantern, papers, pipe } from './vestir';
 
 const MX = -3.6;
 export function gear(r: number, teeth: number, t: number): THREE.BufferGeometry {
   const s = new THREE.Shape(), n = teeth * 4;
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, q = i % 4 < 2 ? r : r * 0.92; if (i) s.lineTo(Math.cos(a) * q, Math.sin(a) * q); else s.moveTo(q, 0); }
   for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.2832, h = new THREE.Path(); h.absarc(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52, r * 0.23, 0, Math.PI * 2); s.holes.push(h); }
-  return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 9 }).translate(0, 0, -t / 2);
+  return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelSize: Math.min(0.012, r * 0.03), bevelThickness: 0.012, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, -t / 2);
+}
+/** roda com aro, cubo e veio: a chapa lisa parecia recortada em cartão */
+function wheel(r: number, teeth: number, t: number): THREE.BufferGeometry {
+  return mergeGeometries([gear(r, teeth, t), new THREE.TorusGeometry(r * 0.83, t * 0.24, 8, 48).translate(0, 0, t / 2), new THREE.CylinderGeometry(r * 0.2, r * 0.23, t * 2.2, 24).rotateX(Math.PI / 2), new THREE.CylinderGeometry(r * 0.07, r * 0.07, t * 4.5, 14).rotateX(Math.PI / 2)].map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 export class Relogio extends Place {
   spawn = { x: -4.2, z: 5.2, yaw: Math.PI * 0.85 };
@@ -50,7 +56,8 @@ export class Relogio extends Place {
     const hands = [1.25, 1.95].map((l, i) => { const m = this.mesh(new THREE.BoxGeometry(i ? 0.1 : 0.16, l, 0.03).translate(0, l * 0.42, 0), this.paint('#0c0b08', 0.5), 0, 3.05, -D / 2 - 0.02 + i * 0.05); return m; });
     this.tick(() => { const h = clockHands(this.minute); hands[0].rotation.z = h.hour; hands[1].rotation.z = h.minute; });
     // máquina
-    const spin: Array<[THREE.Mesh, number]> = [], G = (r: number, x: number, y: number, z: number, v: number, t = 0.1) => { const m = this.mesh(gear(r * 0.72, Math.round(r * 26), t), this.paint('#8a6b36', 0.42, 0.7), x * 0.72 + MX, y * 0.72, z); spin.push([m, v]); return m; };
+    const brass = this.paint('#6f5630', 0.38, 0.85);
+    const spin: Array<[THREE.Mesh, number]> = [], G = (r: number, x: number, y: number, z: number, v: number, t = 0.1) => { const m = this.mesh(wheel(r * 0.72, Math.round(r * 26), t), brass, x * 0.72 + MX, y * 0.72, z); spin.push([m, v]); return m; };
     // a máquina fica à esquerda, para o mostrador se ver inteiro
     for (const x of [-1.5, 1.5]) for (const z of [-2.3, 0.1]) this.box('ferro', x + MX, 0, z, 0.14, 2.9, 0.14, 0, '#8a9484');
     for (const y of [0.4, 2.8]) for (const z of [-2.3, 0.1]) this.box('ferro', MX, y, z, 3.1, 0.12, 0.12, 0, '#8a9484');
@@ -72,8 +79,16 @@ export class Relogio extends Place {
     this.box(this.paint('#0a0f11', 1), 40, -26, 0, 60, 14, 160); 
     this.hemi('#6d7a72', '#2a2010', 0.22);
     this.lamp(0, 3, -8.4, '#ffe2a0', 60, 16);
-    this.lamp(-4.6, 2, 2.6, '#ffae5c', 9, 9);
-    this.box(this.glow('#ffae5c', 4), -4.8, 0.85, 2.6, 0.14, 0.24, 0.14);
+    const flame = this.lamp(-4.6, 1.35, 2.7, '#ffa650', 9, 9);
+    lantern(this, -4.85, 0.85, 2.9, 1.15);
+    this.tick((_, t) => { flame.intensity = 9 * (0.88 + 0.08 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 23.7)); });
+    // bancada de relojoeiro: rodas, óleo, trapo, papéis; o resto está pelo chão há meses
+    for (const [x, z, r] of [[-5.1, 2.2, 0.11], [-4.8, 2.05, 0.07], [-5.15, 3.3, 0.06]]) this.add('latao', gear(r, 14, 0.012).rotateX(-Math.PI / 2).translate(x, 0.87, z));
+    this.cyl(this.paint('#2c3a34', 0.3, 0.6), -4.75, 0.85, 1.9, 0.045, 0.15, null, 16); this.bar('ferro', [-4.75, 1, 1.9], [-4.62, 1.16, 1.9], 0.006);
+    for (const y of [0.55, 1.05, 1.55]) this.box('madeira', 4.9, y, 3.4, 0.74, 0.03, 2.14, 0, '#6b4e30');
+    papers(this, -5, 0.86, 3.2, 0.5, 0.5, 4, 4); papers(this, 0.5, 0, 1.5, 7, 7, 14, 6); rubble(this, 5, 0, -2, 0.9, 16); rubble(this, -5.2, 0, -5, 0.8, 14);
+    pipe(this, [[5.68, 0, -3.4], [5.68, 5.6, -3.4]], 0.045); for (const z of [-5.2, 5.2]) for (const x of [-5.9, 5.9]) this.box('lioz', x, 0, z, 0.5, 5.6, 0.7, 0, '#a49b84', undefined, [0, 5.8]);
+    this.box('lioz', 0, 0, 6.42, 11.9, 0.3, 0.12, 0, '#8a8370'); for (const x of [-5.93, 5.93]) this.box('lioz', x, 0, 0, 0.14, 0.3, 12.6, 0, '#8a8370');
     this.lightning([0.9, 0.5, -0.4], 1.6, 9, flash);
   }
   protected *play(): Script {

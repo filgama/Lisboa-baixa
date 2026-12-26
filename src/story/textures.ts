@@ -75,18 +75,18 @@ const DEFS: Record<Surface, Def> = {
     for (let i = 0; i < 16; i++) { let x = R() * n, y = R() * n; for (const c of [g, h]) { c.strokeStyle = 'rgba(30,24,14,.6)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); } for (let k = 0; k < 8; k++) { x += (R() - 0.5) * 34; y += R() * 24; g.lineTo(x, y); h.lineTo(x, y); } g.stroke(); h.stroke(); }
     grain(g, n, R, 5000);
   } },
-  azulejo: { m: 0.6, rough: 0.24, bump: 1, paint(g, h, n, R) {
-    const q = n / 4;
+  azulejo: { m: 1.2, rough: 0.24, bump: 1, paint(g, h, n, R) {
+    const q = n / 8;
     fill(g, '#dfe0d6', n); fill(h, '#b4b4b4', n);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
       g.save(); g.translate((i + 0.5) * q, (j + 0.5) * q); g.rotate(((i % 2) + (j % 2) * 2 === 3 ? 2 : (i % 2) + (j % 2) * 3) * Math.PI / 2);
-      g.strokeStyle = g.fillStyle = `rgba(30,62,${128 + R() * 30},.9)`; g.lineWidth = 6;
-      g.beginPath(); g.arc(-q / 2, -q / 2, q * 0.62, 0, Math.PI / 2); g.stroke(); g.lineWidth = 2.5; g.beginPath(); g.arc(-q / 2, -q / 2, q * 0.76, 0, Math.PI / 2); g.stroke();
+      g.strokeStyle = g.fillStyle = `rgba(30,62,${128 + R() * 30},.9)`; g.lineWidth = 3.4;
+      g.beginPath(); g.arc(-q / 2, -q / 2, q * 0.62, 0, Math.PI / 2); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.arc(-q / 2, -q / 2, q * 0.76, 0, Math.PI / 2); g.stroke();
       for (let a = 0; a < 3; a++) { g.save(); g.translate(-q / 2, -q / 2); g.rotate(0.3 + a * 0.5); g.beginPath(); g.ellipse(q * 0.34, 0, q * 0.17, q * 0.06, 0, 0, 7); g.fill(); g.restore(); }
       g.fillStyle = 'rgba(206,158,60,.9)'; g.beginPath(); g.arc(q / 2, q / 2, q * 0.16, 0, 7); g.fill(); g.restore();
-      if (R() < 0.12) { g.fillStyle = '#9a8f78'; g.fillRect(i * q, j * q, q, q); h.fillStyle = '#505050'; h.fillRect(i * q, j * q, q, q); }
+      if (R() < 0.045) { g.fillStyle = '#9a8f78'; g.fillRect(i * q, j * q, q, q); h.fillStyle = '#505050'; h.fillRect(i * q, j * q, q, q); }
     }
-    for (let i = 0; i <= 4; i++) for (const [c, f] of [[g, '#7d7868'], [h, '#404040']] as Array<[G, string]>) { c.fillStyle = f; c.fillRect(i * q - 1.5, 0, 3, n); c.fillRect(0, i * q - 1.5, n, 3); }
+    for (let i = 0; i <= 8; i++) for (const [c, f] of [[g, '#7d7868'], [h, '#404040']] as Array<[G, string]>) { c.fillStyle = f; c.fillRect(i * q - 0.9, 0, 1.8, n); c.fillRect(0, i * q - 0.9, n, 1.8); }
     grain(g, n, R, 2500, 0.08);
   } },
   azulejoBranco: { m: 1.2, rough: 0.16, bump: 0.8, paint(g, h, n, R) {
