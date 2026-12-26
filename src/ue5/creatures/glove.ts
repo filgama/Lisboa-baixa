@@ -10,7 +10,7 @@ const DIGITS = [
   [-0.0113, -0.0373, 0.0416], [-0.0493, -0.0604, 0.0556], [-0.0545, -0.0868, 0.036], [-0.062, -0.1047, 0.0114],
 ];
 const HEAD = `
-uniform vec3 uDigit[20],uWristL;uniform float uGlove;float gGlove=0.,gGloveH=0.,gGloveR=.5;
+uniform vec3 uDigit[20],uWristL,uWristR;uniform float uGlove;float gGlove=0.,gGloveH=0.,gGloveR=.5;
 float gvh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float gvn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(gvh(i),gvh(i+vec3(1,0,0)),f.x),mix(gvh(i+vec3(0,1,0)),gvh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gvh(i+vec3(0,0,1)),gvh(i+vec3(1,0,1)),f.x),mix(gvh(i+vec3(0,1,1)),gvh(i+vec3(1,1,1)),f.x),f.y),f.z);}
 // distância às fronteiras de células: o desenho da pele curtida
@@ -48,18 +48,52 @@ if(uGlove>.5){vec3 p=vBP-uWristL;
     gGloveR=clamp(.6-.12*worn+.22*groove+.12*(gvn(p*120.)-.5)-.1*smoothstep(.0,.4,cell)*close,.38,.95);
   }}
 `;
+/** mão direita, nua: a mesma leitura do esqueleto, espelhada, com pregas nos nós, tendões, unhas, poros e a sujidade da noite */
+const SKIN = `
+if(vBP.x<0.){vec3 p=vBP-uWristR;p.x=-p.x;p.y-=.005;
+  float px=length(fwidth(p)),near=smoothstep(.0022,.0007,px);
+  if(near>0.&&p.y<.02&&length(p-vec3(-.01,-.06,.02))<.115){
+    float best=9.,next=9.,h=0.,groove=0.;int bi=0,bs=0;
+    for(int i=0;i<5;i++){float m=9.;int ms=0;for(int s=0;s<3;s++){vec3 a=uDigit[i*4+s],b=uDigit[i*4+s+1],e=b-a;float k=clamp(dot(p-a,e)/dot(e,e),0.,1.),d=length(p-a-e*k);if(d<m){m=d;ms=s;}}if(m<best){next=best;best=m;bi=i;bs=ms;}else if(m<next)next=m;}
+    vec3 A=uDigit[bi*4],K1=uDigit[bi*4+1],K2=uDigit[bi*4+2],T=uDigit[bi*4+3],hinge=normalize(cross(K1-A,T-K1));
+    float wob=(gvn(p*330.)-.5)*.0012+(gvn(p*110.)-.5)*.0026,onF=smoothstep(.022,.013,best),red=0.,nail=0.;
+    // entre dedos encostados há sempre uma sombra funda
+    float gap=line(next-best+wob*.4,.0016)*smoothstep(.024,.012,best);groove+=1.2*gap;h-=.0009*gap;
+    for(int q=0;q<3;q++){vec3 K=q==0?A:q==1?K1:K2,a=q==0?vec3(0.,.0,.02):q==1?A:K1,b=q==0?K1:q==1?K2:T;vec3 along=normalize(normalize(K-a)+normalize(b-K)),inward=normalize(normalize(a-K)+normalize(b-K)),v=p-K;
+      float s=dot(v,along)+wob,side=dot(normalize(v),inward),nk=smoothstep(.02,.01,length(v)),ext=smoothstep(.15,-.5,side)*nk,inn=smoothstep(-.2,.4,side)*nk*(q==0?0.:1.);
+      // por cima, rugas curtas em leque; por baixo, dois vincos
+      float f=.7*line(s,.0005)+.6*line(s-.0019,.0004)+.55*line(s+.0017,.0004)+.4*line(s-.0036,.0004)+.4*line(s+.0034,.0004);
+      groove+=f*ext*(q==0?.3:.75)+(.9*line(s,.0006)+.6*line(s-.0024,.0005))*inn;h+=.0007*ext*exp(-dot(v,v)/.00006);red+=ext*smoothstep(.013,.003,length(v));}
+    // tendões do pulso aos nós
+    float back=1.-onF;for(int i=0;i<4;i++){vec3 a=vec3(.006,.004,.026-.007*float(i)),e=uDigit[i*4]-a,v=p-a;float k=clamp(dot(v,e)/dot(e,e),0.,1.);vec3 q=v-e*k;float d=abs(q.z+.35*q.y);h+=.0011*line(d+wob*.6,.0024)*smoothstep(.0,.03,p.x+.012)*smoothstep(0.,.3,k)*(1.-.6*k);}
+    float vein=abs(gvn(vec3(p.x*24.,p.y*30.+gvn(p*30.)*1.6,p.z*44.))*2.-1.);vein=smoothstep(.12,.0,vein)*back;h+=.00035*vein;
+    // unha: placa lisa, com lúnula e sabugo
+    if(bs==2){vec3 e=T-K2,n2=normalize(e),up=-normalize(normalize(K1-K2)+n2),v=p-K2;float k=dot(v,e)/dot(e,e);vec3 rr=v-n2*dot(v,n2);float u=dot(rr,hinge)/(bi==4?.0074:.0058),w=(k-.8)/.36,rim=pow(abs(u),3.)+pow(abs(w),4.);
+      float top=smoothstep(.1,.45,dot(normalize(rr+1e-5),normalize(up-n2*dot(up,n2))));nail=smoothstep(1.,.8,rim)*top;float cut=line(rim-1.,.16)*top;groove+=cut*1.1;h-=.0004*cut;}
+    float cell=gvc(p*900.),mot=gvn(p*70.),fine=near*smoothstep(.0009,.0003,px);
+    h+=fine*.00005*smoothstep(0.,.3,cell)*(1.-nail);groove=min(groove,1.3);h-=.00055*groove;
+    gGlove=near;gGloveH=h*near;
+    vec3 c=diffuseColor.rgb;c*=(1.+.16*(mot-.5))*(.9+.13*smoothstep(0.,.25,cell)*fine+.1*(1.-fine));
+    c=mix(c,c*vec3(1.06,.74,.66),clamp(red,0.,1.)*.55);c=mix(c,c*vec3(.86,.9,.96),vein*.35);
+    // fuligem e lodo ficam nas pregas e à volta das unhas
+    float dirt=clamp(groove*.72+smoothstep(.5,.85,gvn(p*48.+3.))*.3*(.6+gvn(p*400.)*.8),0.,1.);
+    c=mix(c,mix(c*1.12,vec3(.62,.44,.36),.35)*(1.-.12*smoothstep(.55,.9,gvn(p*300.))),nail);c=mix(c,c*vec3(.34,.27,.22),dirt*(1.-nail*.7));
+    diffuseColor.rgb=mix(diffuseColor.rgb,c,near);
+    gGloveR=mix(clamp(.52+.2*groove-.08*mot,.35,.9),.3,nail);
+  }}
+`;
 /** acrescenta a luva a um material orgânico; `on` liga-a só nos planos em que a mão enche o ecrã */
-export function gloveMaterial(mat: THREE.MeshStandardMaterial, wrist: readonly number[]): { value: number } {
+export function gloveMaterial(mat: THREE.MeshStandardMaterial, wrist: readonly number[], right: readonly number[]): { value: number } {
   const on = { value: 0 }, before = mat.onBeforeCompile, key = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + '-luva2';
+  mat.customProgramCacheKey = () => key + '-luva3';
   mat.onBeforeCompile = (s, r) => {
     before.call(mat, s, r);
-    Object.assign(s.uniforms, { uGlove: on, uWristL: { value: new THREE.Vector3(...wrist) }, uDigit: { value: DIGITS.map((p) => new THREE.Vector3(...p)) } });
+    Object.assign(s.uniforms, { uGlove: on, uWristL: { value: new THREE.Vector3(...wrist) }, uWristR: { value: new THREE.Vector3(...right) }, uDigit: { value: DIGITS.map((p) => new THREE.Vector3(...p)) } });
     s.fragmentShader = s.fragmentShader
       .replace('varying vec2 vSurf;', HEAD + 'varying vec2 vSurf;')
-      .replace('float roughnessFactor=', COLOUR + 'float roughnessFactor=')
-      .replace('float metalnessFactor=', 'if(gGlove>.5)roughnessFactor=gGloveR;\nfloat metalnessFactor=')
-      .replace('{float q=dot(normal,normal);if(!(q>.5', '{if(gGlove>.5){vec3 g1=cross(dFdy(-vViewPosition),normal),g2=cross(normal,dFdx(-vViewPosition));float gd=dot(dFdx(-vViewPosition),g1);normal=normalize(abs(gd)*normal-sign(gd)*(dFdx(gGloveH)*g1+dFdy(gGloveH)*g2));}\nfloat q=dot(normal,normal);if(!(q>.5');
+      .replace('float roughnessFactor=', COLOUR + SKIN + 'float roughnessFactor=')
+      .replace('float metalnessFactor=', 'if(gGlove>.01)roughnessFactor=mix(roughnessFactor,gGloveR,gGlove);\nfloat metalnessFactor=')
+      .replace('{float q=dot(normal,normal);if(!(q>.5', '{if(gGlove>.01){vec3 g1=cross(dFdy(-vViewPosition),normal),g2=cross(normal,dFdx(-vViewPosition));float gd=dot(dFdx(-vViewPosition),g1);normal=normalize(abs(gd)*normal-sign(gd)*(dFdx(gGloveH)*g1+dFdy(gGloveH)*g2));}\nfloat q=dot(normal,normal);if(!(q>.5');
   };
   return on;
 }

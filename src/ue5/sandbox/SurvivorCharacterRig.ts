@@ -125,7 +125,7 @@ export class SurvivorRig {
   constructor(textures: SandboxTextureBundle, soft: boolean, lensMat: THREE.Material, readonly who: HeroId = 'tomas') {
     const hero = (this.hero = HEROES[who]), body = survivorGeometry(soft, who), { bones, skeleton } = makeSkeleton(hero.J);
     this.material = organicMaterial(0.35, bodyMaps(hero.body));
-    if (who === 'tomas') this.glove = gloveMaterial(this.material, hero.J[B.handL]);
+    if (who === 'tomas') this.glove = gloveMaterial(this.material, hero.J[B.handL], hero.J[B.handR]);
     this.bones = bones;
     organicU(this.material).uHero.value = 0.13;
     this.mesh = new THREE.SkinnedMesh(body, this.material);
