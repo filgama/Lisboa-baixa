@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { encolher } from '../ue5/render/leve';
 
 export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 1 | s), s ^= s + Math.imul(s ^ s >>> 7, 61 | s), ((s ^ s >>> 14) >>> 0) / 4294967296);
 export const hash = n => rng(n * 2654435761 | 0)();
@@ -9,7 +10,7 @@ export function canvas(w, h = w) {
   return [c, c.getContext('2d')];
 }
 export function texture(c, { srgb = true, repeat = false, aniso = 8 } = {}) {
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(encolher(c));
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = aniso;

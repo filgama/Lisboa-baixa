@@ -1,3 +1,4 @@
+import { LEVE, arrancar, firme } from './ue5/render/leve';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Orbit, X } from 'lucide-react';
 import type { GuideModuleId, Ue5SceneParams } from './ue5/types';
@@ -9,7 +10,7 @@ import {
 } from './ue5/ue5Calculations';
 import { SurvivalHorrorSandbox, detectSoftwareWebGL } from './ue5/SurvivalHorrorSandbox';
 import { creatureModel, VARIANTS } from './ue5/creatures/infected';
-import { loadLibrary } from './ue5/models/library';
+import { loadLibrary, releaseFiles } from './ue5/models/library';
 import { loadMateria } from './ue5/render/materia';
 import { loadPecas } from './ue5/models/pecas';
 import { survivorGeometry } from './ue5/creatures/survivor';
@@ -103,13 +104,14 @@ function softwareGl(): boolean {
 
 /** Descarrega a cidade e esculpe os modelos por etapas, para o ecrã não congelar. */
 async function prepare(level: LevelId, report: (done: number, text: string) => void): Promise<void> {
+  arrancar();
   if ((level === 'baixa' || level === 'preia') && !baixaData) {
     report(0.05, 'A descarregar a planta da Baixa');
     const r = await fetch(new URL('baixa.json', document.baseURI));
     if (!r.ok) throw new Error('Não foi possível descarregar os dados da Baixa. Verifica a ligação e tenta de novo.');
     baixaData = await r.json();
   }
-  const soft = softwareGl();
+  const soft = softwareGl() || LEVE === 2;
   report(0.12, 'A descarregar os modelos');
   await Promise.all([loadLibrary(), loadMateria(level === 'preia' || (level === 'hospital' && ['reboco', 'azulejoBranco', 'cimento'])), loadPecas(level === 'preia' ? ['rua', 'casa', 'clinica', 'sala', 'quarto', 'patio', 'gare'] : level === 'baixa' ? ['rua', 'clinica', 'patio','gare'] : ['clinica', 'rua', 'patio', 'sala'])]);
   report(0.2, 'A preparar o sobrevivente');
@@ -117,12 +119,14 @@ async function prepare(level: LevelId, report: (done: number, text: string) => v
   survivorGeometry(soft);
   if (level === 'preia') survivorGeometry(soft, 'ines');
   WEAPON_ORDER.forEach((w) => weaponGeometry(w));
+  releaseFiles();
   const kinds: Array<[EnemyArchetype, string]> = [['runner', 'Espreitador'], ['clicker', 'Gritador'], ['spitter', 'Tecedor'], ['brute', 'Inchado']];
   if (level !== 'hospital') kinds.push(['chimera', 'Quimera']);
   for (const [i, [k, name]] of kinds.entries()) {
     report(0.3 + i * 0.12, `Infetados: ${name}`);
     await pause();
     for (let v = 0; v < (VARIANTS[k] ?? 1); v++) { creatureModel(k, soft, v); await pause(); }
+    releaseFiles();
   }
   report(0.92, level === 'baixa' ? 'A levantar os quarteirões' : level === 'preia' ? 'A encher o Tejo' : 'A abrir o hospital');
   await pause();
@@ -224,6 +228,7 @@ export function App() {
       syncSave();
 
       setLoading(null);
+      firme();
       if (startWhenReady.current) {
         startWhenReady.current = false;
         engine.startNewGame();

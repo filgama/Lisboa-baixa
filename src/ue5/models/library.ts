@@ -21,7 +21,7 @@ export type BodyFile = ModelFile<BodyMeta>;
 /** armas com modelo externo; a faca é montada em `creatures/weapons.ts` */
 export type GunId = Exclude<WeaponId, 'knife'>;
 
-interface Entry<M> { file: ModelFile<M>; maps: BodyMaps }
+interface Entry<M> { read: () => ModelFile<M>; file?: ModelFile<M>; maps: BodyMaps }
 const props = new Map<string, ModelFile<object>>(), propMats = new Map<string, THREE.MeshStandardMaterial>();
 const bodies = new Map<string, Entry<BodyMeta>>(), guns = new Map<string, Entry<object>>();
 
@@ -47,7 +47,7 @@ export function loadLibrary(): Promise<void> {
     });
     const fill = <M,>(from: Record<string, { read: () => ModelFile<M>; albedo: string; normal: string }>, to: Map<string, Entry<M>>) => Object.entries(from).map(async ([id, d]) => {
       const [albedo, normal] = await Promise.all([texture(d.albedo, true), texture(d.normal, false)]);
-      to.set(id, { file: d.read(), maps: { albedo, normal } });
+      to.set(id, { read: d.read, maps: { albedo, normal } });
     });
     await Promise.all([...fill(BODIES, bodies), ...fill(GUNS, guns), ...scenery]);
   })().catch((e) => { loading = null; throw e; }));
@@ -86,8 +86,11 @@ function need<M>(from: Map<string, Entry<M>>, id: string): Entry<M> {
   if (!b) throw new Error(`modelo por carregar: ${id}`);
   return b;
 }
-export const bodyFile = (id: BodyId): BodyFile => need(bodies, id).file;
+const opened = <M,>(e: Entry<M>): ModelFile<M> => (e.file ??= e.read());
+/** solta os modelos já convertidos em geometria; se voltarem a ser precisos, descodificam-se outra vez */
+export function releaseFiles(): void { bodies.forEach((e) => { e.file = undefined; }); guns.forEach((e) => { e.file = undefined; }); }
+export const bodyFile = (id: BodyId): BodyFile => opened(need(bodies, id));
 export const bodyMaps = (id: BodyId): BodyMaps => need(bodies, id).maps;
-export const gunFile = (id: GunId): ModelFile<object> => need(guns, id).file;
+export const gunFile = (id: GunId): ModelFile<object> => opened(need(guns, id));
 /** sem mapas para a faca */
 export const gunMaps = (id: WeaponId): BodyMaps | undefined => (id === 'knife' ? undefined : need(guns, id).maps);

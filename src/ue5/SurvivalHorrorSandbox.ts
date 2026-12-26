@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LEVE } from './render/leve';
 import { controls, PAD, shape } from '../game/controls';
 import type { SandboxLiveState, Ue5SceneParams } from './types';
 import { DEFAULT_UE5_PARAMS, LUT_PRESET_META, ev100ToExposure } from './ue5Calculations';
@@ -275,7 +276,7 @@ export class SurvivalHorrorSandbox {
     const gl = this.renderer.getContext();
     this.contextLost = gl.isContextLost();
     this.isSoftwareGl = soft;
-    this.touch = !!window.matchMedia?.('(pointer: coarse)').matches;
+    this.touch = LEVE > 0 || !!window.matchMedia?.('(pointer: coarse)').matches;
     const initW = Math.max(1, container.clientWidth);
     const initH = Math.max(1, container.clientHeight);
     this.lastCanvasW = initW;
@@ -321,7 +322,7 @@ export class SurvivalHorrorSandbox {
 
     // 4. PBR Textures & Vertex-Paint Uniforms
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    this.textures = createSandboxTextures(maxAniso, this.isSoftwareGl ? 256 : 512);
+    this.textures = createSandboxTextures(maxAniso, this.isSoftwareGl || LEVE ? 256 : 512);
     this.vertexPaintUniforms = {
       uMossMap: { value: this.textures.moss.albedo },
       uConcreteHeightMap: { value: this.textures.concrete.height },
@@ -1738,7 +1739,7 @@ export class SurvivalHorrorSandbox {
   }
   private governor: Governor | null = null;
   /** a tela tem os píxeis do ecrã; a cena pode ter menos, e o passo final amplia-a */
-  private pixelRatio(): number { return this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2); }
+  private pixelRatio(): number { return this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, LEVE === 2 ? 1 : LEVE ? 1.5 : 2); }
   /** num ecrã Retina ou 4K começa-se por 3,7 milhões de píxeis (2,1 num telemóvel) e sobe-se se a placa puder */
   private rungs(w: number, h: number): ReturnType<typeof ladder> { return ladder(!this.touch, Math.min(1, Math.sqrt((this.touch ? 2.1e6 : 3.7e6) / (w * h * this.pixelRatio() ** 2)))); }
   private samples(w: number, h: number): number { return this.touch || w * h * this.pixelRatio() ** 2 > 3.2e6 ? 2 : 4; }
