@@ -30,8 +30,9 @@ export class Torre extends Place {
     ring(R0 + 0.1); ring(R1 - 0.1);
     this.jam(0, 1.05); this.jam(1, 2.2);
     if (c.data) { const q = new THREE.Group(); q.position.y = -7.6; this.world.add(q); city(this, -206.3, -124, c.soft ? 80 : 120, { parent: q, follow: false, reach: 0 }); }
-    this.sea(0, 0, 500, 500, { colour: '#1a2c29', opacity: 0.95 });
+    this.sea(0, 0, 1500, 1500, { colour: '#2f4a47', opacity: 0.95 });
     const boat = new THREE.Group(); boat.add(launch(this)); boat.rotation.y = Math.PI / 2; this.float(boat, 0.6, 13.2, 0.1, 0.25);
+    this.lamp(2, TOP + 3.6, 5, '#ffc27a', 9, 13);
     const flash = nightSky(this, { hor: '#2c3a3a', k: 1.4 });
     rain(this, 4200);
     this.hemi('#748e94', '#251e14', 0.75);

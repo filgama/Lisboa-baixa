@@ -30,7 +30,7 @@ export const TitleScreenOverlay: React.FC<TitleScreenOverlayProps> = ({ level, o
     <div className="fixed inset-0 z-20 flex flex-col justify-end sm:flex-row sm:items-end sm:justify-between gap-6 px-6 py-7 sm:px-14 sm:py-12 [@media(max-height:520px)]:py-4 overflow-y-auto">
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(0deg, rgba(4,8,10,.9) 0%, rgba(4,8,10,.45) 38%, rgba(4,8,10,0) 68%)' }} />
       <div className="relative z-10 max-w-[560px]">
-        <h1 style={{ ...lapide, textShadow: '0 2px 30px rgba(0,0,0,.8)' }} className="text-[clamp(52px,9vw,112px)] leading-[.95] text-[#f3efe4] text-balance">{L.name}</h1>
+        <h1 style={{ ...lapide, textShadow: '0 2px 30px rgba(0,0,0,.8)' }} className="text-[min(clamp(52px,9vw,112px),20vh)] whitespace-nowrap leading-[.95] text-[#f3efe4] text-balance">{L.name}</h1>
         <p style={lapide} className="mt-3 text-[19px] sm:text-[22px] text-[#e9c27a]">{L.line}</p>
         <p className="mt-3 max-w-[44ch] text-[16px] leading-relaxed text-[#cdd6d8] [@media(max-height:520px)]:hidden">{L.text}</p>
         <button

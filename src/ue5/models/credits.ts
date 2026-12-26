@@ -23,5 +23,6 @@ export const CREDITS: Credit[] = [
   { use: 'Tomás: cara, mãos, botas e mochila', title: 'Hiker (malha de origem gerada por IA, segundo a página)', author: 'Grab3D', url: 'https://grab3d.com/models/characters/hiker/', licence: 'CC0' },
   { use: 'Tomás: cabelo, blusão e calças', title: 'Casual Man (malha de origem gerada por IA, segundo a página)', author: 'Grab3D', url: 'https://grab3d.com/models/characters/man/', licence: 'CC0' },
   { use: 'Inês e roupa dos infetados', title: 'Microsoft Rocketbox Avatar Library', author: 'Microsoft', url: 'https://github.com/microsoft/Microsoft-Rocketbox', licence: 'MIT' },
+  { use: 'Formas de mexilhões, cracas, sargaço e raízes, reescritas a partir do código', title: 'TreeGen', author: 'SamG-Coder e colaboradores, © 2026', url: 'https://github.com/SamG-Coder/treegen-native', licence: 'MIT' },
 ];
 export const CHANGES = 'Todos os modelos foram alterados: pose, cores, texturas, menos polígonos e peças novas por cima.';

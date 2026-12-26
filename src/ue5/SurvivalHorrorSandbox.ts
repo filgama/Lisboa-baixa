@@ -105,6 +105,7 @@ export class SurvivalHorrorSandbox {
   private inspectRimLight!: THREE.PointLight;
   private flashlightHead!: THREE.Object3D;
   private flashlightSpot!: THREE.SpotLight;
+  private readonly bounce = new THREE.PointLight('#d8c6a6', 0, 9, 1.6);
   private flashlightTarget!: THREE.Object3D;
   private flashlightBeamMesh!: THREE.Mesh;
   private flashlightBeamUniforms!: FlashlightBeamUniforms;
@@ -346,6 +347,7 @@ export class SurvivalHorrorSandbox {
     this.inspectRimLight = rig.inspectRimLight;
     this.flashlightHead = rig.flashlightHead;
     this.flashlightSpot = rig.flashlightSpot;
+    this.scene.add(this.bounce);
     this.flashlightTarget = rig.flashlightTarget;
     this.flashlightBeamMesh = rig.flashlightBeamMesh;
     this.flashlightBeamUniforms = rig.flashlightBeamUniforms;
@@ -966,7 +968,7 @@ export class SurvivalHorrorSandbox {
     this.vertexPaintUniforms.uRainRipples.value = next.rainRipples;
 
     const coneRad = THREE.MathUtils.degToRad(next.flashlightConeAngle);
-    this.flashlightSpot.angle = coneRad;
+    this.flashlightSpot.angle = this.flashlightSpot.map ? coneRad * 1.3 : coneRad;
     this.flashlightSpot.visible = !this.inspectMode && next.flashlightEnabled;
     this.flashlightBeamMesh.visible = !this.inspectMode && next.flashlightEnabled;
     this.flashlightLensMat.emissiveIntensity = next.flashlightEnabled ? 5.5 : 0.0;
@@ -1434,8 +1436,12 @@ export class SurvivalHorrorSandbox {
       // junto a uma parede o feixe abre menos: evita queimar a imagem
       const fx = this.smoothedFlashlightDir.x, fz = this.smoothedFlashlightDir.z, fl = Math.hypot(fx, fz) || 1;
       const room = this.level.wallDistance(this._flashOrigin.x, this._flashOrigin.z, fx / fl, fz / fl, 9);
-      this.flashlightSpot.intensity += (15 * Math.min(1, (this.stage ? this.stage.beam : 0.3) + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
+      this.flashlightSpot.intensity += ((this.flashlightSpot.map ? 34 : 15) * Math.min(1, (this.stage ? this.stage.beam : 0.3) + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
       this.flashlightBeamUniforms.uReach.value = Math.max(1.2, room);
+      // a parede iluminada devolve um pouco de luz à sala
+      const back = Math.min(room, 6) * 0.72;
+      this.bounce.position.copy(this._flashOrigin).addScaledVector(this.smoothedFlashlightDir, back);
+      this.bounce.intensity = this.flashlightSpot.visible ? (this.flashlightSpot.intensity / 34) * (room < 8.9 ? 1.6 : 0.4) : 0;
       this._flashAim.copy(this._flashOrigin).addScaledVector(this.smoothedFlashlightDir, 12);
       this.flashlightTarget.position.copy(this._flashAim);
       this.flashlightTarget.updateMatrixWorld();

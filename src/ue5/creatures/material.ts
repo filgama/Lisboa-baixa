@@ -58,7 +58,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
   const tex = detail();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   mat.userData.u = u;
-  mat.customProgramCacheKey = () => 'organic-v10';
+  mat.customProgramCacheKey = () => 'organic-v12';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { tSkin: { value: tex.skin }, tFungus: { value: tex.fungus }, tCloth: { value: tex.cloth }, tBody: { value: maps.albedo }, tBodyN: { value: maps.normal } });
     s.vertexShader = s.vertexShader
@@ -71,7 +71,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         varying vec2 vSurf;varying vec3 vBP;varying vec3 vBN;varying vec2 vBU;
         uniform sampler2D tBody,tBodyN;vec3 gBody;float gOwn;
         uniform sampler2D tSkin,tFungus,tCloth;uniform float uFlash,uTele,uBurn,uWet,uHero,uTear;uniform vec3 uTeleColor,uDye,uTone;
-        float gLum;float gMat;vec3 gHairT;
+        float gLum;float gMat;float gNear;vec3 gHairT;
         vec3 tri(sampler2D t,vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=(w.x+w.y+w.z);return texture2D(t,p.zy).rgb*w.x+texture2D(t,p.xz).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}
         float is(float m){return clamp(1.-abs(gMat-m)*3.,0.,1.);}
         float hh(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}`
@@ -87,8 +87,8 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         if(is(5.)>0.){float g=sin(vBP.x*420.+sin(vBP.z*21.)*2.4+vBP.y*260.)*.5+.5;dt*=mix(1.,.74+.34*g,is(5.));}
         if(is(4.)>0.){vec3 g=tri(tCloth,vBP*5.5,bn);float wear=smoothstep(.30,.52,g.r);dt*=mix(1.,.55+.75*wear,is(4.));}
         // tinta gasta (9): lascas até ao metal, riscos e lama
-        if(is(9.)>0.){float a=tri(tCloth,vBP*4.3,bn).g,b9=tri(tSkin,vBP*11.,bn).r,l9=dot(tri(tFungus,vBP*2.1,bn),vec3(.33)),w9=a*1.5+b9*.95,ch=smoothstep(1.02,1.2,w9);
-          dt*=.55+.45*w9;dt=mix(dt,vec3(.3,.24,.2)/max(vColor.rgb,vec3(.06)),ch*.75);dt*=mix(.4,1.,smoothstep(.05,.22,l9));}
+        if(is(9.)>0.){float a=tri(tCloth,vBP*4.3,bn).g,b9=tri(tSkin,vBP*11.,bn).r,l9=dot(tri(tFungus,vBP*2.1,bn),vec3(.33)),w9=a*1.5+b9*.95,ch=smoothstep(1.16,1.3,w9);
+          dt*=.55+.45*w9;dt=mix(dt,vec3(.3,.24,.2)/max(vColor.rgb,vec3(.06)),ch*.55);dt*=mix(.4,1.,smoothstep(.05,.22,l9));}
         gBody=texture2D(tBodyN,vBU).rgb;
         gOwn=max(max(is(6.),is(7.)),is(8.));
         vec4 own=texture2D(tBody,vBU);dt=mix(dt,own.rgb,gOwn);
@@ -96,6 +96,9 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         if(is(7.)>.5){float cut=(vSurf.y-.5)*.25+(dot(tri(tCloth,vBP*9.,bn),vec3(.33))-.3)*.05+uTear;if(cut>0.)discard;dt*=uDye;dt*=mix(.45,1.,smoothstep(0.,-.012,cut));}
         dt*=mix(vec3(1.),uTone,is(6.));
         gLum=mix(dot(dt,vec3(.33)),.5,gOwn);
+        // grão de couro e poros: só de perto, onde a textura própria já não chega
+        gNear=max(is(6.),is(7.))*smoothstep(1.5,.45,length(vViewPosition));
+        if(gNear>0.){float g1=dot(tri(tSkin,vBP*13.,bn),vec3(.33)),g2=dot(tri(tFungus,vBP*31.,bn),vec3(.33));gLum=mix(gLum,g1*1.7+g2*.9,gNear);dt*=mix(1.,.72+1.1*g1,gNear);}
         diffuseColor.rgb*=dt;
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.13+vec3(.012,.01,.008),uBurn);`
       )
@@ -109,7 +112,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         `#include <normal_fragment_maps>
         {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);float bx=dFdx(gLum),by=dFdy(gLum);
         vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dd=dot(sx,r1);
-        vec3 gg=sign(dd)*(bx*r1+by*r2);float amp=(.0042-.0034*is(1.)-.0022*is(2.))*clamp(1.6-length(vViewPosition)*.12,0.,1.);
+        vec3 gg=sign(dd)*(bx*r1+by*r2);float amp=(.0042-.0034*is(1.)-.0022*is(2.)-.0036*gNear)*clamp(1.6-length(vViewPosition)*.12,0.,1.);
         normal=normalize(abs(dd)*normal-gg*amp);
         gHairT=vec3(0.);
         if(gOwn>.5){vec2 ux=dFdx(vBU),uy=dFdy(vBU);vec3 T=r1*ux.x+r2*uy.x,Bt=r1*ux.y+r2*uy.y;float mx=max(dot(T,T),dot(Bt,Bt));if(is(8.)>.5&&dot(T,T)>0.)gHairT=normalize(T);

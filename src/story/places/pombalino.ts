@@ -106,7 +106,26 @@ export class Pombalino extends Place {
     wreck(this, 0, 1.95, 13.86, Math.PI, 1, 2.2);
     this.chalk('seta', 4.86, 1.6, 6.8, -Math.PI / 2, 0.55); this.chalk('traco', -2.6, 1.6, 3.16, 0, 0.5);
     rubble(this, -3.6, 0, 5.2, 0.9, 20); rubble(this, 4, UP, -17, 0.8, 18); rubble(this, 3, 0, -1, 0.9, 12);
-    this.clock(-2.4, 2.1, 8.72, 0, 0.2); this.clock(1.9, UP + 2.1, -14.26, 0, 0.2);
+    // entrada: aparador, retratos, bengaleiro e as marcas do que já lá não está
+    this.solid('madeira', 2.9, 0, 8.98, 1.5, 0.06, 0.42, 0, '#5d4028'); this.box('madeira', 2.9, 0.8, 8.98, 1.6, 0.05, 0.46, 0, '#6d4a2b'); this.box('madeira', 2.9, 0.6, 8.98, 1.5, 0.2, 0.4, 0, '#5d4028');
+    for (const s of [-0.7, 0.7]) for (const q of [-0.16, 0.16]) this.box('madeira', 2.9 + s, 0, 8.98 + q, 0.055, 0.62, 0.055, 0, '#5d4028');
+    for (const s of [-0.36, 0.36]) this.add('latao', new THREE.SphereGeometry(0.018, 10, 8).translate(2.9 + s, 0.7, 9.19));
+    this.cyl(this.paint('#7d9aa8', 0.2), 3.35, 0.85, 8.96, 0.07, 0.24, null, 18, 0.045); this.box('pano', 2.7, 0.852, 9, 0.7, 0.006, 0.36, 0.05, '#c9c0a6');
+    const frame = (x: number, y: number, w: number, h: number, tilt: number, k: number) => {
+      const g = new THREE.Group(); g.position.set(x, y, 8.72); g.rotation.z = tilt; this.world.add(g);
+      for (const s of [-1, 1]) { this.box('madeira', (s * w) / 2, -h / 2 - 0.03, 0.02, 0.05, h + 0.06, 0.04, 0, '#3f2c1b', g); this.box('madeira', 0, (s * h) / 2 - 0.025, 0.02, w, 0.05, 0.04, 0, '#3f2c1b', g); }
+      this.decal(drawn(192, 256, (c, W, H) => {
+        const R = seeded(60 + k), q = c.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#8d7f63'); q.addColorStop(1, '#4b3f2d'); c.fillStyle = q; c.fillRect(0, 0, W, H);
+        // retrato de estúdio desbotado: ombros, colarinho, cabeça na sombra
+        c.fillStyle = '#241c13'; c.beginPath(); c.moveTo(20, H); c.quadraticCurveTo(28, 168, 80, 158); c.lineTo(112, 158); c.quadraticCurveTo(164, 168, 172, H); c.fill(); c.fillStyle = '#c3b392'; c.beginPath(); c.moveTo(82, 156); c.lineTo(96, 196); c.lineTo(110, 156); c.fill();
+        c.fillStyle = '#a58f6d'; c.beginPath(); c.ellipse(96, 112, 30, 40, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(36,26,16,.62)'; c.beginPath(); c.ellipse(108, 114, 22, 40, 0, 0, 7); c.fill(); c.fillStyle = '#1d150d'; c.beginPath(); c.ellipse(96, 82, 34, 20, 0, 3.1, 6.35); c.fill();
+        for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${R() < 0.5 ? '30,24,12' : '190,176,140'},${R() * 0.22})`; c.beginPath(); c.arc(R() * W, R() * H, 4 + R() * 30, 0, 7); c.fill(); }
+      }), 0, 0, 0.012, w, h, 0, 0, g);
+    };
+    frame(2.5, 1.72, 0.42, 0.56, 0.05, 1); frame(3.25, 1.66, 0.34, 0.46, -0.12, 2); frame(-3.7, 1.75, 0.5, 0.66, -0.03, 3);
+    for (const s of [0, 0.22, 0.44, 0.66]) this.add('latao', new THREE.TorusGeometry(0.035, 0.007, 6, 12, 4).rotateY(Math.PI / 2).translate(-1.9 + s, 1.62, 8.78)); this.box('madeira', -1.57, 1.62, 8.74, 0.9, 0.1, 0.03, 0, '#4d3521');
+    this.box('pano', -1.9, 0.82, 8.83, 0.34, 0.8, 0.12, 0.05, '#3c4038'); this.box('pano', -1.46, 0.95, 8.82, 0.26, 0.66, 0.09, -0.08, '#5a3a2c');
+    this.clock(-2.7, 2.2, 8.72, 0, 0.2); this.clock(1.9, UP + 2.1, -14.26, 0, 0.2);
   }
   floor(_x: number, z: number): number { return z > -3 ? 0 : z < -8.4 ? UP : (UP * (-3 - z)) / 5.4; }
   private *breach(i: number, x: number, z: number, text: string): Script {

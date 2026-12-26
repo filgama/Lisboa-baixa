@@ -66,12 +66,12 @@ export function buildRain(scene, n = 5200, dry = null) {
       float v=17.+position.x*5.,gust=sin(t*.37+position.z*3.)*.5+sin(t*.91)*.35;vec3 dir=normalize(vec3(1.7+gust,-v,.5*gust));
       vec3 q=position*S+dir*v*t;q.x+=sin(t*1.3+position.z*40.)*.04;
       vec3 w=mod(q-c+S*.5,S)-S*.5+c;float d=distance(w,c);
-      float len=L<.5?.34:L<1.5?.42+.2*position.x:1.5,wd=L<.5?.0032:L<1.5?.0016+d*.00042:.010+d*.0006;
+      float len=L<.5?.34:L<1.5?.42+.2*position.x:1.5,wd=L<.5?.0032:L<1.5?.0016+d*.00042:.007+d*.0004;
       a=L<.5?smoothstep(2.4,1.4,d)*smoothstep(.45,.9,d)*.34:L<1.5?smoothstep(12.,5.,d)*smoothstep(1.2,2.6,d):smoothstep(31.,20.,d)*smoothstep(9.,15.,d)*.5;
       if(all(greaterThan(w,lo))&&all(lessThan(w,hi)))a=0.;
       vec3 side=normalize(cross(dir,w-c));w+=-dir*len*e.x+side*wd*e.y;q2=e.xy;
       gl_Position=a<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}`,
-    fragmentShader: 'uniform float o;varying float a;varying vec2 q2;void main(){float f=(1.-q2.y*q2.y)*smoothstep(0.,.25,q2.x)*smoothstep(1.,.35,q2.x);gl_FragColor=vec4(.44,.55,.64,a*o*f*1.25);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    fragmentShader: 'uniform float o;varying float a;varying vec2 q2;void main(){float f=max(0.,1.-q2.y*q2.y)*smoothstep(0.,.25,q2.x)*smoothstep(1.,.35,q2.x);gl_FragColor=vec4(.44,.55,.64,a*o*f*1.25);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
   })); m.frustumCulled = false; scene.add(m);
   return (time, cam) => { U.t.value = time; U.c.value.copy(cam); };
 }

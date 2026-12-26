@@ -20,7 +20,7 @@ export class Terreiro extends Place {
     this.startWeapons = ['pistol', 'axe'];
     this.fog = ['#0f1b1d', 0.013];
     this.far = 800;
-    this.ambient = 0.3;
+    this.ambient = 0.42;
     this.view.fov = 60;
     this.clean = true;
     // água das sarjetas a subir pela praça
@@ -64,7 +64,7 @@ export class Terreiro extends Place {
     this.world.add(this.key);
     const flash = nightSky(this, { k: 1.2 });
     rain(this);
-    this.hemi('#6b8c94', '#2a322e', 1.05);
+    this.hemi('#6b8c94', '#2a322e', 1.5);
     this.sea(0, -18, 150, 150, { mirror: true, colour: '#0d1715' });
     // o relâmpago vem do rio: a sombra do cavalo cai na fachada norte
     this.lightning([-0.12, 0.32, 1], 4.2, 6, flash);

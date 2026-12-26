@@ -30,7 +30,7 @@ const once = (k: string, f: () => THREE.BufferGeometry) => { let g = cache.get(k
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 function mat(k: 'casca' | 'concha' | 'alga'): THREE.MeshStandardMaterial {
   let m = mats.get(k);
-  if (!m) { m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: k === 'casca' ? 0.86 : k === 'alga' ? 0.42 : 0.82, color: k === 'concha' ? '#a59c86' : '#ffffff' }); m.userData.keep = true; mats.set(k, m); }
+  if (!m) { m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: k === 'casca' ? 0.86 : k === 'alga' ? 0.42 : 0.55, color: k === 'concha' ? '#cfc6b0' : '#ffffff' }); m.userData.keep = true; mats.set(k, m); }
   return m;
 }
 
@@ -52,7 +52,7 @@ const barnacles = (k: number) => once(`craca${k}`, () => {
 });
 /** mexilhões cerrados: o bico na pedra, a ponta redonda para fora */
 const mussels = (k: number) => once(`mex${k}`, () => {
-  const s = new Shape(), R = seeded(70 + k), base = C('#1c2230'), edge = C('#6a6f86');
+  const s = new Shape(), R = seeded(70 + k), base = C('#39414f'), edge = C('#8f94a6');
   for (let i = 0; i < 26; i++) {
     const a = i * 2.39996 + k, q = Math.sqrt((i + 0.3) / 26), tilt = 0.45 + 0.55 * R() + 0.3 * (1 - q), dir = a + (R() - 0.5) * 2, size = 0.062 + R() * 0.035;
     const ax = V(Math.sin(dir) * Math.cos(tilt), Math.sin(tilt), Math.cos(dir) * Math.cos(tilt)), flat = V(0, 1, 0).cross(ax).normalize(), sp = R() * Math.PI, wide = flat.clone().multiplyScalar(Math.cos(sp)).addScaledVector(ax.clone().cross(flat), Math.sin(sp)), thick = ax.clone().cross(wide), foot = V(Math.sin(a) * 0.17 * q, -0.012, Math.cos(a) * 0.17 * q);

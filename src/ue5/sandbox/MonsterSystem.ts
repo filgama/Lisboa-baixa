@@ -105,7 +105,7 @@ const STATS: Record<EnemyArchetype, Stats> = {
 };
 
 const MAX_ATTACK_TOKENS = 2;
-const PARTICLE_POOL_SIZE = 120;
+const PARTICLE_POOL_SIZE = 260;
 const PROJECTILE_POOL_SIZE = 12;
 /** a partir daqui usa a malha leve, e deixa de se desenhar */
 const LOD = 14;
@@ -115,6 +115,7 @@ const CORPSE_TIME = 9;
 
 const DYES = ['#ffffff', '#6a7fa8', '#a8584a', '#8f8a5a', '#d8cfb8', '#4d5f55', '#9a7f9c'], TONES = ['#ffffff', '#e6d9cf', '#cfd6cc', '#f2cdbb', '#b9a99c'];
 
+const UP = new THREE.Vector3(0, 1, 0);
 export class MonsterSystem {
   public monsters: MonsterEntity[] = [];
   public hitboxes: THREE.Object3D[] = [];
@@ -126,13 +127,16 @@ export class MonsterSystem {
   private particleCursor = 0;
   private readonly _dummy = new THREE.Object3D();
   private readonly _color = new THREE.Color();
+  private readonly _v = new THREE.Vector3();
   private spawned = 0;
   private readonly hidden = new THREE.MeshBasicMaterial({ visible: false });
 
   constructor(private readonly scene: THREE.Scene, public level: Level, private readonly flames: Flames, private readonly isSoftwareGl: boolean) {
     // Pre-allocate pooled InstancedMesh particles (blood, cordyceps spores, sparks)
-    const pGeo = new THREE.BoxGeometry(0.075, 0.075, 0.075);
-    const pMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    // gotas e lascas recebem luz; só as faíscas a têm própria
+    const pGeo = new THREE.IcosahedronGeometry(0.02, 1);
+    const pMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.28 });
+    pMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance+=vColor.rgb*vec3(1.,.62,.25)*step(.95,vColor.r)*9.;\n#endif'); };
     this.particleMesh = new THREE.InstancedMesh(pGeo, pMat, PARTICLE_POOL_SIZE);
     this.particleMesh.frustumCulled = false;
     this._dummy.scale.set(0, 0, 0);
@@ -274,6 +278,7 @@ export class MonsterSystem {
     speed = 3.2
   ): void {
     this._color.set(colorHex);
+    count *= 2;
     for (let i = 0; i < count; i++) {
       const idx = this.particleCursor;
       this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
@@ -290,7 +295,7 @@ export class MonsterSystem {
       p.vz = Math.sin(theta) * mag;
       p.maxLife = 0.28 + Math.random() * 0.26;
       p.life = p.maxLife;
-      p.scale = 0.7 + Math.random() * 1.1;
+      p.scale = 0.3 + Math.random() ** 3 * 1.5;
       this.particleMesh.setColorAt(idx, this._color);
     }
     if (this.particleMesh.instanceColor) {
@@ -374,10 +379,11 @@ export class MonsterSystem {
       p.y = Math.max(0.04, p.y + p.vy * realDt);
       p.z += p.vz * realDt;
       const frac = p.life / p.maxLife;
-      const s = p.scale * frac;
+      // esticadas na direção em que voam
+      const s = p.scale * Math.min(1, frac * 2.2), v = Math.hypot(p.vx, p.vy, p.vz) || 1;
       this._dummy.position.set(p.x, p.y, p.z);
-      this._dummy.rotation.set(p.life * 8, p.life * 6, 0);
-      this._dummy.scale.set(s, s, s);
+      this._dummy.quaternion.setFromUnitVectors(UP, this._v.set(p.vx / v, p.vy / v, p.vz / v));
+      this._dummy.scale.set(s * 0.55, s * (0.8 + Math.min(5, v * 0.9)), s * 0.55);
       this._dummy.updateMatrix();
       this.particleMesh.setMatrixAt(i, this._dummy.matrix);
     }

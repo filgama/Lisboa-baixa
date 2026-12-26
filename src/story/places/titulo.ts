@@ -1,30 +1,24 @@
-/** Ecrã de título: o nome gravado no lioz, com a água a cobri-lo. */
-import { Place, type PlaceCtx, type Script } from '../place';
-import { drawn } from '../textures';
+/** Ecrã de título: o Cais das Colunas visto do rio, à chuva, com a maré a subir os degraus. */
+import type { PlaceCtx, Script } from '../place';
+import { Cais } from './cais';
 
-export class Titulo extends Place {
-  spawn = { x: 0, z: 60, yaw: 0 };
+export class Titulo extends Cais {
+  private up = false;
   constructor(c: PlaceCtx) {
     super(c);
-    this.fog = ['#070c0e', 0.05];
-    this.ambient = 0.5;
-    this.water = 0;
-    for (let i = 0; i < 7; i++) this.box('lioz', 0, -1.1 + i * 0.2 - 0.9, 1.6 - i * 0.42, 14, 0.9, 0.5);
-    this.box('lioz', 0, -1, -2.2, 14, 5, 0.6);
-    this.decal(drawn(2048, 512, (g, w, h) => {
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (const [dx, dy, c] of [[3, 4, 'rgba(255,248,226,.5)'], [-3, -4, 'rgba(10,8,5,.75)'], [0, 0, 'rgba(38,31,22,.92)']] as Array<[number, number, string]>) { g.fillStyle = c; g.font = '236px Marcellus, serif'; g.fillText('PREIA-MAR', w / 2 + dx, h * 0.45 + dy); }
-    }), -2.7, 1.55, -1.88, 4.7, 1.18);
-    this.sea(0, 2, 60, 60, { mirror: true });
-    this.clock(-4.5, 2.75, -1.86, 0, 0.27);
-    this.lamp(-3.2, 2.2, 1.4, '#ffc487', 9, 12);
-    this.lamp(3, 1.4, 2.6, '#7fb0a8', 5, 10);
-    this.hemi('#5b7a80', '#121a18', 0.5);
-    this.lightning([0.4, 0.8, 1], 3, 9);
-    this.tick((_, t) => { this.water = 0.62 + Math.sin(t * 0.16) * 0.42; });
+    this.spawn = { x: 0, z: 60, yaw: 0 };
+    this.boat.visible = false;
+    // um candeeiro ainda aceso no cais, e o projetor da praça por trás das colunas
+    const lit = this.lamp(9.4, 6.3, 1.8, '#ffb45e', 60, 24); this.glare(9.4, 6.15, 1.5, '#ffb45e', 5, 0.7);
+    this.lamp(1.5, 5.6, 8.2, '#a9cbd2', 34, 20); this.glare(1, 4.6, -40, '#8fb4c4', 46, 0.42); this.shaft([4, 3, -60], [-14, 60, -90], 1.5, 12, '#a8c8d8', 0.2);
+    const reflex = this.lamp(-7.6, 3.4, 15.4, '#ffb45e', 5, 9);
+    this.tick((_, t) => { const k = Math.sin(t * 31) * Math.sin(t * 2.3) > 0.86 ? 0.35 : 1; lit.intensity = 60 * k; reflex.intensity = 5 * k; });
+    this.up = true;
+    this.tick((_, t) => { this.water = 0.5 + Math.sin(t * 0.12) * 0.45 + Math.sin(t * 0.72) * 0.07; });
   }
   protected *play(): Script {
-    for (;;) yield* this.film({ from: [-0.6, 1.75, 4.4], to: [0.5, 1.6, 4.2], look: [-0.15, 1.35, -2], lookTo: [0.1, 1.3, -2], time: 26, fov: 48 });
+    for (;;) yield* this.film({ from: [-3.6, 2.5, 25.5], to: [-1.4, 2.3, 24.2], look: [-7.6, 4.1, 6], lookTo: [-6.8, 4.1, 6], time: 40, fov: 52 });
   }
-  floor(): number { return -20; }
+  /** não há ninguém no título: a personagem fica fora de vista */
+  floor(x: number, z: number): number { return this.up ? -20 : super.floor(x, z); }
 }

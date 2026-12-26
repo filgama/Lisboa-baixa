@@ -9,7 +9,7 @@ import { bags, cobbles, crate, hera, launch, put, root, tram } from './props';
 const LAND = 3.4;
 export class Cais extends Place {
   spawn = { x: 0.6, z: 17.9, yaw: Math.PI };
-  private readonly boat = new THREE.Group();
+  protected readonly boat = new THREE.Group();
   private loose = 0;
   constructor(c: PlaceCtx) {
     super(c);
@@ -45,13 +45,14 @@ export class Cais extends Place {
     // cracas e algas até à linha da preia-mar
     const R = seeded(8);
 { const list: Record<'craca' | 'mexilhao' | 'sargaco', Array<[number, number, number, number, number, number]>> = { craca: [], mexilhao: [], sargaco: [] };
-      for (let i = 0; i < 420; i++) {
-        // crescem no espelho e na quina dos degraus, e cada uma à sua altura da maré
-        const z = 5.6 + R() * 13, x = (R() - 0.5) * 16.4, edge = R() < 0.62, k = Math.floor((z - 5) / 0.7), zz = edge ? 5 + (k + 1) * 0.7 - 0.02 : z, y = this.floor(x, edge ? zz - 0.05 : z); if (y > 2.5) continue;
+      for (let i = 0, cx = 0, cz = 0; i < 300; i++) {
+        // em colónias, no espelho e na quina dos degraus, e cada uma à sua altura da maré
+        if (i % 9 === 0) { cx = (R() < 0.5 ? -1 : 1) * (8 - R() * R() * 8); cz = 8 + R() * 11; }
+        const z = Math.max(5.6, cz + (R() - 0.5) * 1.5), x = Math.max(-8.2, Math.min(8.2, cx + (R() - 0.5) * 1.7)), edge = R() < 0.62, k = Math.floor((z - 5) / 0.7), zz = edge ? 5 + (k + 1) * 0.7 - 0.02 : z, y = this.floor(x, edge ? zz - 0.05 : z); if (y > 1.7) continue;
         const kind = y > 1.4 ? 'craca' : R() < 0.5 ? 'mexilhao' : R() < 0.8 ? 'craca' : 'sargaco';
         list[kind].push([x, edge ? y - R() * 0.14 : y, zz + (edge ? 0.02 : 0), edge ? Math.PI / 2 : 0, edge ? 0 : R() * 6.28, (kind === 'sargaco' ? 0.3 : 0.5) + R() * (kind === 'sargaco' ? 0.35 : 0.7)]);
       }
-      for (let i = 0; i < 20; i++) list.sargaco.push([(R() - 0.5) * 16, this.floor(0, 11.6 + R() * 0.6) + 0.02, 11.4 + R() * 0.9, 0, R() * 6.28, 0.35 + R() * 0.5]); // o que a última vaga deixou
+      for (let i = 0; i < 9; i++) list.sargaco.push([(R() - 0.5) * 16, this.floor(0, 11.6 + R() * 0.6) + 0.02, 11.4 + R() * 0.9, 0, R() * 6.28, 0.35 + R() * 0.5]); // o que a última vaga deixou
       for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const a = R() * 6.28, h = R() * 1.5; list[h > 0.9 ? 'craca' : 'mexilhao'].push([s * 6.2 + Math.sin(a) * 0.55, this.floor(6.2, 13.6) + 0.75 + h, 13.6 + Math.cos(a) * 0.55, Math.PI / 2, a, 0.6 + R() * 0.5]); }
       for (const k of ['craca', 'mexilhao', 'sargaco'] as const) shore(this, k, list[k]);
     }

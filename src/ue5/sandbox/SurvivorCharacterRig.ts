@@ -237,6 +237,7 @@ export class SurvivorRig {
     w.add(sec);
     this.bones[B.foreL].add(w);
     if (this.who !== 'tomas') return;
+    w.add(wetSleeve());
     const yellow = new THREE.MeshStandardMaterial({ map: tapeTexture(), roughness: 0.6, side: THREE.DoubleSide });
     for (const [x, len, r] of [[0.02, 0.34, 0.12], [-0.03, 0.24, -0.2]]) {
       const g = new THREE.PlaneGeometry(0.035, len, 1, 8).rotateY(Math.PI).translate(0, -len / 2, 0), p = g.attributes.position;
@@ -250,7 +251,7 @@ export class SurvivorRig {
     this.bones[B.chest].add(this.tape);
     // rádio de curto alcance, preso ao peito
     const radio = propMesh('radio');
-    if (radio) { radio.position.set(0.125, 0.02, 0.104); radio.rotation.set(-0.12, 0.25, 0.05); radio.scale.setScalar(0.8); this.bones[B.chest].add(radio); this.radio = radio; }
+    if (radio) { radio.position.set(0.125, 0.02, 0.07); radio.rotation.set(-0.12, 0.25, 0.05); radio.scale.setScalar(0.8); this.bones[B.chest].add(radio); this.radio = radio; }
   }
 
   radio: THREE.Object3D | null = null;
@@ -453,6 +454,40 @@ export interface SurvivorRigHandles {
   flashlightLensMat: THREE.MeshStandardMaterial;
 }
 
+/** manga encharcada do braço do relógio: pregas que se acumulam sobre o punho cosido. Eixo −x: para o cotovelo */
+function wetSleeve(): THREE.Mesh {
+  const N = 112, M = 96, L = 0.155, P: number[] = [], U: number[] = [], K: number[] = [], I: number[] = [], S = Math.sin;
+  for (let i = 0; i <= N; i++) for (let k = 0; k <= M; k++) {
+    // as primeiras fiadas dobram o punho para dentro
+    const lip = Math.max(0, 5 - i) / 5, t = Math.max(0, i - 5) / (N - 5), s = 0.03 + t * L - (lip > 0 ? S(lip * 3.14) * 0.0014 : 0), a = (k / M) * Math.PI * 2;
+    const hem = s < 0.053 ? 1 : 0, soft = Math.min(1, Math.max(0, (s - 0.053) / 0.012));
+    const ph = s * 215 + 1.25 * S(a + 0.6) + 0.9 * S(2 * a + s * 34), ph2 = s * 118 - 1.7 * S(a - 1.1) + 0.7 * S(3 * a + 2);
+    const crest = (x: number) => (1 - Math.abs(S(x * 0.5))) ** 1.7, f = crest(ph) * (0.55 + 0.45 * S(a * 2 + s * 60 + 1)), f2 = crest(ph2 + 0.8) * (0.6 + 0.4 * S(a + s * 25));
+    const seam = Math.exp(-(((s - 0.0335) / 0.0007) ** 2)) + Math.exp(-(((s - 0.0505) / 0.0007) ** 2)), fell = Math.exp(-(((((a + 3.4) % 6.283) - 3.14) / 0.05) ** 2));
+    const r = (0.0505 + (s - 0.03) * 0.16 + soft * (f * 0.0062 + f2 * 0.0084) + hem * (0.0012 + 0.0008 * S(3 * a + 1)) - seam * 0.0006 + fell * 0.0007 - lip * 0.004);
+    P.push(-s, S(a) * r * 1.02 - 0.0035 - (s - 0.03) * 0.03, Math.cos(a) * r * 1.02 - 0.036 + (s - 0.03) * 0.03); U.push((a / 6.283) * 30, s * 122);
+    const c = (0.5 + 0.5 * Math.min(1, soft * (f + f2) * 0.8 + hem * 0.5 + 0.1)) * (1 - seam * 0.45) * (0.86 + 0.14 * S(s * 90 + a * 3)); K.push(c, c, c);
+  }
+  for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const o = i * (M + 1) + k, q = o + M + 1; I.push(o, o + 1, q + 1, o, q + 1, q); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals();
+  // sarja: diagonais finas, com um ou outro fio grosso
+  const n = 64, a = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = 128 + 70 * S(((x + y) / 8) * 6.283) + 34 * S((x / 4) * 6.283) + (((x * 37 + y * 91) % 23) - 11) * 1.6; a.set([v, v, v, 255], (y * n + x) * 4); }
+  const w = new THREE.DataTexture(a, n, n); w.wrapS = w.wrapT = THREE.RepeatWrapping; w.magFilter = THREE.LinearFilter; w.minFilter = THREE.LinearMipmapLinearFilter; w.generateMipmaps = true; w.anisotropy = 4; w.needsUpdate = true;
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#263442', vertexColors: true, roughness: 0.4, bumpMap: w, bumpScale: 0.6, side: THREE.DoubleSide })); m.name = 'manga'; m.castShadow = m.receiveShadow = true;
+  return m;
+}
+/** o que um refletor gasto desenha na parede: núcleo quente, coroa fraca, estrias e manchas da lente */
+function reflector(): THREE.Texture {
+  const n = 256, a = new Uint8Array(n * n * 4), N = (x: number) => Math.sin(x * 3 + 1.3) * 0.5 + Math.sin(x * 7 + 0.4) * 0.3 + Math.sin(x * 17 + 2) * 0.2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = (x / (n - 1)) * 2 - 1.02, v = (y / (n - 1)) * 2 - 0.98, r = Math.hypot(u, v), t = Math.atan2(v, u);
+    const core = Math.exp(-((r / 0.2) ** 2)), wide = 0.4 * Math.max(0, 1 - r) ** 1.35, ring = 0.13 * Math.exp(-(((r - 0.47 - N(t) * 0.02) / 0.05) ** 2)), smear = 1 - 0.16 * Math.exp(-(((u - 0.24) / 0.16) ** 2 + ((v + 0.2) / 0.1) ** 2));
+    const k = Math.min(1, (core * 0.75 + wide + ring) * (1 + N(t) * 0.12 * Math.min(1, r * 3)) * smear) * (r < 1 ? 1 : 0), i = (y * n + x) * 4;
+    a[i] = 255 * k; a[i + 1] = 255 * k * (0.93 + 0.05 * core); a[i + 2] = 255 * k * (0.82 + 0.12 * core); a[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(a, n, n); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
 export function buildSurvivorCharacterRig(
   scene: THREE.Scene,
   textures: SandboxTextureBundle,
@@ -487,9 +522,10 @@ export function buildSurvivorCharacterRig(
     15,
     34,
     THREE.MathUtils.degToRad(26),
-    0.7,
+    1,
     0.6
   );
+  if (!isSoftwareGl) flashlightSpot.map = reflector();
   flashlightSpot.castShadow = !isSoftwareGl;
   if (flashlightSpot.castShadow) {
     flashlightSpot.shadow.mapSize.set(1024, 1024);

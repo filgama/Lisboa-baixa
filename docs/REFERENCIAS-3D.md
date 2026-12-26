@@ -29,6 +29,14 @@ As páginas da Grab3D dizem que as malhas partem de geração por IA e são reto
 | Convento do Carmo | [Reconstrução 3D histórica (ITEFI-CSIC)](https://www.itefi.csic.es/en/publicaciones/3d-reconstruction-carmo-convent-historical-evolution-and-3d-modeling) |
 | Arco da Rua Augusta | Não encontrei modelo livre. Existe um levantamento laser de 2011 da Faculdade de Arquitetura (archc3d.fa.ulisboa.pt), que é preciso pedir. |
 
+## Adaptado de código aberto
+
+| Elemento | Origem | Licença |
+| --- | --- | --- |
+| Mexilhões, cracas, sargaço e casca das raízes (`src/story/places/mare.ts`) | [TreeGen](https://github.com/SamG-Coder/treegen-native), © 2026 SamG-Coder e colaboradores | MIT |
+
+As formas foram reescritas para o browser a partir da leitura do código; o programa original não foi compilado nem incluído.
+
 ## Encontrado e por usar
 
 | Elemento | Modelo | Autor | Licença |

@@ -252,7 +252,7 @@ export abstract class Place implements Level {
             diffuseColor.rgb*=1.-.55*smoothstep(.12,.0,vWall.x);
           }
           float over=vTide.y-uTide.x-(tq-.5)*.16;slime=smoothstep(.02,-.22,over);
-          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.44,.45,.34)+vec3(.003,.005,.002),slime*(.7+.3*tq));
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*mix(vec3(.46,.46,.36),vec3(.2,.3,.1),smoothstep(.35,.75,wide*.6+tq*.4))+vec3(.003,.006,.002),slime*(.7+.3*tq));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.49,.38),smoothstep(.05,.0,abs(over-.015))*smoothstep(.35,.75,tq)*.55*step(-50.,uTide.x));`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.28),slime);')
         // luz que a água refrata no fundo e devolve às paredes e aos tetos
@@ -314,7 +314,7 @@ export abstract class Place implements Level {
     const l = Math.hypot(x2 - x1, z2 - z1), dx = (x2 - x1) / l, dz = (z2 - z1) / l, ry = Math.atan2(-dz, dx);
     const piece = (a: number, b: number, y0: number, y1: number) => {
       if (b - a < 0.01 || y1 - y0 < 0.01) return;
-      const m = (a + b) / 2, lo = dado ? Math.min(y1, y + dado[1]) : y0;
+      const m = (a + b) / 2, lo = dado ? Math.max(y0, Math.min(y1, y + dado[1])) : y0;
       if (dado && lo > y0) this.box(dado[0], x1 + dx * m, y0, z1 + dz * m, b - a, lo - y0, t + 0.03, ry, null, undefined, [y, y + h]);
       // rodapé e régua a rematar o azulejo
       if (dado && lo > y0 && lo - y > dado[1] - 0.01) { const X = x1 + dx * m, Z = z1 + dz * m; if (y0 - y < 0.01) this.box('madeira', X, y, Z, b - a, 0.13, t + 0.075, ry, '#4b3a28'); this.box('madeira', X, lo - 0.02, Z, b - a, 0.055, t + 0.09, ry, '#5f4b34'); }
@@ -526,7 +526,7 @@ export abstract class Place implements Level {
     this.wrist = 1; this.frozen = true;
     yield 0.5;
     const a = this.wristShot();
-    yield* this.film({ from: e.from, to: a.from, look: e.look, lookTo: a.look, time: 0.8, fov: e.fov, fovTo: 30, arc: [0.25, 0.5] }, { ...a, time, fov: 30 }, { from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 0.9, fov: 30, fovTo: e.fov, arc: [0.25, 0.5] });
+    yield* this.film({ from: e.from, to: a.from, look: e.look, lookTo: a.look, time: 0.8, fov: e.fov, fovTo: 27, arc: [0.25, 0.5] }, { ...a, time, fov: 27 }, { from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 0.9, fov: 27, fovTo: e.fov, arc: [0.25, 0.5] });
     this.wrist = 0; this.frozen = false;
   }
   /** plano fechado do punho esquerdo, de frente para o mostrador */
@@ -535,7 +535,8 @@ export abstract class Place implements Level {
     if (!w) return { from: [p.x, p.y + 1.6, p.z], look: [p.x, p.y + 1.3, p.z + 0.3] };
     w.updateWorldMatrix(true, false);
     const c = new THREE.Vector3().setFromMatrixPosition(w.matrixWorld), n = new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 2), h = new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 1);
-    c.addScaledVector(h, -0.035);
+    // chega o quadro à mão: a manga entra pela esquerda, o casaco fica de fora
+    c.addScaledVector(h, -0.03).addScaledVector(new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 0), 0.026);
     const f = c.clone().addScaledVector(n, 0.3).add(new THREE.Vector3(0, 0.05, 0));
     return { from: [f.x, f.y, f.z], look: [c.x, c.y, c.z] };
   }

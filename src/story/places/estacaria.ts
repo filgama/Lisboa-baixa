@@ -18,7 +18,7 @@ export class Estacaria extends Place {
     super(c);
     this.startWeapons = ['pistol', 'axe'];
     this.fog = ['#171108', 0.05];
-    this.ambient = 0.2;
+    this.ambient = 0.34; this.beam = 0.35;
     this.view = { arm: 1.6, height: 1.6, shoulder: 0.42, fov: 60, ceiling: 2.7 };
     this.water = 0.12;
     this.tideLine = 0.75;
@@ -41,7 +41,17 @@ export class Estacaria extends Place {
     for (let i = 0; i < 7; i++) { const x = (R() - 0.5) * 24, z = (R() - 0.5) * 34, p: V3[] = [[x, 0.1, z], [x + 1 + R(), 0.35, z + 1.5], [x + 1.5, 1.4, z + 2.6], [x + 2.4, 3, z + 3.4]]; this.root3(p, 0.06); }
     for (const [x, z] of [[2, 9], [-7, -4], [6, -14]]) { const g = new THREE.Group(); this.box('madeira', 0, -0.1, 0, 1.3, 0.1, 0.22, 0.3, '#7d5c38', g); this.float(g, x, z, 0, 0.3); }
     this.sea(0, -2, 58, 74, { mirror: true, colour: '#080704' });
-    this.hemi('#a08450', '#33291a', 0.5);
+    this.hemi('#a08450', '#33291a', 0.95);
+    // gambiarra dos arqueólogos, presa às vigas: um lume a cada poucos metros
+    const cord: V3[] = [];
+    for (const [x, z, on] of [[1.5, 14.6, 1], [-1.5, 6.2, 0.8], [1.5, -2.2, 1], [-1.4, -10.6, 0.7], [-8, 2, 0.8], [8.6, -8, 0.9]]) {
+      if (Math.abs(x) < 3) cord.push([x, 2.78, z]);
+      this.bar('ferro', [x, 2.8, z], [x, 2.44, z], 0.008, '#1c1a16'); this.cyl('ferro', x, 2.36, z, 0.035, 0.09, '#2a2723', 12);
+      this.add(this.glow('#ffb765', 2.6 * on), new THREE.SphereGeometry(0.045, 14, 10).scale(1, 1.25, 1).translate(x, 2.31, z)); for (let k = 0; k < 4; k++) this.add('ferro', new THREE.TorusGeometry(0.075, 0.004, 5, 16).rotateY((k / 4) * Math.PI).translate(x, 2.31, z), '#6b665c');
+      this.glare(x, 2.3, z, '#ffb765', 0.9, 0.35);
+      if (!c.soft || Math.abs(x) < 3) this.lamp(x, 2.2, z, '#ffb469', 7 * on, 9);
+    }
+    for (let i = 0; i + 1 < cord.length; i++) { const a = cord[i], b = cord[i + 1], mid: V3 = [(a[0] + b[0]) / 2, 2.5, (a[2] + b[2]) / 2]; this.bar('ferro', a, mid, 0.008, '#1c1a16'); this.bar('ferro', mid, b, 0.008, '#1c1a16'); }
     // brilho do maçarico ao fundo
     const far = this.lamp(0, 1.4, -20, '#9fd0ff', 0, 14);
     this.tick((dt, t) => { this.water += Math.sign(this.want - this.water) * Math.min(Math.abs(this.want - this.water), dt * 0.22); far.intensity = this.welding ? 20 + Math.sin(t * 60) * 12 : 2.5; });
