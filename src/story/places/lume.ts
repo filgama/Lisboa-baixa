@@ -66,28 +66,29 @@ export function braziers(p: Place, at: Array<[x: number, y: number, z: number]>,
 export function wading(p: Place): void {
   if (typeof document === 'undefined') return;
   const RINGS = 14, DROPS = 90, o = new THREE.Object3D(), off = new THREE.Matrix4().makeScale(0, 0, 0);
-  const ringMap = drawn(128, 128, (g) => { for (const [r, w, a] of [[52, 5, 0.75], [43, 2.5, 0.35], [34, 1.6, 0.2]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.filter = 'blur(1.4px)'; g.beginPath(); for (let i = 0; i <= 60; i++) { const k = (i / 60) * 6.283, q = r + Math.sin(k * 3 + r) * 1.6 + Math.sin(k * 7) * 0.8; g[i ? 'lineTo' : 'moveTo'](64 + Math.cos(k) * q, 64 + Math.sin(k) * q); } g.stroke(); } });
+  // anel partido, mais grosso para onde se vai: espuma, não um círculo desenhado
+  const ringMap = drawn(256, 256, (g) => { const R = seeded(5); g.lineCap = 'round'; for (const [r, w, a, n] of [[104, 5, 0.5, 90], [92, 3, 0.22, 60], [74, 2, 0.14, 40]]) for (let i = 0; i < n; i++) { const k = R() * 6.283, l = 0.05 + R() * 0.22, q = r + (R() - 0.5) * 7 + Math.sin(k * 3) * 3; g.strokeStyle = `rgba(255,255,255,${a * (0.15 + R() * 0.5) * (0.55 + 0.45 * Math.sin(k))})`; g.lineWidth = w * (0.4 + R()); g.filter = `blur(${1 + R() * 2.5}px)`; g.beginPath(); g.arc(128, 128, q, k, k + l); g.stroke(); } });
+  const crownMap = drawn(128, 96, (g) => { const R = seeded(9); g.lineCap = 'round'; for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (R() - 0.5) * 2.5, r = 18 + R() * 58, x = 64 + (R() - 0.5) * 44, y = 94; g.strokeStyle = `rgba(255,255,255,${0.08 + R() * 0.3})`; g.lineWidth = 0.6 + R() * 2.6; g.filter = `blur(${0.4 + R() * 1.4}px)`; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * r * 0.4, y - r * 0.8, x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r); g.stroke(); if (R() < 0.6) { g.fillStyle = `rgba(255,255,255,${0.3 + R() * 0.5})`; g.beginPath(); g.arc(x + Math.cos(a) * r * 0.84, y + Math.sin(a) * r * 1.08, 0.7 + R() * 1.4, 0, 7); g.fill(); } } });
   const dropMap = drawn(32, 32, (g) => { const q = g.createRadialGradient(16, 14, 0, 16, 16, 14); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.5, 'rgba(230,240,245,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32); });
   // material que recebe luz: na água às escuras a espuma não pode brilhar sozinha
-  const rm = new THREE.MeshStandardMaterial({ map: ringMap, color: '#a9bcc2', transparent: true, opacity: 0.6, depthWrite: false, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const rm = new THREE.MeshStandardMaterial({ map: ringMap, color: '#8d9ea3', transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const dm = new THREE.MeshStandardMaterial({ map: dropMap, color: '#c4d3d8', transparent: true, opacity: 0.8, depthWrite: false, roughness: 0.2 });
   const rings = Array.from({ length: RINGS }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), rm.clone()); m.visible = false; m.renderOrder = 6; p.root.add(m); return { m, t: 9, s: 1 }; });
+  const cm = new THREE.MeshStandardMaterial({ map: crownMap, color: '#b4c4ca', transparent: true, depthWrite: false, roughness: 0.3, side: THREE.DoubleSide }), crowns = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.75).translate(0, 0.375, 0), cm.clone()); m.visible = false; m.renderOrder = 7; p.root.add(m); return { m, t: 9, s: 1 }; });
   const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), dm, DROPS), d = Array.from({ length: DROPS }, () => ({ t: 9, life: 1, x: 0, y: 0, z: 0, u: 0, v: 0, w: 0, s: 0 }));
   drops.frustumCulled = false; drops.renderOrder = 7; for (let i = 0; i < DROPS; i++) drops.setMatrixAt(i, off); p.root.add(drops);
-  let px = NaN, pz = 0, step = 0, side = 1, r = 0, q = 0;
-  p.tick((dt, _t, v) => {
-    const x = v.player.x, z = v.player.z, deep = p.depth(x, z), vx = (x - (Number.isNaN(px) ? x : px)) / Math.max(dt, 1e-3), vz = (z - (Number.isNaN(px) ? z : pz)) / Math.max(dt, 1e-3), sp = Math.min(6, Math.hypot(vx, vz)); px = x; pz = z;
-    const top = p.water ?? -99;
-    if (deep > 0.02 && sp > 0.5 && Math.hypot(vx, vz) < 12) {
-      step += dt * (1.1 + sp * 0.52);
-      if (step >= 1) {
-        step = 0; side = -side; const nx = vx / sp, nz = vz / sp, fx = x + nx * 0.22 - nz * 0.13 * side, fz = z + nz * 0.22 + nx * 0.13 * side, hard = Math.min(1, sp / 5) * (deep > 0.5 ? 0.55 : 1);
+  let r = 0, q = 0;
+  p.step = (fx, fz, vx, vz) => {
+    const top = p.water, deep = p.depth(fx, fz), hard = Math.min(1, Math.hypot(vx, vz) / 5) * (deep > 0.5 ? 0.55 : 1); if (deep < 0.015) return;
         const a = rings[r++ % RINGS]; a.t = 0; a.s = 0.5 + hard * 0.8 + Math.min(deep, 0.5); a.m.position.set(fx, top + 0.012, fz); a.m.rotation.y = Math.random() * 6.28;
+        const b = crowns[r % 6]; b.t = 0; b.s = 0.16 + hard * 0.42; b.m.position.set(fx, top, fz); b.m.scale.x = Math.random() < 0.5 ? -1 : 1;
         const n = Math.round(3 + hard * 13);
         for (let i = 0; i < n; i++) { const e = d[q++ % DROPS], k = Math.random() * 6.283, o2 = 0.4 + Math.random() * 1.1 * hard; Object.assign(e, { t: 0, life: 0.34 + Math.random() * 0.3, x: fx, y: top + 0.02, z: fz, u: Math.cos(k) * o2 + vx * 0.32, v: 0.7 + Math.random() * 1.9 * hard, w: Math.sin(k) * o2 + vz * 0.32, s: 0.018 + Math.random() * 0.035 }); }
-      }
-    }
-    for (const a of rings) { a.t += dt; const k = a.t / 1.5; a.m.visible = k < 1; if (k < 1) { a.m.scale.setScalar(a.s * (0.25 + 1.5 * Math.sqrt(k))); (a.m.material as THREE.MeshStandardMaterial).opacity = 0.62 * (1 - k) ** 1.6; } }
+  };
+  p.tick((dt, _t, v) => {
+    const top = p.water;
+    for (const a of rings) { a.t += dt; const k = a.t / 1.5; a.m.visible = k < 1; if (k < 1) { a.m.scale.setScalar(a.s * (0.25 + 1.5 * Math.sqrt(k))); (a.m.material as THREE.MeshStandardMaterial).opacity = 0.55 * (1 - k) ** 1.4 * Math.min(1, k * 7); } }
+    for (const a of crowns) { a.t += dt; const k = a.t / 0.3; a.m.visible = k < 1; if (k < 1) { a.m.rotation.y = Math.atan2(v.camera.position.x - a.m.position.x, v.camera.position.z - a.m.position.z); const w = a.s * (0.6 + 0.9 * k); a.m.scale.set(Math.sign(a.m.scale.x || 1) * w, a.s * Math.sin(Math.min(1, 0.12 + k) * Math.PI) ** 0.7, 1); (a.m.material as THREE.MeshStandardMaterial).opacity = 0.85 * (1 - k) ** 0.8; } }
     d.forEach((e, i) => {
       e.t += dt; if (e.t > e.life || e.y < top - 0.02) { drops.setMatrixAt(i, off); return; }
       e.v -= 7.5 * dt; e.x += e.u * dt; e.y += e.v * dt; e.z += e.w * dt;

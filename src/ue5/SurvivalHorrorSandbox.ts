@@ -1260,9 +1260,12 @@ export class SurvivalHorrorSandbox {
             this.pace.z * simDt,
             0.36
           );
+          // contra uma parede o corpo para a sério: não fica a correr no mesmo sítio
+          const real = simDt > 0 ? Math.hypot(stepRes.x - this.playerPos.x, stepRes.z - this.playerPos.z) / simDt : 0, full = this.pace.length();
           this.playerPos.x = stepRes.x;
           this.playerPos.z = stepRes.z;
-          this.isMoving = stepRes.moved && this.pace.lengthSq() > 0.12;
+          if (simDt > 0 && real < full * 0.3) this.pace.multiplyScalar(Math.max(0.25, real / Math.max(full, 0.01)));
+          this.isMoving = stepRes.moved && full > 0.35 && (simDt <= 0 || real > 0.3);
       }
 
       // Auto-pickup ammo & medkits on walk-over so resource scavenging feels effortless
@@ -1359,6 +1362,7 @@ export class SurvivalHorrorSandbox {
       if (stepCycle !== this.lastFootstepCycle) {
         this.lastFootstepCycle = stepCycle;
         if (!this.crouching) gameAudio.play('footstep_wet');
+        if (stage?.step && this.depth > 0.015 && this.depth < 1.32) { const f = this.rig.lowFoot(this._v1); stage.step(f.x, f.z, this.pace.x, this.pace.z); }
         // correr dentro de água ouve-se; à chuva, menos
         if (stage && !this.crouching && (this.sprinting || this.depth > 0.03)) this.monsterSystem.alertMonstersInRadius(this.playerPos.x, this.playerPos.z, (this.sprinting ? 7 : 3.4) * wadeNow.noise * (stage.sky ? 0.6 : 1));
       }

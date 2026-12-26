@@ -203,6 +203,8 @@ export abstract class Place implements Level {
 
   /** dentro de casa, num lugar ao ar livre */
   indoors(_x: number, _z: number): boolean { return false; }
+  /** chamado a cada pé que assenta dentro de água */
+  step: ((x: number, z: number, vx: number, vz: number) => void) | null = null;
   /** fecha a construção: junta a geometria e calcula os caminhos */
   finish(): this {
     this.flush();

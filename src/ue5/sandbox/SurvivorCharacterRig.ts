@@ -4,6 +4,7 @@ import type { SandboxTextureBundle } from '../sandboxTextures';
 import type { WeaponId } from '../../game/gameRules';
 import { B, makeSkeleton, solveArm } from '../creatures/biped';
 import { organicMaterial, organicU } from '../creatures/material';
+import { gloveMaterial } from '../creatures/glove';
 import { HEROES, survivorGeometry, type Hero, type HeroId } from '../creatures/survivor';
 import { DIAL, watchDial } from '../../story/dial';
 import { bodyMaps, gunMaps, prop, propMesh } from '../models/library';
@@ -124,6 +125,7 @@ export class SurvivorRig {
   constructor(textures: SandboxTextureBundle, soft: boolean, lensMat: THREE.Material, readonly who: HeroId = 'tomas') {
     const hero = (this.hero = HEROES[who]), body = survivorGeometry(soft, who), { bones, skeleton } = makeSkeleton(hero.J);
     this.material = organicMaterial(0.35, bodyMaps(hero.body));
+    if (who === 'tomas') this.glove = gloveMaterial(this.material, hero.J[B.handL]);
     this.bones = bones;
     organicU(this.material).uHero.value = 0.13;
     this.mesh = new THREE.SkinnedMesh(body, this.material);
@@ -281,6 +283,8 @@ export class SurvivorRig {
   private sink = 0;
   /** só existe no plano do relógio */
   private sleeve: THREE.Mesh | null = null;
+  private glove = { value: 0 };
+  private close = 0;
   private readonly hipM = new THREE.Matrix4();
   private readonly hipQ = new THREE.Quaternion();
   /**
@@ -355,6 +359,11 @@ export class SurvivorRig {
     return drop - this.sink * 0.8;
   }
 
+  /** o pé que está mais em baixo, no mundo */
+  public lowFoot(out: THREE.Vector3): THREE.Vector3 {
+    const a = this.bones[14].getWorldPosition(out), ax = a.x, ay = a.y, az = a.z, b = this.bones[17].getWorldPosition(out);
+    return b.y <= ay ? b : out.set(ax, ay, az);
+  }
   pose(p: SurvivorPose, dt: number): void {
     const b = this.bones, k = (r: number) => 1 - Math.exp(-r * dt);
     // fôlego: quem corre fica a arfar uns segundos; quem está parado olha em volta e muda o peso de perna
@@ -411,7 +420,9 @@ export class SurvivorRig {
     if (m) this.muzzle.position.set(...MUZZLE[shown as WeaponId]).applyQuaternion(m.quaternion).add(m.position);
 
     // mão esquerda: horas, apoio, lanterna ou caída
-    if (this.sleeve) this.sleeve.visible = (p.wrist ?? 0) > 0.01;
+    // o braço demora a baixar: a manga e a luva de perto ficam até sair do plano
+    this.close = (p.wrist ?? 0) > 0.01 ? 2.2 : Math.max(0, this.close - dt);
+    if (this.sleeve) this.sleeve.visible = this.close > 1; this.glove.value = this.close > 0 ? 1 : 0;
     if ((p.wrist ?? 0) > 0.01) {
       this.torch.visible = false;
       this.wL.lerp(T.set(0.02, 1.3 + bobY + breath * 0.004, 0.34), k(9));
