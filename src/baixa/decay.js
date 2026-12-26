@@ -37,7 +37,7 @@ export function weather(root) {
         {float u=vGw.x+vGw.z*1.13,y=vGw.y;bool flat_=abs(vGu)>.7;if(flat_){u=vGw.x;y=vGw.z;}
         float big=gn(vec2(u*.16,y*.2))*.6+gn(vec2(u*.7,y*.6))*.4,run=flat_?gn(vec2(u*1.3,y*1.3))*.65+gn(vec2(u*4.,y*4.))*.35:gn(vec2(u*3.1,y*.16))*.65+gn(vec2(u*9.,y*.4))*.35,fine=gn(vec2(u*17.,y*17.));
         float d=smoothstep(.35,.85,big*.55+run*.5),lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-        vec3 c=mix(diffuseColor.rgb,vec3(lum),.08);c=mix(c,c*c*vec3(.95,.9,.8)*1.1,.35);c*=mix(1.08,.52,d)*(.88+.22*fine);
+        vec3 c=mix(diffuseColor.rgb,vec3(lum),.08);c=mix(c,c*c*vec3(.95,.9,.8)*1.1,.35);c*=mix(1.08,.52,d)*(.9+.08*fine+.12*gn(vec2(u*63.,y*63.)));
         float moss=smoothstep(.55,.8,big*.7+fine*.18+run*.2)*(.35+.65*smoothstep(.2,.9,vGu));c=mix(c,vec3(.075,.1,.045)*(.7+fine*.6),moss*.42);
         float f2=gn(vec2(u*41.,y*41.)),bf=gn(vec2(u*.42+7.,y*.5))*.72+gn(vec2(u*2.3,y*2.3))*.17+gn(vec2(u*6.7,y*6.7))*.08+fine*.05+f2*.025,bw=max(fwidth(bf),.003),bare=smoothstep(.735-bw,.735+bw,bf)*NOPEDRA;
         // por baixo do reboco: chapisco à beira, tijolo e argamassa no meio
@@ -46,7 +46,7 @@ export function weather(root) {
         c=mix(c,under,bare*step(.12,lum));c*=1.-.35*smoothstep(.70,.735,bf)*(1.-bare)*NOPEDRA*.6;
         diffuseColor.rgb=c;
         // relevo e brilho saem da mesma sujidade: reboco caído fica fundo, escorrido fica húmido
-        gH=(lum*.010+fine*.004+run*.003-bare*step(.12,lum)*.014)*smoothstep(42.,14.,length(vViewPosition));gR=fine*.14-d*.26+moss*.2+bare*.1;}
+        gH=(lum*.010+fine*.0012+run*.002-bare*step(.12,lum)*.014)*smoothstep(42.,14.,length(vViewPosition));gR=fine*.14-d*.26+moss*.2+bare*.1;}
         #include <roughnessmap_fragment>
         roughnessFactor=roughnessFactor>.25?clamp(roughnessFactor+gR,.3,1.):roughnessFactor;`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=relief(normal,vViewPosition,gH);'); };

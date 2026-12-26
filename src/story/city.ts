@@ -59,7 +59,7 @@ export function quarter(p: Place, near: Box[], far: Box[], reach = 60): void {
 }
 /** a beira do passeio: lancil de lioz em pedras soltas umas das outras e pilaretes de ferro. Devolve os obstáculos */
 function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: THREE.Group, local: (x: number, z: number) => [number, number], r: number): Seg[] {
-  const out: Seg[] = [], stones: THREE.Matrix4[] = [], drains: THREE.Matrix4[] = [], posts: THREE.Matrix4[] = [], o = new THREE.Object3D(), R = rng(41), lines: Array<[number, number, number, number, number]> = [];
+  const out: Seg[] = [], stones: THREE.Matrix4[] = [], drains: THREE.Matrix4[] = [], bands: THREE.Matrix4[] = [], posts: THREE.Matrix4[] = [], o = new THREE.Object3D(), R = rng(41), lines: Array<[number, number, number, number, number]> = [];
   fitRoads(data);
   for (const q of data.roads) if (q.w > 2.4 && q.k !== 'service') for (let i = 0; i < q.p.length - 2; i += 2) lines.push([q.p[i], q.p[i + 1], q.p[i + 2], q.p[i + 3], q.w / 2]);
   const inRoad = (x: number, z: number, but: number) => lines.some(([a, b, c, d, w], n) => { if (n === but) return false; const dx = c - a, dz = d - b, k = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * k, z - b - dz * k) < w - 0.05; });
@@ -71,6 +71,8 @@ function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: 
       if (Math.hypot(lx, lz) > Math.min(r, 130) || inRoad(x, z, n) || inWall(x, z)) continue;
       const y = H(x, z), slope = Math.atan2(H(x + dx, z + dz) - H(x - dx, z - dz), 2);
       o.position.set(x, y + (R() - 0.5) * 0.012, z); o.rotation.set(0, -Math.atan2(dz, dx), slope + (R() - 0.5) * 0.01, 'YXZ'); o.scale.set(1, 1, 0.94 + R() * 0.12); o.updateMatrix(); stones.push(o.matrix.clone());
+      // cercadura de basalto no passeio, paralela ao lancil
+      const ex = x - dz * s * 0.98, ez = z + dx * s * 0.98; if (!inWall(ex, ez) && !inRoad(ex, ez, n)) { const g = Math.atan2(H(ex, ez) - y, 0.98); o.position.set(x, y + 0.012, z); o.rotation.set(0, -Math.atan2(dz, dx) + (s < 0 ? Math.PI : 0), s < 0 ? -slope : slope, 'YXZ'); o.scale.set(1, 1, 1); o.rotateX(-g); o.updateMatrix(); bands.push(o.matrix.clone()); }
       if (k % 21 === 9) { o.position.set(x + dz * s * 0.32, y + 0.012, z - dx * s * 0.32); o.updateMatrix(); drains.push(o.matrix.clone()); }
       if (k % 4 === 2 && R() > 0.12) {
         const px = x - dz * s * 0.34, pz = z + dx * s * 0.34; if (inWall(px, pz)) continue;
@@ -83,8 +85,10 @@ function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: 
   const slab = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.13, -0.1], [0.13, -0.1], [0.13, 0.04], [0.105, 0.065], [-0.105, 0.065], [-0.13, 0.04]].map((q) => new THREE.Vector2(q[0], q[1]))), { depth: 0.996, bevelEnabled: false }).translate(0, 0, -0.498).rotateY(Math.PI / 2);
   const post = new THREE.LatheGeometry([[0.085, 0], [0.09, 0.05], [0.075, 0.09], [0.06, 0.13], [0.052, 0.2], [0.046, 0.62], [0.056, 0.64], [0.06, 0.67], [0.05, 0.7], [0.042, 0.73], [0.06, 0.78], [0.066, 0.83], [0.055, 0.88], [0.025, 0.915], [0, 0.92]].map((q) => new THREE.Vector2(q[0], q[1])), 10);
   const grate: THREE.BufferGeometry[] = [new THREE.BoxGeometry(0.62, 0.02, 0.03).translate(0, 0, 0.17), new THREE.BoxGeometry(0.62, 0.02, 0.03).translate(0, 0, -0.17), new THREE.BoxGeometry(0.66, 0.004, 0.36).translate(0, -0.012, 0)]; for (let i = 0; i <= 9; i++) grate.push(new THREE.BoxGeometry(0.026, 0.022, 0.34).translate(-0.3 + i * 0.0667, 0, 0));
+  const inlay: number[] = []; for (const [z0, rows] of [[0.5, 3], [0.88, 1]]) for (let j = 0; j < rows; j++) for (let i = 0; i < 14; i++) { const q = 1.02 / 14, x = i * q - 0.51, z = z0 + j * q, e = () => 0.004 + R() * 0.013, a = [x + e(), z + e()], b = [x + e(), z + q - e()], c = [x + q - e(), z + q - e()], d = [x + q - e(), z + e()]; for (const [u, v] of [a, b, c, a, c, d]) inlay.push(u, 0, v); }
+  const band = new THREE.BufferGeometry(); band.setAttribute('position', new THREE.Float32BufferAttribute(inlay, 3)); band.computeVertexNormals();
   // por quarteirões, para que só se desenhe o que se vê
-  for (const [geo, mat, list, cast] of [[slab, new THREE.MeshStandardMaterial({ color: '#8d8573', roughness: 0.62 }), stones, false], [post, new THREE.MeshStandardMaterial({ color: '#1f2826', roughness: 0.5, metalness: 0.5 }), posts, true], [mergeGeometries(grate), new THREE.MeshStandardMaterial({ color: '#101514', roughness: 0.55, metalness: 0.6 }), drains, false]] as const) {
+  for (const [geo, mat, list, cast] of [[band, new THREE.MeshStandardMaterial({ color: '#191b1f', roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), bands, false], [slab, new THREE.MeshStandardMaterial({ color: '#8d8573', roughness: 0.62 }), stones, false], [post, new THREE.MeshStandardMaterial({ color: '#1f2826', roughness: 0.5, metalness: 0.5 }), posts, true], [mergeGeometries(grate), new THREE.MeshStandardMaterial({ color: '#101514', roughness: 0.55, metalness: 0.6 }), drains, false]] as const) {
     const cells = new Map<string, THREE.Matrix4[]>(); for (const m of list) { const k = `${Math.floor(m.elements[12] / 45)},${Math.floor(m.elements[14] / 45)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(m); }
     for (const q of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, q.length); q.forEach((v, i) => m.setMatrixAt(i, v)); m.receiveShadow = true; m.castShadow = cast; m.computeBoundingSphere(); group.add(m); }
   }

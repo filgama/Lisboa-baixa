@@ -53,10 +53,10 @@ function masks(data) {
 
 function cobbles() {
   const n = 1024, k = 30, q = n / k, [c, g] = canvas(n), R = rng(21);
-  g.fillStyle = '#7f786c'; g.fillRect(0, 0, n, n);
+  g.fillStyle = '#a39a89'; g.fillRect(0, 0, n, n);
   for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) {
-    const v = 196 + R() * 54, e = () => (R() - .5) * q * .22; g.fillStyle = `rgb(${v},${v - 4},${v - 14})`;
-    const x = i * q + q * .08, y = j * q + q * .08, w = q * .84;
+    const v = 205 + R() * 48, e = () => (R() - .5) * q * .42; g.fillStyle = `rgb(${v},${v - 4},${v - 14})`;
+    const x = i * q + q * .08, y = j * q + q * .08, w = q * .9;
     g.beginPath(); g.moveTo(x + Math.abs(e()), y + Math.abs(e())); g.lineTo(x + w - Math.abs(e()), y + Math.abs(e())); g.lineTo(x + w - Math.abs(e()), y + w - Math.abs(e())); g.lineTo(x + Math.abs(e()), y + w - Math.abs(e())); g.fill();
     g.fillStyle = `rgba(90,80,65,${R() * .16})`; g.fill();
   }
@@ -93,7 +93,8 @@ export function buildGround(data, H, scene, wet = null) {
       if(a.b>.5)discard;
       // eixos da malha pombalina
       vec2 e=vec2(dot(vW.xz,vec2(.955,-.295)),dot(vW.xz,vec2(.295,.955)));
-      vec3 st=texture2D(cob,e/2.2).rgb;float big=texture2D(noi,vW.xz/90.).r*.5+texture2D(noi,vW.xz/23.).r*.5;
+      // pedra miúda assente em diagonal
+      vec3 st=texture2D(cob,vec2(e.x+e.y,e.y-e.x)*.7071/2.2+(texture2D(noi,e/7.).rg-.5)*.012).rgb;float big=texture2D(noi,vW.xz/90.).r*.5+texture2D(noi,vW.xz/23.).r*.5;
       vec3 col=st*vec3(1.0,.965,.89);
       float dark=0.;
       float wv=sin(e.y*6.2832/2.3+sin(e.x*6.2832/5.2)*1.9);
@@ -115,9 +116,9 @@ export function buildGround(data, H, scene, wet = null) {
       col*=.72+.56*big;
       diffuseColor.rgb=col*1.12;wetR=mix(.78,.93,as);
       float low=texture2D(noi,vW.xz/37.+.13).r*.45+texture2D(noi,vW.xz/11.).r*.35+texture2D(noi,vW.xz/3.7).r*.2;
-      gPud=smoothstep(.565,.50,low-.055*as-.03*kerb)*(1.-smoothstep(.4,.6,a.g))*step(.001,uPud);
+      gPud=smoothstep(.565,.50,low+.05*(1.-as)-.055*as-.03*kerb)*(1.-smoothstep(.4,.6,a.g))*step(.001,uPud);
       gPud=clamp(gPud*smoothstep(0.,.5,uPud)*(.55+uPud*.7),0.,1.);
-      diffuseColor.rgb*=mix(1.,mix(.55,.30,gPud),step(.001,uPud));
+      diffuseColor.rgb*=mix(1.,mix(mix(.86,.55,as),.30,gPud),step(.001,uPud));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.06,.045),gPud*.55);
       wetR=mix(mix(wetR,.66,step(.001,uPud)),.5,gPud);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

@@ -91,7 +91,7 @@ export function many(p: Place, id: PropId, part: string, list: Spray[], parent: 
 }
 /** hera a cobrir um pano de parede: canto, direção na horizontal, largura e altura; mais densa em baixo */
 export function hera(p: Place, x: number, y: number, z: number, ry: number, w: number, h: number, n: number, seed = 1, parent?: THREE.Object3D, hole?: (u: number, v: number) => boolean): void {
-  const R = seeded(seed), a: Spray[] = [], b: Spray[] = [], c = Math.cos(ry), s = Math.sin(ry), stems = Math.max(2, Math.round(w / 1.1)), way: Array<[number, number]> = [], bark = p.paint('#3a2e22', 0.95);
+  const R = seeded(seed), a: Spray[] = [], b: Spray[] = [], c = Math.cos(ry), s = Math.sin(ry), stems = Math.max(2, Math.round(w / 1.1)), way: Array<[number, number]> = [], bark = p.paint('#6a5a45', 0.95);
   const at = (u: number, v: number, o: number): V3 => [x + u * c + o * s, y + v, z - u * s + o * c];
   // caules que sobem colados à pedra e se dividem; as folhas nascem deles
   const grow = (u0: number, v0: number, len: number, r: number, lean: number, deep: number): void => {
@@ -99,8 +99,8 @@ export function hera(p: Place, x: number, y: number, z: number, ry: number, w: n
     for (let i = 0; i <= k; i++) { if (Math.abs(u) > w / 2 + 0.1 || v > h || (i && hole?.(u, v))) break; pts.push(new THREE.Vector3(...at(u, v, 0.03))); for (let q = 0; q < (deep ? 3 : 1 + i / 4); q++) way.push([u + (R() - 0.5) * 0.3, v + (R() - 0.5) * 0.35]); if (deep < 2 && i > 1 && R() < 0.3) grow(u, v, (len - i * 0.35) * (0.3 + R() * 0.4), r * 0.55, lean + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.5), deep + 1); u += Math.sin(lean) * 0.35 + (R() - 0.5) * 0.16; v += Math.cos(lean) * 0.35; lean = lean * 0.9 + (R() - 0.5) * 0.35; }
     if (pts.length > 2 && typeof document !== 'undefined') p.add(bark, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, r, 4), null, parent, false);
   };
-  for (let i = 0; i < stems; i++) grow(((i + 0.3 + R() * 0.4) / stems - 0.5) * w, 0, h * (0.45 + R() * 0.6), 0.028, (R() - 0.5) * 0.5, 0);
-  const m = Math.min(way.length, Math.round(n * 0.62)); for (let i = 0; i < m; i++) { const [u, v] = way[Math.floor(R() * way.length)]; if (v < 0 || v > h || hole?.(u, v)) continue; const q = at(u, v, 0.03 + R() * 0.07); (R() < 0.72 ? b : a).push([...q, Math.PI / 2 + (R() - 0.5) * 0.4, ry + (R() - 0.5) * 0.4, R() * 6.28, 0.5 + R() * 0.6]); }
+  for (let i = 0; i < stems; i++) grow(((i + 0.3 + R() * 0.4) / stems - 0.5) * w, 0, h * (0.45 + R() * 0.6), 0.015, (R() - 0.5) * 0.5, 0);
+  const m = Math.min(way.length, Math.round(n * 0.95)); for (let i = 0; i < m; i++) { const [u, v] = way[Math.floor(R() * way.length)]; if (v < 0 || v > h || hole?.(u, v)) continue; const q = at(u, v, 0.03 + R() * 0.07); (R() < 0.72 ? b : a).push([...q, Math.PI / 2 + (R() - 0.5) * 0.4, ry + (R() - 0.5) * 0.4, R() * 6.28, 0.5 + R() * 0.6]); }
   many(p, 'hera', 'viva', b, parent); many(p, 'hera', 'seca', a, parent);
 }
 /** tufos de musgo a escorrer */
