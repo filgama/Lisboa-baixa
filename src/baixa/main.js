@@ -5,6 +5,7 @@ import { makeGround, buildGround, buildWater, buildSky, buildStreetLife } from '
 import { buildLandmarks } from './landmarks.js';
 import { makePlayer } from './player.js';
 import { PostFx } from '../ue5/render/post';
+import { buildPeople } from './people.js';
 import { sculptures } from './sculptures.js';
 
 const $ = i => document.getElementById(i), stage = $('stage'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,8 +13,8 @@ const fail = m => { $('load').hidden = false; $('msg').textContent = m; $('bar')
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } } };
 
 const LIGHT = {
-  manha: { az: 118, el: 36, sun: '#fff1dc', si: 4.3, top: '#1f5aa8', hor: '#b9d2e4', glow: '#ffe9c4', amb: 1.25, gnd: '#a59a86', fog: '#b4c8d6', exp: .8, cl: .9 },
-  tarde: { az: 228, el: 27, sun: '#ffdcae', si: 4.6, top: '#2c65ad', hor: '#c6d4dc', glow: '#ffb878', amb: 1.25, gnd: '#a89a82', fog: '#c3c6c4', exp: .8, cl: .85 },
+  manha: { az: 118, el: 36, sun: '#fff1dc', si: 4.3, top: '#1f5aa8', hor: '#b9d2e4', glow: '#ffe9c4', amb: 1.7, gnd: '#a59a86', fog: '#b4c8d6', exp: .8, cl: .9 },
+  tarde: { az: 228, el: 27, sun: '#ffdcae', si: 4.6, top: '#2c65ad', hor: '#c6d4dc', glow: '#ffb878', amb: 1.7, gnd: '#a89a82', fog: '#c3c6c4', exp: .8, cl: .85 },
   noite: { az: 200, el: 48, sun: '#93aee0', si: .32, top: '#0a1428', hor: '#27344e', glow: '#2a3a5c', amb: .8, gnd: '#3a2d22', fog: '#1b2537', exp: 1.15, cl: .35 },
 };
 const QUAL = { leve: { px: 1, sh: 1024, r: 38, fx: 1 }, media: { px: 1.5, sh: 2048, r: 75, fx: 1 }, alta: { px: 2, sh: 4096, r: 125, fx: 2 } };
@@ -39,7 +40,7 @@ async function start() {
   const data = await load(); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1500))]);
   await step(.65, 'A assentar a calçada'); const H = makeGround(data.grid); buildGround(data, H, scene); const water = buildWater(scene), sky = buildSky(scene);
   await step(.75, 'A levantar os quarteirões'); const city = buildCity(data, scene, { worn: .12 }), art = await sculptures();
-  await step(.9, 'A colocar monumentos e candeeiros'); buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps);
+  await step(.9, 'A colocar monumentos e candeeiros'); buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople });
   const P = makePlayer(camera, H, city.colliders, data.land, stage); P.still = still;
 
   const sun = new THREE.DirectionalLight(), sc = sun.shadow.camera, SH = 85; sun.castShadow = true; Object.assign(sc, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 520 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target);

@@ -121,7 +121,7 @@ export function buildGround(data, H, scene, wet = null) {
       vec2 e=vec2(dot(vW.xz,vec2(.955,-.295)),dot(vW.xz,vec2(.295,.955)));
       // pedra miúda assente em diagonal
       vec2 cu=vec2(e.x+e.y,e.y-e.x)*.7071/2.2+(texture2D(noi,e/7.).rg-.5)*.012;vec3 st=texture2D(cob,cu).rgb;float big=texture2D(noi,vW.xz/90.).r*.5+texture2D(noi,vW.xz/23.).r*.5;
-      vec3 col=pow(st,vec3(1.25))*vec3(.86,.80,.69);
+      vec3 col=pow(st,vec3(1.15))*vec3(1.12,1.03,.88);
       float dark=0.;
       float wv=sin(e.y*6.2832/2.3+sin(e.x*6.2832/5.2)*1.9);
       dark=max(dark,step(.5,b.r)*smoothstep(-.12,.12,wv));
@@ -225,8 +225,8 @@ export function buildSky(scene) {
   return { U, mesh: m };
 }
 
-export function buildStreetLife(data, H, scene, wallLamps, { people = true, tramStop = null } = {}) {
-  const O = new THREE.Object3D();
+export function buildStreetLife(data, H, scene, wallLamps, { people = null, tramStop = null } = {}) {
+  const O = new THREE.Object3D(), STRIDE = 1.42; // metros por ciclo de dois passos: é o que impede os pés de patinar
   // árvores: tufos de folhas com normais esféricas
   const [c, g] = canvas(256), R = rng(31);
   for (let i = 0; i < 150; i++) { const v = R(); g.fillStyle = `rgb(${70 + v * 60},${98 + v * 62},${36 + v * 30})`; g.save(); g.translate(20 + R() * 216, 20 + R() * 216); g.rotate(R() * 6.3); g.beginPath(); g.ellipse(0, 0, 13, 6.5, 0, 0, 7); g.fill(); g.restore(); }
@@ -235,10 +235,14 @@ export function buildStreetLife(data, H, scene, wallLamps, { people = true, tram
   const lm = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .45, side: THREE.DoubleSide, roughness: .9 }), nt), tm = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#5d5043', roughness: 1 }), nt);
   data.trees.forEach(([x, z], i) => { const r = hash(i + 5), h = 3 + r * 2.2, w = 2.3 + hash(i + 77) * 1.5, y = H(x, z); O.rotation.set(0, r * 6.3, 0); O.position.set(x, y + h + w * .65, z); O.scale.set(w, w, w); O.updateMatrix(); lm.setMatrixAt(i, O.matrix); lm.setColorAt(i, new THREE.Color().setHSL(.2 + r * .08, .1 + r * .2, .72 + r * .2)); O.position.y = y - .2; O.scale.set(1, h + w * .5, 1); O.updateMatrix(); tm.setMatrixAt(i, O.matrix); });
   // candeeiros de pé (OSM) e de parede (regra de 7 em 7 vãos)
-  const lantern = [new THREE.CylinderGeometry(.21, .13, .46, 6).translate(0, 0, 0)], iron = new THREE.MeshStandardMaterial({ color: '#1d2422', roughness: .5, metalness: .4 });
+  const lantern = [new THREE.CylinderGeometry(.2, .127, .47, 6)], iron = new THREE.MeshStandardMaterial({ color: '#1d2422', roughness: .5, metalness: .4 });
   const glow = new THREE.MeshStandardMaterial({ color: '#e8e2cf', emissive: '#ffb765', emissiveIntensity: 0 });
-  const post = merge([new THREE.CylinderGeometry(.055, .08, 3.6, 8).translate(0, 1.8, 0), new THREE.CylinderGeometry(.16, .22, .8, 8).translate(0, .4, 0), new THREE.CylinderGeometry(.03, .28, .2, 6).translate(0, 4.2, 0), boxAt(0, 3.55, 0, .5, .05, .05)]);
-  const arm = merge([boxAt(0, -.24, -.38, .05, .05, .78), boxAt(0, -.42, -.72, .05, .42, .05), new THREE.CylinderGeometry(.03, .28, .18, 6).translate(0, .34, 0)]);
+  // lanterna sextavada de caixilho, coroa e pinha; a mesma no poste e na parede
+  const tubo = (P, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(...p))), P.length * 3, r, 5), volta = (cy, cz, r, a0, t, w, x = 0) => tubo(Array.from({ length: 12 }, (_, i) => { const k = i / 11, q = r * (1 - k * .78), a = a0 + t * k; return [x, cy + Math.sin(a) * q, cz + Math.cos(a) * q]; }), w);
+  const frame = [...Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3 + Math.PI / 6; return tubo([[Math.sin(a) * .135, -.24, Math.cos(a) * .135], [Math.sin(a) * .172, 0, Math.cos(a) * .172], [Math.sin(a) * .212, .24, Math.cos(a) * .212]], .011); }),
+    new THREE.CylinderGeometry(.225, .225, .025, 6).translate(0, .245, 0), new THREE.CylinderGeometry(.15, .13, .03, 6).translate(0, -.245, 0), new THREE.CylinderGeometry(.09, .24, .13, 6).translate(0, .32, 0), new THREE.CylinderGeometry(.075, .06, .07, 6).translate(0, .42, 0), new THREE.CylinderGeometry(.03, .1, .06, 6).translate(0, .485, 0), new THREE.SphereGeometry(.028, 6, 5).translate(0, .53, 0), new THREE.CylinderGeometry(.05, .015, .1, 6).translate(0, -.31, 0)];
+  const post = merge([new THREE.LatheGeometry([[.24, 0], [.24, .1], [.19, .14], [.17, .5], [.2, .54], [.2, .6], [.1, .7], [.085, .8], [.075, 1.9], [.1, 1.94], [.1, 2], [.066, 2.06], [.05, 3.3], [.085, 3.36], [.05, 3.42], [.04, 3.52], [.09, 3.58], [0, 3.6]].map(p => new THREE.Vector2(...p)), 10), boxAt(0, 3.22, 0, .56, .035, .035), new THREE.SphereGeometry(.035, 6, 5).translate(.28, 3.22, 0), new THREE.SphereGeometry(.035, 6, 5).translate(-.28, 3.22, 0), ...frame.map(g => g.clone().translate(0, 3.86, 0))]);
+  const arm = merge([...frame.map(g => g.clone()), tubo([[0, .53, 0], [0, .64, -.02], [0, .68, -.12], [0, .66, -.4], [0, .64, -.76]], .02), volta(.42, -.36, .2, 1.5, 7.2, .013), volta(.22, -.62, .15, 1.2, -6.6, .012), tubo([[0, -.12, -.74], [0, .1, -.72], [0, .3, -.6], [0, .56, -.24]], .015), boxAt(0, .3, -.755, .13, .95, .03), new THREE.SphereGeometry(.05, 6, 5).translate(0, -.2, -.75), new THREE.SphereGeometry(.05, 6, 5).translate(0, .8, -.75), volta(.78, -.1, .09, -1.4, 6, .011)]);
   const put = (geo, mat, list, f) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((v, i) => { O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); f(v, i); O.updateMatrix(); m.setMatrixAt(i, O.matrix); }); m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
   const posts = data.lamps.map(([x, z]) => [x, H(x, z), z]), all = [...posts.map(p => [p[0], p[1] + 3.86, p[2]]), ...wallLamps.map(l => l.slice(0, 3))];
   put(post, iron, posts, v => O.position.set(...v)); put(arm, iron, wallLamps, v => { O.position.set(v[0], v[1], v[2]); O.rotation.y = v[3]; }); put(lantern[0], glow, all, v => O.position.set(...v));
@@ -263,11 +267,7 @@ export function buildStreetLife(data, H, scene, wallLamps, { people = true, tram
   // transeuntes nos percursos pedonais
   const paths = [[[-139.7, -226.5], [-22.5, 156.3], [14.2, 276.6]], [[-215, -345], [-172, -238]], [[-233, -318], [-190, -240]], [[-30, 325], [70, 440]], [[80, 325], [10, 440]], [[22, -194], [-190, -128]], [[-10, 300], [60, 470]]];
   const n = people ? 110 : 1, ppl = []; for (let i = 0; i < n; i++) { const p = paths[i < 62 ? 0 : 1 + i % 6], L = p.slice(1).reduce((s, q, k) => s + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0); ppl.push({ p, L, s: hash(i * 3) * L, d: hash(i * 5) < .5 ? 1 : -1, o: (hash(i * 7) - .5) * 5.4, v: 1 + hash(i * 11) * .5, h: .92 + hash(i * 13) * .14 }); }
-  const cap = (r, l, y, sx = 1, sz = 1) => new THREE.CapsuleGeometry(r, l, 3, 8).scale(sx, 1, sz).translate(0, y, 0);
-  const skin = ['#c98f6b', '#e2b18f', '#8a5a3e', '#d9a27c', '#6a4430'], cloth = ['#26313f', '#8c2f2a', '#d9d2c2', '#41604f', '#6b7787', '#c49a4a', '#2b2b2b', '#7e6a8c'], hairc = ['#241a14', '#4a3220', '#8d6b42', '#aaa49a'], legc = ['#262b36', '#3d4a63', '#6b5d4c', '#1d1d1f'];
-  const std = o => new THREE.MeshStandardMaterial({ roughness: .9, ...o });
-  const body = merge([cap(.17, .34, 1.2, 1.12, .72), new THREE.CapsuleGeometry(.05, .5, 3, 6).rotateZ(.12).translate(.245, 1.12, 0), new THREE.CapsuleGeometry(.05, .5, 3, 6).rotateZ(-.12).translate(-.245, 1.12, 0)]), head = merge([new THREE.SphereGeometry(.105, 10, 8).scale(.9, 1.15, 1).translate(0, 1.62, .01), cap(.045, .08, 1.48)]), hair = new THREE.SphereGeometry(.118, 10, 8, 0, 6.3, 0, 1.75).scale(.95, 1.1, 1.05).translate(0, 1.64, -.018), leg = cap(.075, .68, -.42);
-  const parts = [[body, cloth], [head, skin], [hair, hairc], [leg, legc], [leg, legc]].map(([geo, pal], k) => { const m = new THREE.InstancedMesh(geo, std(), n); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.visible = people; for (let i = 0; i < n; i++) m.setColorAt(i, new THREE.Color(pick(pal, hash(i * 17 + (k > 2 ? 3 : k) * 101)))); scene.add(m); return m; });
+  const crowd = people ? people(scene, n) : null;
 
   let time = 0;
   function update(dt, pos) {
@@ -275,16 +275,15 @@ export function buildStreetLife(data, H, scene, wallLamps, { people = true, tram
     if (!tramStop) ts += dir * dt * 4.5; if (ts > cum.at(-1) - 12) dir = -1; if (ts < 12) dir = 1;
     const [ax, az] = along(ts + 2.6), [bx, bz] = along(ts - 2.6); tram.position.set((ax + bx) / 2, (H(ax, az) + H(bx, bz)) / 2, (az + bz) / 2); tram.rotation.set(0, Math.atan2(ax - bx, az - bz), 0); tram.rotateX(-Math.atan2(H(ax, az) - H(bx, bz), 5.2));
     if (!people) return;
-    ppl.forEach((q, i) => {
+    crowd.begin(); ppl.forEach((q, i) => {
       q.s += q.d * q.v * dt; if (q.s > q.L) q.d = -1; if (q.s < 0) q.d = 1;
       let s = q.s, k = 0; while (k < q.p.length - 2) { const l = Math.hypot(q.p[k + 1][0] - q.p[k][0], q.p[k + 1][1] - q.p[k][1]); if (s <= l) break; s -= l; k++; }
       const [x0, z0] = q.p[k], [x1, z1] = q.p[k + 1], l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l; let x = x0 + dx * s - dz * q.o, z = z0 + dz * s + dx * q.o;
       const px = x - pos.x, pz = z - pos.z, pd = Math.hypot(px, pz); if (pd < 1.1 && pd > .01) { x += px / pd * (1.1 - pd); z += pz / pd * (1.1 - pd); }
-      const ph = time * q.v * 5.2 + i, y = H(x, z) + Math.abs(Math.cos(ph)) * .025, ry = Math.atan2(dx * q.d, dz * q.d);
-      O.scale.setScalar(q.h); O.rotation.set(0, ry, 0, 'YXZ'); O.position.set(x, y, z); O.updateMatrix(); for (let k = 0; k < 3; k++) parts[k].setMatrixAt(i, O.matrix);
-      for (const s of [-1, 1]) { O.position.set(x + Math.cos(ry) * .085 * s, y + .91 * q.h, z - Math.sin(ry) * .085 * s); O.rotation.set(Math.sin(ph) * .48 * s, ry, 0, 'YXZ'); O.updateMatrix(); parts[s < 0 ? 3 : 4].setMatrixAt(i, O.matrix); }
+      q.dir ??= q.d; q.dir += (q.d - q.dir) * Math.min(1, dt * 4); q.ph = (q.ph ?? hash(i * 19)) + q.v * dt / (STRIDE * q.h);
+      crowd.put(i, x, H(x, z), z, Math.atan2(dx, dz) + (1 - q.dir) * Math.PI / 2, q.h, q.ph, pos);
     });
-    for (const m of parts) m.instanceMatrix.needsUpdate = true;
+    crowd.end();
   }
   return { update, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0; tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
 }
