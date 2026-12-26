@@ -4,11 +4,19 @@ import { cap, lobe, shelf } from './fungo';
 import { nightSky, rain } from '../city';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
+import { have, lay } from './objetos';
 import { hera, moss, pistolProp, put, rubble } from './props';
 
 const BAYS = [16, 8, 0, -8, -16], X = 5.4;
 interface Fire { x: number; z: number; on: boolean }
 interface Pillar { g: THREE.Group; x: number; z: number; fall: number }
+/** banco de igreja: ilhargas recortadas, assento e costas com régua, genuflexório */
+function pew(p: Place, g: THREE.Group): void {
+  const e = new THREE.Shape(); e.moveTo(-0.26, 0); e.lineTo(0.24, 0); e.lineTo(0.24, 0.07); e.quadraticCurveTo(0.17, 0.12, 0.18, 0.26); e.quadraticCurveTo(0.2, 0.38, 0.25, 0.43); e.quadraticCurveTo(0.27, 0.5, 0.18, 0.5); e.quadraticCurveTo(-0.08, 0.5, -0.13, 0.66); e.lineTo(-0.2, 0.96); e.quadraticCurveTo(-0.23, 1.04, -0.29, 0.98); e.lineTo(-0.24, 0.5); e.lineTo(-0.21, 0.12); e.lineTo(-0.26, 0.07); e.closePath();
+  for (const x of [-1.1, 0, 1.1]) p.add('movel', new THREE.ExtrudeGeometry(e, { depth: 0.045, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.022).rotateY(-Math.PI / 2).translate(x, 0, 0), '#6d4c30', g);
+  p.box('movel', 0, 0.42, 0.02, 2.26, 0.032, 0.4, 0, '#7d5a3a', g); for (const [y, h] of [[0.56, 0.1], [0.69, 0.1], [0.82, 0.13]]) p.add('movel', new THREE.BoxGeometry(2.22, h, 0.024).rotateX(-0.17).translate(0, y + h / 2, -0.165 - (y - 0.56) * 0.17), '#74532f', g);
+  p.add('movel', new THREE.CylinderGeometry(0.022, 0.022, 2.3, 10).rotateZ(Math.PI / 2).translate(0, 0.985, -0.25), '#5d4028', g); p.box('movel', 0, 0.14, -0.36, 2.1, 0.035, 0.14, 0, '#6d4c30', g);
+}
 export class Nave extends Place {
   spawn = { x: 0, z: 20.5, yaw: Math.PI };
   private readonly fires: Fire[] = [];
@@ -29,7 +37,9 @@ export class Nave extends Place {
     // paredes das naves laterais, com janelas ogivais
     for (const s of [-1, 1]) {
       this.seg(s * 12.4, -27, s * 12.4, 27);
-      for (const z of [20, ...BAYS.map((b) => b - 4), 24]) this.box('lioz', s * 12.7, 0, z, 1, 13, 1, 0, '#a89e88');
+      for (const z of [...BAYS, 24, -24]) { this.box('lioz', s * 12.55, 0, z, 0.9, 11.4, 1.1, 0, '#c4baa4', undefined, [0, 13]); this.box('lioz', s * 12.45, 0, z, 1, 0.9, 1.4, 0, '#c4baa4', undefined, [0, 13]); this.add('lioz', new THREE.CylinderGeometry(0.02, 0.62, 0.9, 4).rotateY(Math.PI / 4).scale(0.95, 1, 1.2).translate(s * 12.6, 11.85, z), '#c4baa4'); }
+      // janelas com pinázio de pedra, quadrifólio partido e parapeito em rampa
+      for (let i = 0; i < 6; i++) { const z = 20 - i * 8, x = s * 12.7; this.bar('lioz', [x, 3.4, z], [x, i % 3 === 1 ? 5.6 : 7.6, z], 0.075, '#c4baa4'); this.add('lioz', new THREE.BoxGeometry(0.7, 0.16, 2.2).rotateZ(s * 0.3).translate(s * 12.45, 3.42, z), '#c4baa4'); if (i % 3 === 1) continue; for (const e of [-1, 1]) this.add('lioz', new THREE.TorusGeometry(0.46, 0.06, 6, 16, Math.PI).rotateY(Math.PI / 2).translate(x, 7.2, z + e * 0.5), '#c4baa4'); this.add('lioz', new THREE.TorusGeometry(0.3, 0.06, 6, 20).rotateY(Math.PI / 2).translate(x, 8.05, z), '#c4baa4'); }
       for (let i = 0; i < 6; i++) this.arch('lioz', s * 12.7, 3.4, 20 - i * 8, 2, 4, 9, 8, 0.6, Math.PI / 2, true);
       this.box('lioz', s * 12.7, 0, 0, 0.6, 3.4, 48);
     }
@@ -91,7 +101,7 @@ export class Nave extends Place {
     for (const s of [-1, 1]) for (let i = 0; i < 6; i++) hera(this, s * 12.3, 0.1, 20 - i * 8 + 3.4, -s * Math.PI / 2, 2.6, 8, 60, 200 + i * 2 + s);
     hera(this, 0, 0.1, 24.85, Math.PI, 20, 9, 160, 230);
     for (const z of BAYS) hera(this, 0, 13.6, z + 0.45, 0, 7, 3.4, 40, 240 + z);
-    for (const [x, z, r, t] of [[-3.4, 14, 0.2, 0], [3.2, 16.4, -0.3, 1.57], [2.8, 5, 0.5, 0], [-2.9, -8, -0.4, 1.57]]) { const g = new THREE.Group(); g.position.set(x, t ? 0.22 : 0, z); g.rotation.set(t, r, 0, 'YXZ'); this.world.add(g); this.box('madeira', 0, 0.42, 0, 2.2, 0.07, 0.4, 0, '#7a5636', g); this.box('madeira', 0, 0.62, -0.2, 2.2, 0.4, 0.05, 0, '#7a5636', g); for (const e of [-0.9, 0.9]) this.box('madeira', e, 0, 0, 0.08, 0.42, 0.38, 0, '#5d4028', g); this.block(x, z, 2.2, 0.5, r); }
+    for (const [x, z, r, t] of [[-3.4, 14, 0.2, 0], [3.2, 16.4, -0.3, 1.57], [2.8, 5, 0.5, 0], [-2.9, -8, -0.4, 1.57]]) { const g = new THREE.Group(); g.position.set(x, t ? 0.22 : 0, z); g.rotation.set(t, r, 0, 'YXZ'); this.world.add(g); pew(this, g); this.block(x, z, 2.2, 0.5, r); }
     for (const [x, z, i, r] of [[9.6, 10, 0, 0.6], [-8.6, 16, 1, 2.2], [9.2, -1, 2, 4], [-9.2, -13, 0, 1], [-8, 9, 1, 3], [8, -9, 2, 5]]) put(this, 'ramos', `r${i}`, x, 0.04, z, r, 0.95);
   }
   /** nervura ogival entre dois pontos */
@@ -123,9 +133,19 @@ export class Nave extends Place {
   private readonly horns = [{ x: -9.4, z: 8, p: '-1|8', f: [0, 4] }, { x: 9.4, z: 0, p: '1|0', f: [1] }, { x: -9.4, z: -10, p: '-1|-8', f: [2, 3] }];
   private trap(): void {
     for (const h of this.horns) {
-      this.solid(this.paint('#22282a', 0.6), h.x, 0, h.z, 1.1, 1.9, 0.9, h.x < 0 ? 0.4 : -0.4); const s = h.x < 0 ? 1 : -1;
-      for (const y of [0.55, 1.35]) this.add('ferro', new THREE.CylinderGeometry(0.34, 0.12, 0.2, 20, 1, true).rotateZ(-s * Math.PI / 2).translate(h.x + s * 0.58, y, h.z), '#8d9490');
-      this.box(this.glow('#ff4a2a', 3), h.x, 1.9, h.z, 0.16, 0.12, 0.16);
+const s = h.x < 0 ? 1 : -1, ry = s * Math.PI / 2 - s * 0.12, M = (y: number, q: THREE.BufferGeometry) => q.rotateY(ry).translate(h.x, y, h.z), shell = this.paint('#22282a', 0.72, 0.1, 'couro'), iron = this.paint('#6d7370', 0.4, 0.6, 'metal'), cone = this.paint('#0e1011', 0.8, 0, 'tecido');
+      this.block(h.x, h.z, 1.1, 1.1);
+      // duas colunas de som em caixa de estrada, com grelha e cantoneiras, e a corneta da sirene por cima
+      for (const [k, y] of [0.12, 1.02].entries()) {
+        const t = k * 0.07 * s, B = (g: THREE.BufferGeometry) => M(y, g.rotateY(t)); this.add(shell, B(new THREE.BoxGeometry(1.02, 0.86, 0.8).translate(0, 0.43, 0)));
+        for (const X of [-0.51, 0.51]) for (const Z of [-0.4, 0.4]) { this.add(iron, B(new THREE.BoxGeometry(0.035, 0.87, 0.035).translate(X, 0.435, Z))); for (const Y of [0.03, 0.83]) this.add(iron, B(new THREE.SphereGeometry(0.036, 8, 6).translate(X, Y, Z))); }
+        for (const Y of [0, 0.86]) for (const Z of [-0.4, 0.4]) this.add(iron, B(new THREE.BoxGeometry(1.03, 0.028, 0.028).translate(0, Y, Z)));
+        this.add(cone, B(new THREE.LatheGeometry([[0, 0.05], [0.09, 0.05], [0.11, 0.02], [0.28, 0.13], [0.3, 0.15], [0.33, 0.15], [0.34, 0.12]].map((q) => new THREE.Vector2(q[0], q[1])), 30).rotateX(Math.PI / 2).translate(0, 0.42, 0.29))); this.add(iron, B(new THREE.TorusGeometry(0.35, 0.016, 8, 36).translate(0, 0.42, 0.415)));
+        for (let r = 1; r < 5; r++) this.add(iron, B(new THREE.TorusGeometry(r * 0.07, 0.004, 4, 30).translate(0, 0.42, 0.445))); for (let r = 0; r < 4; r++) this.add(iron, B(new THREE.CylinderGeometry(0.004, 0.004, 0.68, 4).rotateZ(r * 0.785).translate(0, 0.42, 0.44)));
+      }
+      this.add(iron, M(2.12, new THREE.CylinderGeometry(0.28, 0.05, 0.5, 26, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.2))); this.add(shell, M(2.12, new THREE.CylinderGeometry(0.09, 0.11, 0.2, 16).rotateX(Math.PI / 2).translate(0, 0, -0.14))); this.add(iron, M(1.88, new THREE.BoxGeometry(0.05, 0.2, 0.05).translate(0, 0.1, -0.1)));
+      if (have('bidao')) lay(this, ['botija', h.x - s * 0.2, 0, h.z + 0.85, h.z], ['arcaFerr', h.x + s * 0.1, 0, h.z - 0.95, ry + 0.3]);
+      this.box(this.glow('#ff4a2a', 3), h.x, 1.9, h.z + 0.36, 0.1, 0.08, 0.1);
       this.root3cable(h.x, h.z);
     }
   }

@@ -10,7 +10,7 @@ Cada original (até centenas de milhares de triângulos, várias texturas 4K) pa
   5. cada texel vai buscar à nuvem os pontos mais próximos: é assim que o detalhe do original chega à malha leve.
 Saída: <conjunto>.bin, _a.webp (cor), _n.webp (relevo, no referencial das UV do próprio atlas) e _m.webp (oclusão, rugosidade, metal).
 Referencial: +y para cima, metros; origem ao centro da base."""
-import glob, os, sys
+import glob, json, os, re, sys
 import numpy as np
 import numba as nb
 from PIL import Image
@@ -151,6 +151,74 @@ def ler(pasta, nome):
     if UsdGeom.GetStageUpAxis(s) == 'Z':
         P, N = (np.stack([a[..., 0], a[..., 2], -a[..., 1]], -1) for a in (P, N))
     return P, N, U, M, mats
+
+
+class MaterialGltf(Material):
+    """material de um glTF do Poly Haven: cor, relevo OpenGL e oclusão/rugosidade/metal"""
+
+    def __init__(self, g, m, raiz):
+        pbr = m.get('pbrMetallicRoughness', {})
+        self.nome, self.vidro = m.get('name', ''), m.get('alphaMode') == 'BLEND' or 'glass' in m.get('name', '').lower()
+        self.escala, self.desvio, self.tom = np.ones(2), np.zeros(2), np.array(pbr.get('baseColorFactor', [1, 1, 1])[:3], float)
+        self.cor = np.array([255, 255, 255.])
+        self.orm = np.array([1, pbr.get('roughnessFactor', 1), pbr.get('metallicFactor', 1)]) * 255
+        self.mapas = {}
+        for k, t in (('a', pbr.get('baseColorTexture')), ('m', pbr.get('metallicRoughnessTexture')), ('n', m.get('normalTexture'))):
+            if t:
+                f = os.path.join(raiz, g['images'][g['textures'][t['index']]['source']]['uri'])
+                if f not in Material.cache:
+                    Material.cache[f] = imagem(f, 'RGB')
+                self.mapas[k] = {None: Material.cache[f]}
+        # sem mapa de oclusão, o canal vermelho não quer dizer nada
+        self.oclusao = 'occlusionTexture' in m
+
+    def tirar(self, k, uv, falta):
+        out = super().tirar(k, uv, falta)
+        if k == 'm' and not self.oclusao:
+            out[:, 0] = 255
+        return out
+
+
+def ler_gltf(pasta, nome, nos=None):
+    raiz = f'{pasta}/{nome}'
+    g = json.load(open(f'{raiz}/m.gltf'))
+    bufs = [open(os.path.join(raiz, b['uri']), 'rb').read() for b in g['buffers']]
+    mats = [MaterialGltf(g, m, raiz) for m in g['materials']]
+    P, N, U, M = [], [], [], []
+
+    def acc(i):
+        a = g['accessors'][i]
+        v = g['bufferViews'][a['bufferView']]
+        t = np.dtype({5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']])
+        k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        o, passo = v.get('byteOffset', 0) + a.get('byteOffset', 0), v.get('byteStride') or t.itemsize * k
+        r = np.lib.stride_tricks.as_strided(np.frombuffer(bufs[v['buffer']], 'u1')[o:], (a['count'], t.itemsize * k), (passo, 1))
+        return np.ascontiguousarray(r).view(t).reshape(-1, k)
+
+    def no(i, X):
+        n = g['nodes'][i]
+        L = np.eye(4)
+        if 'matrix' in n:
+            L = np.array(n['matrix'], float).reshape(4, 4).T
+        else:
+            x, y, z, w = n.get('rotation', (0, 0, 0, 1))
+            L[:3, :3] = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * n.get('scale', (1, 1, 1))
+            L[:3, 3] = n.get('translation', (0, 0, 0))
+        X = X @ L
+        if 'mesh' in n and (not nos or re.search(nos, n.get('name', ''))):
+            for p in g['meshes'][n['mesh']]['primitives']:
+                a = p['attributes']
+                T = acc(p['indices']).reshape(-1, 3).astype(int)
+                if np.linalg.det(X[:3, :3]) < 0:
+                    T = T[:, ::-1]
+                uv = acc(a['TEXCOORD_0']).astype(float).copy()
+                uv[:, 1] = 1 - uv[:, 1]
+                P.append((acc(a['POSITION']) @ X[:3, :3].T + X[:3, 3])[T]); N.append(unit((acc(a['NORMAL']) @ np.linalg.inv(X[:3, :3]))[T])); U.append(uv[T]); M.append(np.full(len(T), p.get('material', 0)))
+        for c in n.get('children', []):
+            no(c, X)
+    for i in g['scenes'][g.get('scene', 0)]['nodes']:
+        no(i, np.eye(4))
+    return *(np.concatenate(a) for a in (P, N, U, M)), mats
 
 
 # ─── nuvem de pontos com tudo o que a superfície original mostra ───
@@ -356,7 +424,7 @@ def main():
     conj = SETS[nome]
     pecas, partes = [], []
     for pid, c in conj['pecas'].items():
-        P, N, U, M, mats = ler(pasta, c['de'])
+        P, N, U, M, mats = ler_gltf(pasta, c['de'], c.get('nos')) if conj.get('gltf') else ler(pasta, c['de'])
         c_ = (P.reshape(-1, 3).min(0) + P.reshape(-1, 3).max(0)) / 2
         c_[1] = P[..., 1].min()
         P = (P - c_) * c.get('esc', 1)

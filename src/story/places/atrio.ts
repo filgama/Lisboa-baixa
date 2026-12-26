@@ -1,5 +1,5 @@
 /** Átrio do Elevador, 04:08: o Incinerator, a fita amarela e o coldre vazio. */
-import { heap, lay, stand } from './objetos';
+import { have, heap, lay, stand } from './objetos';
 import { booth, desk } from './moveis';
 import * as THREE from 'three';
 import { quarter, nightSky, rain } from '../city';
@@ -38,6 +38,7 @@ export class Atrio extends Place {
     // bilheteira
     booth(this, 5.6, 0, 5, 2.2, 2.4, 1.6, -Math.PI / 2); this.lamp(5.4, 1.75, 5, '#ffb765', 3, 4);
     desk(this, -5.6, 0, 6.5, 2, 0.8, 1.1, Math.PI / 2, '#6a4527');
+    if (have('caixaReg')) { stand(this, 'bancoRua', -4.9, 3.6, 0, 2.4, 0.6); stand(this, 'floreira', 2.35, 3.2, 0, 0.91, 0.41); stand(this, 'floreira', -2.35, 3.2, 0, 0.91, 0.41); stand(this, 'ardosia', 2.9, 5.6, 0.5, 0.9, 0.7); lay(this, ['malaA', -4.1, 0, 3.7, 0.4], ['malaB', -5.4, 0.46, 3.6, 0.2], ['caixaMed', -5.35, 0.8, 7.35, 1.4], ['botija', -6.2, 0, 5, 1], ['botija', -6.25, 0, 5.4, 2], ['camara', 6.4, 3.1, 3, -0.6]); }
     const inc = new THREE.Group(); inc.name = 'incinerator'; inc.position.set(-5.5, 0.92, 6.5); this.world.add(inc);
     for (const z of [-0.14, 0.14]) this.add(this.paint('#8a2f1e', 0.4, 0.4), new THREE.CylinderGeometry(0.11, 0.11, 0.55, 14).rotateZ(Math.PI / 2).translate(0, 0.02, z), null, inc); this.add('ferro', new THREE.CylinderGeometry(0.035, 0.035, 0.9, 10).rotateX(Math.PI / 2).translate(0.32, 0, 0), '#7d8682', inc);
     crate(this, 4.8, 0, 11.6, 0.9, 0.4); bags(this, -4.8, 0, 11, 2.6, 3, 0.3); rubble(this, 3, 0, 8, 0.8, 12);

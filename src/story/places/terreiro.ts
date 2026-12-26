@@ -1,12 +1,12 @@
 /** Terreiro do Paço, com a triagem abandonada; a porta do Arco fecha a praça a norte. */
-import { adrift, ground, heap, stand, ward } from './objetos';
+import { adrift, ground, have, heap, lay, stand, ward } from './objetos';
 import * as THREE from 'three';
 import { braziers } from './lume';
 import { drawn } from '../textures';
 import { city, nightSky, rain, type City } from '../city';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
-import { bags, cobbles, cot, crate, hera, many, put, root, tent, tram, type Spray } from './props';
+import { bags, cobbles, cot, crate, hera, many, put, root, taipal, tent, tram, type Spray } from './props';
 
 export class Terreiro extends Place {
   spawn = { x: 0, z: 44, yaw: Math.PI };
@@ -33,13 +33,13 @@ export class Terreiro extends Place {
     this.door = this.town.local(15.8, 284.2);
     const [dx, dz] = this.door, y = (x: number, z: number) => this.floor(x, z);
     // a barreira, do lado de dentro, com a brecha por onde se entra
-    for (let i = -20; i <= 20; i++) { if (Math.abs(i) <= 2) continue; const x = i * 3.4, z = 52; this.box(this.paint(i % 2 ? '#8c9490' : '#7d8682', 0.62), x, y(x, z) - 0.2, z, 3.3, 5.6, 0.22, 0); this.bar('ferro', [x, y(x, z) + 4, z - 0.1], [x, y(x, z), z - 3.4], 0.1, '#6d7370'); }
+    for (let i = -20; i <= 20; i++) { if (Math.abs(i) <= 2) continue; const x = i * 3.4, z = 52; taipal(this, x, y(x, z) - 0.2, z, 3.38, 5.6, 0, i % 2 ? '#8c9490' : '#7d8682'); this.bar('ferro', [x, y(x, z) + 4, z - 0.1], [x, y(x, z), z - 3.4], 0.1, '#6d7370'); }
     this.seg(-70, 51.6, 70, 51.6);
     for (const x of [-20, 22]) bags(this, x, y(x, 50), 50, 7, 4);
     // triagem: tendas, macas, cadeiras em fila
     for (const [x, z, r] of [[-27, 20, 0.1], [-27, 11, 0], [-26, 2, -0.1], [22, 14, Math.PI], [23, 4, Math.PI]]) tent(this, x, y(x, z), z, 5, 5, r);
     for (const [x, z, r] of [[-28, 20.5, 0.1], [-26, 20, 0], [-28, 10.5, 0], [-26.2, 11.4, 0.25], [21.4, 14, 0], [23.6, 3.6, 0.1]]) cot(this, x, y(x, z), z, r);
-    for (let i = 0; i < 7; i++) for (let k = 0; k < 2; k++) { const x = -17 - k * 1.4, z = 22 - i * 1.5, h = y(x, z), t = i === 4; this.box(this.chair, x, h + (t ? 0.1 : 0.42), z, 0.42, 0.05, 0.42); if (!t) this.box(this.chair, x - 0.2, h + 0.45, z, 0.04, 0.45, 0.42); for (const a of [-0.18, 0.18]) for (const b of [-0.18, 0.18]) this.box('ferro', x + a, h, z + b, 0.03, 0.42, 0.03); }
+    for (let i = 0; i < 7; i++) for (let k = 0; k < 2; k++) { const x = -17 - k * 1.4, z = 22 - i * 1.5, h = y(x, z), t = i === 4; if (have('cadeiraPlastico')) { const q = Math.sin(i * 7.3 + k * 4.1); ground(this, ['cadeiraPlastico', x + q * 0.12, t ? 0.3 : 0, z + q * 0.1, Math.PI / 2 + q * 0.35 + (t ? 1 : 0), 1, t ? -1.6 : 0]); continue; } this.box(this.chair, x, h + (t ? 0.1 : 0.42), z, 0.42, 0.05, 0.42); if (!t) this.box(this.chair, x - 0.2, h + 0.45, z, 0.04, 0.45, 0.42); for (const a of [-0.18, 0.18]) for (const b of [-0.18, 0.18]) this.box('ferro', x + a, h, z + b, 0.03, 0.42, 0.03); }
     this.block(-17.7, 17.5, 2, 9.6);
     ward(this, -26.6, 13.4, 0.1); ward(this, 22.4, 10.2, Math.PI);
     for (const [x, z, r] of [[-20.6, 21, 2.6], [-20.4, 19.4, 2.2], [-20.8, 17.9, 2.9], [18.4, 6.4, -2]] as const) stand(this, 'cadeiraRodas', x, z, r, 0.55, 0.75);
@@ -49,10 +49,11 @@ export class Terreiro extends Place {
     for (const [x, z, r] of [[-5.6, 46.4, 0.1], [5.4, 46.9, -0.15], [7.8, 45.8, -0.4]] as const) stand(this, 'barreira', x, z, r, 1.85, 0.5);
     ground(this, ['cone', -3.4, 0, 45, 0], ['cone', 3.1, 0.17, 44.4, 1, 1, 1.5], ['cone', 1.6, 0, 42.6, 0], ['cone', -2.2, 0, 41, 0]);
     heap(this, 26.8, 20.4, -Math.PI / 2, 8); heap(this, -30.6, 26, Math.PI / 2, 7);
-    this.solid('madeira', -26, y(-26, 2), 2, 1.8, 0.8, 0.8, 0, '#a98b62');
+    if (have('secretaria')) { stand(this, 'secretaria', -26, 2, 0, 2, 0.95); const h = y(-26, 2) + 0.77; lay(this, ['radioTx', -26.5, h, 1.9, 0.2], ['caixaMed', -25.4, h, 2, -0.3], ['caderno', -25.9, h, 2.2, 0.1], ['banquinho', -26, y(-26, 1), 0.9, 0.4]); } else this.solid('madeira', -26, y(-26, 2), 2, 1.8, 0.8, 0.8, 0, '#a98b62');
     this.sign('TRIAGEM', -26, y(-26, 4) + 2.35, 4.6, 2.6, 0.5, 0, '#1d5b3a');
     this.sign('AGUARDE A SUA VEZ', -18, y(-18, 24) + 1.5, 24, 1.8, 0.4, 0, '#ece7d6', '#28241c');
     for (const [a, b] of [[[-12, 30], [12, 32]], [[-14, 6], [-14, 25]], [[14, -8], [15, 12]]]) { this.tape([a[0], y(a[0], a[1]) + 1.05, a[1]], [b[0], y(b[0], b[1]) + 1.05, b[1]]); for (const q of [a, b]) this.cyl('ferro', q[0], y(q[0], q[1]), q[1], 0.05, 1.2, '#c9a21c'); }
+    for (const [x, z, r] of [[-9.8, 24.4, 0.4], [12.8, 0.6, -1.3]] as const) stand(this, 'bancoRua', x, z, r, 2.4, 0.6); stand(this, 'compressor', -23.4, 0.2, 0.8, 0.6, 1.6); stand(this, 'caixaAzul', 20.2, 18.4, 0.3, 0.6, 0.63); stand(this, 'caixaAzul', 20.9, 18, 1.2, 0.6, 0.63); ground(this, ['botija', -24.2, 0, 5.4, 1], ['botija', -24.6, 0, 5.1, 2], ['carrinhoMao', -21.2, 0, 1.2, 2.2], ['projetor', 6.8, 0, 48.6, 3], ['caixaMed', 21.2, 0, 11.9, 0.4]);
     crate(this, -10, y(-10, 36), 36, 0.9, 0.2); crate(this, 13, y(13, 28), 28, 0.8, 0.6); crate(this, -8, y(-8, -52), -52, 0.9, 1);
     // projetores caídos a varrer a praça
     for (const [x, z, s] of [[10, 36, 1], [-9, 2, -1]]) {
@@ -134,12 +135,12 @@ export class Terreiro extends Place {
     this.box('lioz', x, y(x, N) + 2.5, N - 0.14, 1.66, 0.2, 0.28);
     this.sign('SALA DO RELÓGIO', x, y(x, N) + 2.95, N - 0.2, 1.5, 0.28, Math.PI, '#e7dfc9', '#28241c');
     this.lamp(x, y(x, N) + 3.3, N - 1.2, '#ffcf8a', 9, 10);
-    const h = dz - 26; this.solid('madeira', dx - 4.4, y(dx - 4.4, h), h, 1.8, 0.8, 0.8, 0, '#a98b62'); this.lamp(dx - 4.4, y(dx, h) + 2.1, h, '#ffcf8a', 10, 11);
+    const h = dz - 26; if (have('secretaria')) { const q = y(dx - 4.4, h); stand(this, 'secretaria', dx - 4.4, h, 0, 2, 0.95); lay(this, ['caixaMed', dx - 5, q + 0.77, h, 0.3], ['socorros', dx - 3.7, q + 0.77, h - 0.1, -0.2], ['caderno', dx - 4, q + 0.77, h + 0.25, 0.2], ['banquinho', dx - 4.6, q, h - 0.95, 1], ['botija', dx - 5.8, q, h - 0.3, 1]); } else this.solid('madeira', dx - 4.4, y(dx - 4.4, h), h, 1.8, 0.8, 0.8, 0, '#a98b62'); this.lamp(dx - 4.4, y(dx, h) + 2.1, h, '#ffcf8a', 10, 11);
     this.sign('POSTO DE SOCORRO', dx - 4.4, y(dx, h) + 2.3, h - 0.5, 1.9, 0.36, 0, '#1d5b3a');
     for (const e of [-1, 1]) this.bar('ferro', [dx - 4.4 + e * 0.95, y(dx, h), h - 0.5], [dx - 4.4 + e * 0.95, y(dx, h) + 2.5, h - 0.5], 0.03, '#c4c8c4');
     // barricadas nos cruzamentos e a meio da rua
-    for (const e of [-1, 1]) { for (let i = 0; i < 6; i++) this.box('ferro', dx + e * 24, y(dx, N) - 0.2, N - 1 - i * 3.3, 0.22, 4.6, 3.2, 0, i % 2 ? '#8c9490' : '#7d8682'); this.seg(dx + e * 23.6, N + 6, dx + e * 23.6, N - 22); }
-    for (let i = -5; i <= 5; i++) this.box('ferro', dx + i * 3.3, y(dx, N - 42) - 0.2, N - 42, 3.2, 4.8, 0.22, 0, i % 2 ? '#8c9490' : '#7d8682');
+    for (const e of [-1, 1]) { for (let i = 0; i < 6; i++) taipal(this, dx + e * 24, y(dx, N) - 0.2, N - 1 - i * 3.3, 3.3, 4.6, Math.PI / 2, i % 2 ? '#8c9490' : '#7d8682'); this.seg(dx + e * 23.6, N + 6, dx + e * 23.6, N - 22); }
+    for (let i = -5; i <= 5; i++) taipal(this, dx + i * 3.3, y(dx, N - 42) - 0.2, N - 42, 3.3, 4.8, 0, i % 2 ? '#8c9490' : '#7d8682');
     this.seg(dx - 24, N - 41.6, dx + 24, N - 41.6); bags(this, dx + 3, y(dx, N - 40), N - 40.4, 6, 4);
   }
   floor(x: number, z: number): number { return this.town ? this.town.floor(x, z) : 4; }

@@ -1,4 +1,4 @@
-/** O que cada lugar tem pousado, encostado ou caído: objetos do SimReady e a forma como entram nas colisões. */
+/** O que cada lugar tem pousado, encostado ou caído: objetos digitalizados e a forma como entram nas colisões. */
 import { peca, pecaMesh, type PecaId } from '../../ue5/models/pecas';
 import * as THREE from 'three';
 import type { Place } from '../place';
@@ -10,6 +10,9 @@ export function lay(p: Place, ...bits: Bit[]): void { for (const [id, ...at] of 
 export function ground(p: Place, ...bits: Bit[]): void { for (const [id, x, y, z, ...r] of bits) p.pecas.add(id, [x, p.floor(x, z) + y, z, ...r]); }
 /** pousado no chão e com corpo: `w` por `d` antes de rodar */
 export function stand(p: Place, id: PecaId, x: number, z: number, ry: number, w: number, d: number, s = 1): void { p.pecas.add(id, [x, p.floor(x, z), z, ry, s]); p.block(x, z, w, d, ry); }
+/** encostado a uma parede ou num piso conhecido; o corpo vem das medidas reais da peça */
+const BODY: Partial<Record<PecaId, readonly [number, number]>> = { sofa: [2.73, 0.92], poltrona: [0.85, 0.77], louceiro: [2.02, 0.67], comoda: [1.2, 0.58], consola: [1.54, 0.59], relogioPe: [0.63, 0.43], estante: [1.37, 0.58], painel: [1.29, 0.38], secretaria: [2, 0.95], mesaPe: [0.38, 0.38], camaFerro: [0.9, 2], camaTalha: [1.49, 2.04], divaCama: [1.97, 0.85], armario: [1.72, 1.12], bau: [0.53, 1.17], arCond: [0.8, 0.37], carroCoberto: [1.79, 4.38], blocoBetao: [1.57, 0.44], lixoLata: [0.7, 0.55], bidao: [0.56, 0.56], bidaoAzul: [0.49, 0.49], barrilFogo: [0.59, 0.59], armarioRua: [0.52, 0.43], escadote: [0.96, 0.5], bancoTabua: [1.17, 0.5], carrinho: [1.6, 1.1], cadeiraPlastico: [0.6, 0.6], mesaEsplanada: [0.69, 0.69], estanteMetal: [0.92, 0.6], caixaMilitar: [0.82, 0.54], pipa: [0.74, 0.74], bancoRua: [2.4, 0.6], projetor: [0.65, 0.3], botija: [0.34, 0.34], arcaFerr: [0.7, 0.4], compressor: [0.6, 1.68], ardosia: [0.92, 0.76], floreira: [0.91, 0.41], caixaAzul: [0.6, 0.63], carrinhoMao: [0.59, 0.69], baloico: [0.71, 0.83], banquinho: [0.36, 0.36] };
+export function put(p: Place, id: PecaId, x: number, y: number, z: number, ry = 0, s = 1): void { p.pecas.add(id, [x, y, z, ry, s]); const b = BODY[id]; if (b) p.block(x, z, b[0] * s, b[1] * s, ry); }
 /** nulo nos testes, onde não há modelos: quem chama desenha a forma antiga */
 export const have = (id: PecaId): boolean => peca(id) !== null;
 

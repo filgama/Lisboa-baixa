@@ -1,5 +1,5 @@
 /** Telhados da Baixa: águas de telha, paredes corta-fogo e tábuas entre prédios, com a rua lá em baixo. */
-import { lay } from './objetos';
+import { lay, put } from './objetos';
 import * as THREE from 'three';
 import { braziers } from './lume';
 import { nightSky, quarter, rain, type Box } from '../city';
@@ -13,6 +13,8 @@ const STREET = -16, ROOF = '#b3aaa0';
 /** plataformas: x, z, largura, fundo, altura; percorrem-se de sul para norte */
 const ROOFS: Array<[number, number, number, number, number]> = [[0, 0, 12, 13, 0], [-1, -16.5, 13, 13, 0.7], [1, -33, 12, 13, 0]];
 const PLANKS: Array<[number, number, number]> = [[-1.8, -6.5, -10], [1, -23, -26.5]];
+/** face interior do murete, do lado oposto à mansarda */
+const mxWall = (x: number, s: number, w: number): number => x + s * (w / 2 - 3.33);
 export class Telhados extends Place {
   spawn = { x: 0, z: 4.5, yaw: Math.PI };
   private readonly runner = new THREE.Object3D();
@@ -25,7 +27,7 @@ export class Telhados extends Place {
     this.view = { arm: 2.3, height: 1.68, shoulder: 0.6, fov: 60, ceiling: 9 };
     for (const [i, [x, z, w, d, y]] of ROOFS.entries()) {
       // caleira de lajes a meio, águas de telha dos dois lados
-      this.box('betao', x, y - 0.7, z, w - 0.1, 0.7, d + 0.1, 0, '#8a8478');
+      this.box('cimento', x, y - 0.7, z, w - 0.1, 0.7, d + 0.1, 0, '#a09a8c');
       // duas fiadas de telha a rematar os topos, por baixo da laje
       for (const s of [-1, 1]) if (!(i === 0 && s > 0)) tiles(this, x, y - 0.17, z + s * (d / 2 - 0.35), s > 0 ? -Math.PI / 2 : Math.PI / 2, 0.24, 1.1, w + 0.3, i * 9 + s + 70, 0.02);
       this.roofKit(x, y, z, w, d, i);
@@ -38,7 +40,7 @@ export class Telhados extends Place {
       // mansarda e chaminés
       const s = i % 2 ? 1 : -1, mx = x + s * (w / 2 - 1.8);
       this.box('estuque', mx, y, z + 2, 1.9, 2.1, 1.8, 0, '#b3a88e', undefined, [y, y + 2.1]); for (const q of [-1, 1]) tiles(this, mx, y + 2.72, z + 2, q > 0 ? 0 : Math.PI, 0.5, 1.4, 2.3, i * 3 + q + 20, 0); ridge(this, mx, y + 2.74, z + 2, Math.PI / 2, 2.3, i); { const e = new THREE.Shape(); e.moveTo(-0.95, 0); e.lineTo(0.95, 0); e.lineTo(0, 0.55); this.add('estuque', new THREE.ExtrudeGeometry(e, { depth: 1.8, bevelEnabled: false }).translate(mx, y + 2.1, z + 1.1), '#b3a88e'); } sash(this, mx - s * 0.955, y + 0.55, z + 2, -s * Math.PI / 2, 0.85, 1.15, { board: i === 1 ? 2 : 0 });
-      for (const k of [-3.6, -4.6]) { this.box('estuque', mx, y + 0.4, z + k, 0.6, 2.3, 0.5, 0, '#a89d84', undefined, [y, y + 2.7]); this.box('lioz', mx, y + 2.62, z + k, 0.72, 0.09, 0.62, 0, '#8d8776'); this.cyl('tijolo', mx, y + 2.7, z + k, 0.13, 0.35, null, 10); }
+      for (const k of [-3.6, -4.6]) { this.box('reboco', mx, y + 0.4, z + k, 0.6, 2.3, 0.5, 0, '#a89d84', undefined, [y, y + 2.7]); this.box('lioz', mx, y + 2.62, z + k, 0.72, 0.09, 0.62, 0, '#8d8776'); this.cyl('tijolo', mx, y + 2.7, z + k, 0.13, 0.35, null, 10); }
       // antena e depósito
       this.bar('ferro', [x - s * (w / 2 - 1.6), y + 0.6, z - 3], [x - s * (w / 2 - 1.6), y + 4.2, z - 3], 0.025, '#aab0ac'); for (let k = 0; k < 6; k++) this.bar('ferro', [x - s * (w / 2 - 1.6) - 0.7 + k * 0.08, y + 4 - k * 0.12, z - 3], [x - s * (w / 2 - 1.6) + 0.7 - k * 0.08, y + 4 - k * 0.12, z - 3], 0.012, '#aab0ac');
     }
@@ -56,12 +58,12 @@ export class Telhados extends Place {
     // lume de quem subiu para fugir à água: abrigo de lona, caldeiro, garrafões, cadeira
     braziers(this, [[1.2, 0, -5.9], [3.3, 0.7, -19.2], [-3.4, 0, -36.6]], 40, 15);
     { const tarp = new THREE.PlaneGeometry(3, 2.6, 18, 14), q = tarp.attributes.position; for (let i = 0; i < q.count; i++) { const a = q.getX(i) / 1.5, b = q.getY(i) / 1.3; q.setZ(i, -0.22 * (1 - a * a) * (1 - b * b) + Math.sin(a * 7 + b * 3) * 0.02 + Math.sin(b * 9) * 0.015); } tarp.computeVertexNormals();
-      const m = this.paint('#3c5a78', 0.55); this.add(m, tarp.rotateX(-Math.PI / 2).rotateZ(-0.32).translate(-4.9, 2.5, -19.8)); for (const [x, z] of [[-6.3, -21], [-6.3, -18.6], [-3.5, -21], [-3.5, -18.6]]) this.bar('madeira', [x, 0.7, z], [x, x < -5 ? 2.98 : 2.02, z], 0.035, '#7d6648');
-      this.box('pano', -5, 0.7, -20, 1.9, 0.12, 0.8, 0.1, '#6d7466'); this.box('pano', -5.6, 0.82, -20, 0.5, 0.1, 0.6, 0.2, '#8d8a78'); for (const [x, z] of [[-3.9, -20.6], [-3.75, -20.3], [-4.05, -20.25]]) { this.cyl(this.paint('#7fa3ab', 0.15), x, 0.7, z, 0.1, 0.3, null, 18); this.cyl(this.paint('#29508a', 0.4), x, 1, z, 0.035, 0.05, null, 12); } this.block(-5, -19.8, 2.6, 2.2); }
+      const m = this.paint('#3c5a78', 0.55, 0, 'tecido'); this.add(m, tarp.rotateX(-Math.PI / 2).rotateZ(-0.32).translate(-4.9, 2.5, -19.8)); for (const [x, z] of [[-6.3, -21], [-6.3, -18.6], [-3.5, -21], [-3.5, -18.6]]) this.bar('madeira', [x, 0.7, z], [x, x < -5 ? 2.98 : 2.02, z], 0.035, '#7d6648');
+      lay(this, ['divaCama', -5.1, 0.7, -20.1, 0.1, 0.95], ['almofada', -5.7, 1.12, -20.1, 1.5, 0.9, -0.3]); lay(this, ['jerrican', -3.9, 0.7, -20.6, 0.3], ['balde', -3.7, 0.7, -20.2, 1], ['caixaMilitar', -4.1, 0.7, -18.75, 0.2]); this.block(-5, -19.8, 2.6, 2.2); }
     // vasos secos, antenas parabólicas, escada tombada
-    for (const [x, y, z, r] of [[-3.1, 0, 5.4, 0.17], [-2.7, 0, 5.6, 0.12], [2.2, 0, -5.9, 0.15], [4.7, 0.7, -22.9, 0.16], [2.6, 0, -28, 0.14]]) { this.add('tijolo', new THREE.CylinderGeometry(r, r * 0.7, r * 1.7, 20).translate(x, y + r * 0.85, z), '#b5714a'); this.add('tijolo', new THREE.TorusGeometry(r, 0.018, 6, 20).rotateX(Math.PI / 2).translate(x, y + r * 1.7, z), '#b5714a'); for (let k = 0; k < 7; k++) this.bar('madeira', [x, y + r * 1.6, z], [x + Math.sin(k * 2.4) * r * 1.7, y + r * (2.6 + (k % 3) * 0.8), z + Math.cos(k * 2.4) * r * 1.7], 0.005, '#6b5a35'); }
+    for (const [x, y, z, r] of [[-3.1, 0, 5.4, 0.17], [-2.7, 0, 5.6, 0.12], [2.2, 0, -5.9, 0.15], [4.7, 0.7, -22.9, 0.16], [2.6, 0, -28, 0.14]]) { lay(this, ['vaso', x, y, z, r * 30, r * 7.4]); for (let k = 0; k < 7; k++) this.bar('madeira', [x, y + r * 1.6, z], [x + Math.sin(k * 2.4) * r * 1.7, y + r * (2.6 + (k % 3) * 0.8), z + Math.cos(k * 2.4) * r * 1.7], 0.005, '#6b5a35'); }
     for (const [x, y, z, a] of [[3.6, 0.65, -4.2, 0.6], [-6.2, 1.5, -13, 2.4]]) { const d = new THREE.SphereGeometry(0.42, 28, 10, 0, 6.283, 0, 0.75).rotateX(-Math.PI / 2 - 0.5).rotateY(a); this.add(this.paint('#8b8f88', 0.6, 0.1), d.translate(x, y + 0.7, z)); { const n = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(-Math.PI / 2 - 0.5, 0, 0)).applyAxisAngle(new THREE.Vector3(0, 1, 0), a), c = new THREE.Vector3(x, y + 0.7, z).addScaledVector(n, 0.42 * Math.cos(0.75)), f = c.clone().addScaledVector(n, -0.42), rim = new THREE.TorusGeometry(0.42 * Math.sin(0.75), 0.009, 6, 36).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n)).translate(c.x, c.y, c.z); this.add('ferro', rim, '#6d726c'); for (const k of [-0.7, 0, 0.7]) this.bar('ferro', [c.x + Math.cos(a) * k * 0.4, c.y - 0.26 + Math.abs(k) * 0.3, c.z - Math.sin(a) * k * 0.4], [f.x, f.y, f.z], 0.007, '#6d726c'); this.cyl('ferro', f.x, f.y - 0.05, f.z, 0.03, 0.1, '#c9c4b4'); } this.bar('ferro', [x, y, z], [x, y + 0.9, z], 0.025, '#6d726c'); }
-    for (const s of [-0.17, 0.17]) this.bar('madeira', [-4 + s, 0.05, -29], [-2.6 + s, 0.05, -31.6], 0.028, '#8d7350'); for (let k = 0; k < 8; k++) this.bar('madeira', [-4.17 + k * 0.175 + 0.09, 0.06, -29.2 - k * 0.325], [-3.83 + k * 0.175 + 0.09, 0.06, -29.2 - k * 0.325], 0.016, '#8d7350');
+    lay(this, ['escadaAlu', -3.3, 0.06, -30.3, 0.5, 1, -Math.PI / 2], ['escadote', 3.1, 0.7, -12.2, -0.5], ['bidao', -4.1, 0.7, -12.3, 0.4], ['caixaFerr', 2.4, 0, -31, 0.8]);
     lay(this, ['ripas', -4.55, 0.7, -18.9, 0.3], ['vinho', -4.35, 0.7, -20.7, 0], ['caneca', -4.2, 0.7, -19.5, 1], ['panela', -4.4, 0.7, -19.35, 0.3], ['livroAberto', -5.2, 0.82, -19.8, 1.9], ['mala', -6, 0.7, -19.2, 1.2], ['banco', 0.2, 0, -6.6, 0.4], ['jerrican', 1.9, 0, -6.5, 1], ['cesto', -3.9, 0, -4.1, 0.6]);
     crate(this, -1.4, 0, 3, 0.7, 0.3); crate(this, 1.6, 0.7, -21, 0.7, 0.8);
     this.solid('estuque', 1, 0, -38, 4, 0.95, 0.35, 0, '#d8ccb0');
@@ -83,7 +85,7 @@ export class Telhados extends Place {
       this.block(x - w / 2 + (at + a) / 2, z, a - at, 0.4);
       const q = new THREE.Shape(), n = Math.max(3, Math.round((a - at) / 0.24)); q.moveTo(at, 0); q.lineTo(a, 0); let jag = 0;
       for (let i = n; i >= 0; i--) { const u = at + ((a - at) * i) / n, broken = Math.sin(u * 1.7 + z) > 0.15; if (Q() < 0.4) jag = broken ? -Q() * 0.55 : 0; q.lineTo(u, top(u) + jag); if (broken && i) q.lineTo(u - 0.07, top(u) + jag); }
-      q.closePath(); this.add('estuque', new THREE.ExtrudeGeometry(q, { depth: T, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 }).translate(x - w / 2, y, z - T / 2), '#a89c84');
+      q.closePath(); this.add('reboco', new THREE.ExtrudeGeometry(q, { depth: T, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 }).translate(x - w / 2, y, z - T / 2), '#a89c84');
       // telha de remate só onde o topo aguentou, tijolo onde partiu
       for (let u = at + 0.16; u < a - 0.1; u += 0.33) { const slope = Math.atan((1.7 * 2) / w) * (u < w / 2 ? 1 : -1); if (Math.sin(u * 1.7 + z) <= 0.1) this.add('telha', new THREE.CylinderGeometry(0.15, 0.17, 0.36, 9, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2).rotateX(Math.PI).scale(1, -1, 2).rotateZ(slope).translate(x - w / 2 + u, y + top(u) + 0.0, z), '#93573f'); else if (Q() < 0.8) this.box('tijolo', x - w / 2 + u, y + top(u) - 0.5 + Q() * 0.2, z + (Q() - 0.5) * 0.2, 0.22, 0.2 + Q() * 0.28, 0.24, Q() * 0.4); }
       for (let u = at + 0.35; u < a - 0.2; u += 0.62) for (const e of [-1, 1]) { const l = 0.1 + Q() * Q() * 0.75; this.box('madeira', x - w / 2 + u, y + 1.62, z + e * (T / 2 + l / 2), 0.13, 0.17, l, (Q() - 0.5) * 0.1, '#6b5138'); }
@@ -105,7 +107,7 @@ export class Telhados extends Place {
     // tubos, cabos soltos, ar condicionado
     pipe(this, [[x + s * 2.4, y + 0.09, z - d / 2 + 0.6], [x + s * 2.4, y + 0.09, z + d / 2 - 1], [x + s * 2.4, y + 0.9, z + d / 2 - 1]], 0.045);
     for (const k of [0, 1]) this.add(this.paint('#0d0f0f', 0.7), new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, q) => new THREE.Vector3(x - s * (1.6 + k * 0.25) + Math.sin(q * 1.7 + k * 2 + i) * 0.22, y + 0.015, z - d / 2 + (q / 8) * d))), 60, 0.012, 5));
-    const ax = x - s * 2.3, az = z - 3.4; this.box(this.paint('#74766d', 0.7, 0.2), ax, y + 0.12, az, 0.42, 0.68, 0.92); for (const e of [-0.34, 0.34]) this.box('betao', ax, y, az + e, 0.5, 0.12, 0.1, 0, '#6f6b60'); for (let q = 0; q < 11; q++) this.box(iron, ax, y + 0.2 + q * 0.05, az + 0.462, 0.34, 0.012, 0.012); this.add(this.paint('#0b0d0d', 0.9), new THREE.CircleGeometry(0.255, 28).rotateY((s * Math.PI) / 2).translate(ax + s * 0.213, y + 0.46, az)); this.box('ferro', ax, y + 0.8, az, 0.46, 0.02, 0.96, 0, '#5d6059'); this.block(ax, az, 0.42, 0.92); this.add(iron, new THREE.TorusGeometry(0.25, 0.012, 6, 28).rotateY(Math.PI / 2).translate(ax + s * 0.22, y + 0.46, az)); for (let q = 0; q < 6; q++) this.add(iron, new THREE.BoxGeometry(0.008, 0.5, 0.012).rotateX((q / 6) * Math.PI).translate(ax + s * 0.222, y + 0.46, az));
+    const ax = x - s * 2.3, az = z - 3.4; put(this, 'arCond', ax, y - 0.3, az, (s * Math.PI) / 2); if (i !== 1) put(this, 'bidaoAzul', ax - s * 0.1, y, az - 0.95, i); lay(this, ['quadroEletrico', mxWall(x, s, w), y + 0.6, z + 0.2, (-s * Math.PI) / 2]);
     papers(this, x, y, z, 5, d - 2, 7, i + 2);
     // poças: a laje não é direita
     const R = seeded(i * 7 + 3), wet = new THREE.MeshStandardMaterial({ color: '#0a1113', roughness: 0.05, metalness: 0, envMapIntensity: 0.55, transparent: true, opacity: 0.72, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });

@@ -1,11 +1,12 @@
 /** Cais das Colunas em baixa-mar: degraus de lioz com limos, os dois pilares e a barreira da quarentena. */
-import { ground, heap, stand } from './objetos';
+import { ground, have, heap, stand } from './objetos';
+import { pecaMesh } from '../../ue5/models/pecas';
 import * as THREE from 'three';
 import { city, nightSky, rain } from '../city';
 import { shore } from './mare';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
-import { bags, cobbles, crate, hera, launch, put, root, tram } from './props';
+import { bags, cobbles, crate, fallen, hera, launch, put, root, taipal, tram } from './props';
 
 const LAND = 3.4;
 export class Cais extends Place {
@@ -62,8 +63,8 @@ export class Cais extends Place {
     // barreira da quarentena: o rio já levou o meio, e pela brecha vê-se a praça
     for (let i = -11; i <= 11; i++) {
       const x = i * 3.4, c = i % 2 ? '#8c9490' : '#7d8682';
-      if (Math.abs(i) <= 2) { this.add('ferro', new THREE.BoxGeometry(3.2, 0.12, 5.2).rotateX(0.05 + (i & 1) * 0.06).rotateY(i * 0.31).translate(x * 1.25, LAND + 0.16, -14.5 - Math.abs(i) * 0.8), c); continue; }
-      this.box(this.paint(c, 0.62), x, LAND, -13, 3.3, 5.4, 0.22, 0); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
+      if (Math.abs(i) <= 2) { fallen(this, x * 1.25, LAND + 0.1, -14.5 - Math.abs(i) * 0.8, i * 0.31, c); continue; }
+      taipal(this, x, LAND, -13, 3.34, 5.4, 0, c); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
     }
     this.sign('ZONA DE QUARENTENA\nNÃO ATRAVESSAR', 11.9, LAND + 3.6, -12.83, 2.8, 0.9, 0, '#d9b21c', '#14130e');
     this.seg(-45, -12.7, -8.6, -12.7); this.seg(8.6, -12.7, 45, -12.7); this.seg(-8.6, -12.7, -8.6, -29); this.seg(8.6, -12.7, 8.6, -29); this.seg(-8.6, -29, 8.6, -29);
@@ -77,18 +78,19 @@ export class Cais extends Place {
     // o elétrico no lugar onde vai estar na praça
     tram(this, 17.2, LAND + 0.5, -128, 0.7 + Math.PI, false);
     crate(this, -7.6, LAND, -3.4, 0.8, 0.5); ground(this, ['pneu', -7.3, 0.127, -2.3, 0.4, 1, Math.PI / 2], ['pneu', 7.1, 0, -6.2, 1.2, 1, -0.25], ['jerrican', -6.7, 0, -3.3, 1], ['cone', 3.2, 0, -8.4, 0], ['cone', -3.6, 0.17, -7.6, 1, 1, 1.5], ['mala', 5.2, 0.135, -4.4, 2, 1, 1.45], ['sacoPapel', 4.7, 0.085, -3.6, 1, 1, 1.5], ['triciclo', -4.2, 0.27, -9.6, 1, 1, 1.45]); stand(this, 'barreira', -10.6, -8.2, 0.4, 1.85, 0.5); stand(this, 'barreira', 10.4, -8.6, -0.3, 1.85, 0.5); heap(this, 12.6, -8.6, 0.1, 6, false);
-    this.solid('madeira', 11, LAND, -4, 2.2, 0.45, 0.5, 1.2, '#8d6a42');
+    if (have('bancoRua')) stand(this, 'bancoRua', 11, -4, 1.2, 2.4, 0.6); else this.solid('madeira', 11, LAND, -4, 2.2, 0.45, 0.5, 1.2, '#8d6a42');
+    ground(this, ['colete', -5.4, 0.06, -4.8, 0.8, 1, -1.5], ['colete', 3.4, 0.06, 2.6, 2.4, 1, -1.5], ['boia', 6.3, 0.05, 1.8, 0.3, 1, -1.5], ['botas', -6.4, 0, -4.6, 2.2], ['caixaMed', 5.8, 0, -3.1, 0.7]); for (const [x, z, r] of [[-11.6, -9.6, 0.3], [9.6, -10.4, -0.5]] as const) stand(this, 'projetor', x, z, r, 0.7, 0.4);
     this.tape([-7, LAND + 1, 3.8], [7, LAND + 1.1, 3.8]); this.tape([-8.6, LAND + 1, 4], [-12, LAND + 1.2, -8]);
     for (const x of [-7, 7]) this.cyl('ferro', x, LAND, 3.8, 0.05, 1.2, '#c9a21c');
     // boias da quarentena e cacilheiro encalhado
-    for (const [x, z] of [[-13, 26], [12, 31], [-3, 40]]) { const g = new THREE.Group(); this.add(this.paint('#c94f1c', 0.5), new THREE.SphereGeometry(0.75, 16, 10), null, g); this.cyl(this.paint('#e4ddc4', 0.5), 0, 0.5, 0, 0.16, 1.4, null, 10, 0.1, g); this.float(g, x, z, 0.05, 0.4); }
+    for (const [x, z] of [[-13, 26], [12, 31], [-3, 40]]) { const g = new THREE.Group(); const m = pecaMesh('boiaMar'); if (m) { m.position.y = -0.55; g.add(m); } else this.add(this.paint('#c94f1c', 0.5), new THREE.SphereGeometry(0.75, 16, 10), null, g); this.float(g, x, z, 0.05, 0.4); }
     this.ferry();
     this.sea(0, 90, 420, 172, { mirror: true, colour: '#0c1714' });
     // lancha
     this.boat.add(launch(this));
     this.boat.rotation.y = Math.PI;
     this.boat.position.set(0.4, 0.1, 22.4); this.world.add(this.boat);
-    if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { skyline: true, parent: q, ground: false, landmarks: true, follow: false, reach: 0 }); }
+    if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { skyline: true, parent: q, ground: false, landmarks: true, pier: false, follow: false, reach: 0 }); }
     const flash = nightSky(this, { k: 1.25 });
     rain(this, 3600);
     this.hemi('#6f8a94', '#1a211f', 0.85);

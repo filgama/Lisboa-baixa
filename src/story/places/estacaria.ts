@@ -1,4 +1,5 @@
 /** Estacaria: a floresta de pinho verde por baixo da Baixa. Inês tranca três portas. */
+import { lay } from './objetos';
 import * as THREE from 'three';
 import { MARKS, MARK_ORDER, type DoorId, type Mark } from '../core';
 import { Place, seeded, type PlaceCtx, type Script, type V3 } from '../place';
@@ -42,6 +43,8 @@ export class Estacaria extends Place {
     for (const [x, z] of [[2, 9], [-7, -4], [6, -14]]) { const g = new THREE.Group(); this.box('madeira', 0, -0.1, 0, 1.3, 0.1, 0.22, 0.3, '#7d5c38', g); this.float(g, x, z, 0, 0.3); }
     this.sea(0, -2, 58, 74, { mirror: true, colour: '#080704' });
     this.hemi('#a08450', '#33291a', 0.95);
+    // o que a escavação deixou: bomba, projetores, baldes de lama, caixas de achados
+    lay(this, ['compressor', -1.35, 0, 16.4, 0.15], ['projetor', 1.35, 0, 12.2, -2.4], ['projetor', -1.35, 0, -5.2, 2.6], ['balde', 1.3, 0, 5.1, 0], ['balde', 1.45, 0.14, 4.6, 1, 1, 1.4], ['botas', -1.4, 0, 8.3, 0.7], ['caixaAzul', 1.4, 0, -4.4, 0.2], ['caixaAzul', 1.35, 0, 0.6, 1.4], ['caixaFerr', -1.35, 0, 1.2 - 2.2, 0.5], ['escadaAlu', -8.9, 0, 6.4, 1.2], ['carrinhoMao', -1.45, 0, -14.6, 0.4], ['caixaMed', 1.35, 0, -11.6, 1], ['jerrican', -1.2, 0, 17.3, 0.6], ['candeia', 1.42, 0.41, 0.6, 0]);
     // gambiarra dos arqueólogos, presa às vigas: um lume a cada poucos metros
     const cord: V3[] = [];
     for (const [x, z, on] of [[1.5, 14.6, 1], [-1.5, 6.2, 0.8], [1.5, -2.2, 1], [-1.4, -10.6, 0.7], [-8, 2, 0.8], [8.6, -8, 0.9]]) {

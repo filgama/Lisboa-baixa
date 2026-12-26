@@ -1,19 +1,23 @@
-/** Objetos do NVIDIA SimReady: cada conjunto é um desenho de textura só, com malha de perto e de longe. Créditos em `credits.ts`. */
+/** Objetos digitalizados do NVIDIA SimReady e do Poly Haven: cada conjunto é um desenho de textura só, com malha de perto e de longe. Créditos em `credits.ts`. */
 import * as THREE from 'three';
 import { readModel, type ModelPart } from './format';
 
-export type SetId = 'rua' | 'casa' | 'clinica';
+export type SetId = 'rua' | 'casa' | 'clinica' | 'sala' | 'quarto' | 'patio' | 'gare';
 export type PecaId =
   | 'saco' | 'contentor' | 'bicicletaA' | 'bicicletaB' | 'bicicleta' | 'vespa' | 'triciclo' | 'palete' | 'caixote' | 'cartao' | 'cartaoRaso' | 'cone' | 'barreira' | 'mala' | 'sacoPapel' | 'jerrican' | 'pneu' | 'holofote' | 'gerador' | 'triangulo'
   | 'cadeira' | 'banco' | 'porta' | 'telefonia' | 'relogioParede' | 'candeeiroMesa' | 'candeeiroTeto' | 'vinho' | 'caneca' | 'chavena' | 'jarro' | 'prato' | 'pao' | 'palmier' | 'laranjas' | 'ripas' | 'cesto' | 'vassoura' | 'guitarra' | 'chaleira' | 'panela' | 'castical' | 'vela' | 'livroAberto' | 'livroA' | 'livroB' | 'chaves' | 'caderno' | 'moldura' | 'pano' | 'telefone' | 'balanca' | 'garrafeira'
-  | 'seringa' | 'socorros' | 'bolsa' | 'ligaduras' | 'ligadura' | 'mascaras' | 'respirador' | 'cadeiraRodas' | 'cama' | 'carro' | 'biombo' | 'extintor' | 'armarioSocorros' | 'estetoscopio' | 'frasco' | 'mangueira' | 'quadro' | 'maquina' | 'aplique';
+  | 'seringa' | 'socorros' | 'bolsa' | 'ligaduras' | 'ligadura' | 'mascaras' | 'respirador' | 'cadeiraRodas' | 'cama' | 'carro' | 'biombo' | 'extintor' | 'armarioSocorros' | 'estetoscopio' | 'frasco' | 'mangueira' | 'quadro' | 'maquina' | 'aplique'
+  | 'sofa' | 'poltrona' | 'televisao' | 'louceiro' | 'comoda' | 'consola' | 'relogioPe' | 'estante' | 'painel' | 'caixaReg' | 'secretaria' | 'mesaPe'
+  | 'camaFerro' | 'camaTalha' | 'divaCama' | 'armario' | 'malaA' | 'malaB' | 'relogioMesa' | 'quadroC' | 'espelho' | 'enciclopedia' | 'candeia' | 'busto' | 'bau' | 'bule' | 'almofada' | 'balde' | 'vaso'
+  | 'arCond' | 'carroCoberto' | 'blocoBetao' | 'lixoLata' | 'bidao' | 'bidaoAzul' | 'barrilFogo' | 'armarioRua' | 'quadroEletrico' | 'cimento' | 'terra' | 'boia' | 'colete' | 'boiaMar' | 'escadote' | 'bancoTabua' | 'caixaFerr' | 'carrinho' | 'escadaAlu' | 'cadeiraPlastico' | 'mesaEsplanada' | 'cadeiraEsplanada' | 'estanteMetal' | 'caixaMilitar' | 'pipa' | 'luzParede'
+  | 'bancoRua' | 'tubo' | 'projetor' | 'botija' | 'camara' | 'candIndustrial' | 'gaiola' | 'radioTx' | 'arcaFerr' | 'compressor' | 'ardosia' | 'floreira' | 'caixaMed' | 'banquinho' | 'botas' | 'estore' | 'estoreB' | 'caixaAzul' | 'carrinhoMao' | 'baloico' | 'berbequim';
 
 export interface Peca {
   near: THREE.BufferGeometry; far: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; glass: THREE.BufferGeometry | null;
   /** largura, altura e fundo em metros; a base assenta em y = 0 e a frente olha para +z */
   size: [number, number, number];
 }
-const SETS: Record<SetId, () => Promise<{ bin: string; a: string; n: string; m: string }>> = { rua: () => import('./pecas/rua'), casa: () => import('./pecas/casa'), clinica: () => import('./pecas/clinica') };
+const SETS: Record<SetId, () => Promise<{ bin: string; a: string; n: string; m: string }>> = { rua: () => import('./pecas/rua'), casa: () => import('./pecas/casa'), clinica: () => import('./pecas/clinica'), sala: () => import('./pecas/sala'), quarto: () => import('./pecas/quarto'), patio: () => import('./pecas/patio'), gare: () => import('./pecas/gare') };
 const pecas = new Map<string, Peca>(), loading = new Map<SetId, Promise<void>>();
 
 const geometry = (p: ModelPart, idx: ArrayLike<number>, from?: THREE.BufferGeometry): THREE.BufferGeometry => {

@@ -27,8 +27,9 @@ const medal = z => {
   return [disc, g, ...leaf, boxAt(0, 3.56, z + .04, .4, .2, .14)];
 };
 /** `art(peça)` devolve a escultura feita por tools/models/estatua.py, ou nada; sem ela ficam as figuras simples
- * @param {(peca: string) => (THREE.BufferGeometry | null)} [art] */
-export function buildLandmarks(data, H, scene, colliders, art = () => null) {
+ * @param {(peca: string) => (THREE.BufferGeometry | null)} [art]
+ * @param {boolean} [cais] falso onde o lugar já traz o seu próprio Cais das Colunas */
+export function buildLandmarks(data, H, scene, colliders, art = () => null, cais = true) {
   const carve = (name, k, x, y, z, ry = 0) => { const g = art(name); return g && g.clone().scale(k, k, k).rotateY(ry).translate(x, y, z); };
   const lioz = ashlar(std('#cdc3b2'), 2.1, .78, true), recesso = ashlar(std('#8f8674'), 40, 40, true), bronze = std('#4b5f55', { roughness: .62, metalness: .3 }), dark = std('#2b332f', { roughness: .5, metalness: .5 });
   bronze.userData.pedra = dark.userData.pedra = true;
@@ -54,7 +55,7 @@ export function buildLandmarks(data, H, scene, colliders, art = () => null) {
       girdle(0, 0, 3.3, 5.5, [[.6, .5], [.8, .5], [.92, .34], [1.05, .3], [1.12, .12], [1.3, 0]]), girdle(0, 0, 3.3, 5.5, [[4.5, 0], [4.54, .06], [4.66, .08], [4.74, .24], [4.9, .28], [4.98, .42], [5.14, .44], [5.2, .3], [5.22, -2]]),
       ...[-1, 1].flatMap(e => [[1.62, 1.75, 4.2], [4.18, 1.75, 4.2]].map(([y]) => boxAt(e * 1.66, y, 0, .07, .1, 4.5)).concat([-2.2, 2.2].map(z => boxAt(e * 1.66, 2.9, z, .07, 2.6, .1)))), ...[-1, 1].flatMap(e => [1.62, 4.18].map(y => boxAt(0, y, e * 2.76, 2.4, .1, .07)).concat([-1.15, 1.15].map(x => boxAt(x, 2.9, e * 2.76, .1, 2.6, .07))))]], [bronze, [0, Math.PI].flatMap(a => medal(2.76).map(g => g.clone().translate(0, -1.9, 0).rotateY(a)))], [bronze, art('rei') ? [carve('rei', 1.12, 0, 5.3, -.1)] : rider().map(g => g.scale(.95, .95, .95).translate(0, 5.2, 0))]]); block(-55.9, -287.5, S, 8, 9);
 
-  { // Cais das Colunas: escadaria de lioz a toda a largura, a descer até à maré entre as duas colunas
+  if (cais) { // Cais das Colunas: escadaria de lioz a toda a largura, a descer até à maré entre as duas colunas
     const N = 18, D = 34 / N, at = (s, l) => [78 + .295 * s + .955 * l, 478 + .955 * s - .295 * l], L = data.land;
     const dry = (x, z) => { let c = false; for (let i = 0, j = L.length - 2; i < L.length; j = i, i += 2) if (L[i + 1] > z !== L[j + 1] > z && x < (L[j] - L[i]) * (z - L[i + 1]) / (L[j + 1] - L[i + 1]) + L[i]) c = !c; return c; };
     // largura de cada degrau, medida na linha da margem
@@ -73,7 +74,7 @@ export function buildLandmarks(data, H, scene, colliders, art = () => null) {
     group(78, 478, S, [[ashlar(std('#c9bea8'), 2.4, D / 2, true), seco], [lodo, verde]], 0); group(0, 0, 0, [[lioz, [...guarda, ...col]]], 0);
   }
   { // Castelo de São Jorge, silhueta na colina
-    const c = std('#b9a684', { roughness: 1 }), P = [], pts = [[262, -372], [300, -385], [338, -362], [345, -318], [318, -285], [276, -300], [255, -335]];
+    const c = ashlar(std('#b9a684', { roughness: 1 }), 2.2, .7, true), P = [], pts = [[262, -372], [300, -385], [338, -362], [345, -318], [318, -285], [276, -300], [255, -335]];
     pts.forEach(([x, z], i) => { const [a, b] = pts[(i + 1) % pts.length], L = Math.hypot(a - x, b - z), y = Math.min(H(x, z), H(a, b)), ry = Math.atan2(-(b - z), a - x); P.push(boxAt(x, y + 8, z, 9, 24, 9)); for (const [u, v] of [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5], [0, -3.5], [0, 3.5], [3.5, 0], [-3.5, 0]]) P.push(boxAt(x + u, y + 20.7, z + v, 1.8, 1.5, 1.8)); P.push(new THREE.BoxGeometry(L, 20, 2.4).rotateY(ry).translate((x + a) / 2, y + 5, (z + b) / 2)); for (let s = 2; s < L; s += 3) P.push(new THREE.BoxGeometry(1.5, 1.4, 2.4).rotateY(ry).translate(x + (a - x) * s / L, y + 15.6, z + (b - z) * s / L)); });
     group(0, 0, 0, [[c, P]], 0);
   }
