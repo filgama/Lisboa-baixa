@@ -221,6 +221,28 @@ export class MonsterSystem {
     this.particleMesh.instanceMatrix.needsUpdate = true;
   }
 
+  private cast: THREE.Group | null = null;
+  /**
+   * Ensaio com o ecrã escuro: põe em cena um de cada infetado, para que as malhas, as texturas e os programas já
+   * estejam na placa quando um deles surgir a meio do jogo. Os materiais guardam-se: são eles que mantêm vivos os programas.
+   */
+  public rehearse(on: boolean, x = 0, y = 0, z = 0): void {
+    if (this.isSoftwareGl) return;
+    if (!on) { this.cast?.removeFromParent(); for (const p of this.projectiles) p.mesh.visible = p.active; return; }
+    if (!this.cast) {
+      this.cast = new THREE.Group();
+      for (const a of ['runner', 'clicker', 'spitter', 'brute', 'chimera'] as const) {
+        const mat = organicMaterial(0.4, bodyMaps(a));
+        for (let v = 0; v < (VARIANTS[a] ?? 1); v++) for (const part of ['hi', 'lo'] as const) {
+          const model = creatureModel(a, false, v), { bones, skeleton } = makeSkeleton(model.J), m = new THREE.SkinnedMesh(model[part], mat);
+          m.add(bones[0]); m.bind(skeleton); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.cast.add(m);
+        }
+      }
+      refineLater(this.cast, 1500);
+    }
+    this.cast.position.set(x, y, z); this.scene.add(this.cast); this.projectiles[0].mesh.visible = true;
+  }
+
   public spawnMonster(id: string, archetype: EnemyArchetype, x: number, z: number, startAlerted = false): MonsterEntity {
     const spec = STATS[archetype], look = this.spawned++, model = creatureModel(archetype, this.isSoftwareGl, look % (VARIANTS[archetype] ?? 1));
     const root = new THREE.Group(), { bones, skeleton } = makeSkeleton(model.J), material = organicMaterial(archetype === 'brute' || archetype === 'spitter' ? 0.6 : 0.4, bodyMaps(archetype));

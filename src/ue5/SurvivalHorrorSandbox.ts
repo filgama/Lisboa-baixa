@@ -49,6 +49,7 @@ import { mirrorEvery, mirrorScale, drawMirrors } from './render/water';
 import { refineClear, refineLater, refineStep, spreadCull } from './render/lod';
 import { Governor, ladder } from './render/governor';
 import { cullFields, captures, view } from '../baixa/field.js';
+import { findModel, glint } from './sandbox/achados';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
 const MELEE_TIME = { axe: 0.52, knife: 0.26 } as const;
@@ -446,6 +447,30 @@ export class SurvivalHorrorSandbox {
     if (this.isSoftwareGl || this.contextLost || !this.story) return;
     this.warming = { asked: false, ready: false, drawn: 0, since: performance.now() };
   }
+  private finds: THREE.Group | null = null;
+  /**
+   * Põe à vista, às escuras, o que está escondido, fora do ecrã ou só vai cair a meio do jogo, para as malhas e as
+   * texturas seguirem já para a placa. As luzes escondidas ficam apagadas: acendê-las obrigava a recompilar tudo.
+   */
+  private reveal(): () => void {
+    if (!this.finds) {
+      this.finds = new THREE.Group();
+      for (const k of ['ammo_pistol', 'ammo_shotgun', 'ammo_rifle', 'ammo_fuel', 'medkit'] as const) { const m = findModel(k); if (m) this.finds.add(m); }
+      this.finds.add(glint());
+    }
+    this.finds.position.copy(this.playerPos); this.scene.add(this.finds);
+    const off: THREE.Object3D[] = [], free: THREE.Object3D[] = [], dark: THREE.Object3D[] = [];
+    const walk = (o: THREE.Object3D, seen: boolean): void => {
+      if ((o as THREE.Light).isLight) { if (!seen && o.visible) dark.push(o); return; }
+      const now = seen && o.visible; if (!o.visible) off.push(o);
+      const draws = (o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite;
+      if (draws && o.frustumCulled) free.push(o);
+      for (const c of o.children) walk(c, now);
+    };
+    walk(this.scene, true);
+    for (const o of dark) o.visible = false; for (const o of off) if (!(o as THREE.Light).isLight) o.visible = true; for (const o of free) o.frustumCulled = false;
+    return () => { for (const o of dark) o.visible = true; for (const o of off) o.visible = false; for (const o of free) o.frustumCulled = true; this.finds?.removeFromParent(); };
+  }
   /** um passo do aquecimento; devolve true enquanto o ecrã deve continuar escuro */
   private warm(): boolean {
     const w = this.warming; if (!w) return false;
@@ -453,14 +478,15 @@ export class SurvivalHorrorSandbox {
     const late = performance.now() - w.since > 12000;
     if (!w.asked) {
       // só agora, um fotograma depois de entrar: o protagonista e quem o espera já estão em cena
-      w.asked = true; this.stepSimulation(0.001); steadyPoints(this.scene); refineLater(this.playerRoot); if (this.stage) refineLater(this.stage.root); this.choose(); this.emitHudSnapshot(true);
+      w.asked = true; this.stepSimulation(0.001); this.monsterSystem.rehearse(true, this.playerPos.x, this.playerPos.y, this.playerPos.z); steadyPoints(this.scene); refineLater(this.playerRoot); if (this.stage) refineLater(this.stage.root); this.choose(); this.emitHudSnapshot(true);
       if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
       void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined).then(() => { w.ready = true; });
       this.renderer.setRenderTarget(null);
     }
     if (!refineStep(24, true) && !late) return true;
     if (!w.ready && !late) return true;
-    this.post?.rescan(); this.draw();
+    this.post?.rescan();
+    if (w.drawn === 0) { const back = this.reveal(); this.draw(); back(); this.monsterSystem.rehearse(false); } else this.draw();
     if (++w.drawn < 3 && !late) return true;
     this.warming = null as typeof this.warming; this.lastTickMs = performance.now(); this.governor?.hold();
     return false;
