@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { EnemyArchetype } from '../../game/gameRules';
 import type { Level } from '../../game/levels/types';
 import { gameAudio } from '../../game/gameAudio';
-import { cling, type Hold, B, makeSkeleton } from '../creatures/biped';
+import { cling, pounce, type Hold, B, makeSkeleton } from '../creatures/biped';
 import { bodyMaps } from '../models/library';
 import { creatureModel, VARIANTS, type CreatureModel } from '../creatures/infected';
 import { organicMaterial, organicU, type OrganicUniforms } from '../creatures/material';
@@ -64,6 +64,8 @@ export interface MonsterEntity {
   script?: ((m: MonsterEntity, dt: number) => number) | null;
   /** agarrado a uma grade */
   hold?: Hold | null;
+  /** 0..1: a saltar para cima do jogador */
+  lunge?: number;
   /** solavanco de um tiro: força, de que lado e se foi na cabeça */
   flinch: number; flinchSide: number; flinchHead: boolean;
   fall: number;
@@ -601,6 +603,7 @@ export class MonsterSystem {
     // o tiro sente-se: a cabeça salta para trás, ou o ombro atingido roda e o tronco dobra
     const F = (m.flinch *= Math.exp(-7.5 * dt)) * (big ? 0.35 : 1);
     if (m.hold && m.state !== 'ko') cling(b, J, m.hold, m.y, T, F * (m.flinchHead ? 0.5 : 1));
+    if (m.lunge && m.state !== 'ko') pounce(b, J, m.lunge, m.strafeSign, T);
     if (F > 0.01) {
       b[B.chest].rotation.x -= F * (m.flinchHead ? 0.25 : 0.42); b[B.chest].rotation.y -= m.flinchSide * F * (m.flinchHead ? 0.1 : 0.55); b[B.spine].rotation.y -= m.flinchSide * F * 0.25;
       b[B.head].rotation.x -= F * (m.flinchHead ? 0.95 : -0.35); b[B.head].rotation.z += m.flinchSide * F * 0.3; b[B.jaw].rotation.x += F * 0.4;

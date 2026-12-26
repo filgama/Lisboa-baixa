@@ -515,8 +515,8 @@ export abstract class Place implements Level {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d') as CanvasRenderingContext2D, q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     q.addColorStop(0, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
-    const map = new THREE.CanvasTexture(c), puffs = Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: '#8d9290', transparent: true, depthWrite: false, opacity: 0 })); this.root.add(s); return { s, t: i / n, x: 0 }; });
-    this.tick((dt) => { const o = at(); for (const p of puffs) { p.t += dt / 1.9; if (p.t >= 1) { p.t %= 1; p.x = Math.random() - 0.5; if (o) p.s.position.copy(o); } p.s.visible = !!o; p.s.position.y += dt * 0.34; p.s.position.x += dt * p.x * 0.12; p.s.scale.setScalar(0.04 + p.t * 0.24); (p.s.material as THREE.SpriteMaterial).opacity = 0.34 * Math.sin(p.t * Math.PI); } });
+    const map = new THREE.CanvasTexture(c), puffs = Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: '#4c5254', transparent: true, depthWrite: false, opacity: 0 })); this.root.add(s); return { s, t: i / n, x: 0 }; });
+    this.tick((dt) => { const o = at(); for (const p of puffs) { p.t += dt / 1.9; if (p.t >= 1) { p.t %= 1; p.x = Math.random() - 0.5; if (o) p.s.position.copy(o); } p.s.visible = !!o; p.s.position.y += dt * 0.34; p.s.position.x += dt * p.x * 0.12; p.s.scale.setScalar(0.04 + p.t * 0.24); (p.s.material as THREE.SpriteMaterial).opacity = 0.24 * Math.sin(p.t * Math.PI); } });
   }
   skip(): void { this.hurry = true; if (this.cine && this.cine.t > 0.6) this.cine = null; }
   /** olha para o relógio sem tirar o jogador do sítio */
