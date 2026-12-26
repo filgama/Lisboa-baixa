@@ -1034,7 +1034,7 @@ export class SurvivalHorrorSandbox {
     this.params = { ...next };
     const exposure = this.level.applyParams(next, this.fog);
 
-    this.renderer.toneMappingExposure = ev100ToExposure(
+    this.expo = ev100ToExposure(
       next.ev100Value,
       next.ev100Locked,
       next.flashlightEnabled ? 0.62 : 0.24
@@ -1686,6 +1686,8 @@ export class SurvivalHorrorSandbox {
       const cold = this.warm();
       if (!cold) {
         this.readPad(rawDt);
+        // ecrã a negro e planos filmados andam pelo relógio de parede: num computador lento não se arrastam
+        for (let n = this.stage && (this.stage.veil !== 'none' || this.stage.cine) ? Math.min(10, Math.floor(rawDt / 0.05) - 1) : 0; n > 0; n--) this.stepSimulation(0.05);
         this.stepSimulation(rawDt);
         this.draw();
       }
@@ -1704,7 +1706,10 @@ export class SurvivalHorrorSandbox {
   private readonly air: Air = { density: 0, colour: new THREE.Color(), floor: 0, time: 0, lamp: null };
   /** escolhe as peças repetidas que o olhar apanha */
   private choose(): void { this.rig?.seenBy(this.camera); cullFields(this.scene, this.camera); spreadCull(this.scene, this.camera); }
+  private expo = 1;
   private draw(): void {
+    // sem passo final (placas fracas) o brilho vai todo na exposição
+    const lift = controls.bright; this.renderer.toneMappingExposure = this.expo * (this.post?.level ? Math.sqrt(lift) : lift * lift); if (this.post) this.post.lift = Math.sqrt(lift);
     clock.value = this.elapsedTime;
     const a = this.air, full = !!this.post?.level;
     mirrorEvery.value = !full ? 3 : this.post!.misty ? 1 : 2; view.height = this.renderer.domElement.height * (this.post?.scale ?? 1); mirrorScale.value = full ? this.post!.scale * (this.post!.level === 2 ? 1 : 0.75) : 1;

@@ -1,10 +1,10 @@
 /** Preferências de comandos: guardadas no browser e lidas pelo motor a cada movimento. */
-export interface Controls { sens: number; padSens: number; invertY: boolean }
-const KEY = 'preia-mar-comandos', base: Controls = { sens: 1, padSens: 1, invertY: false };
+export interface Controls { sens: number; padSens: number; invertY: boolean; /** brilho da imagem */ bright: number }
+const KEY = 'preia-mar-comandos', base: Controls = { sens: 1, padSens: 1, invertY: false, bright: 1.3 };
 function load(): Controls {
   try {
-    const q = JSON.parse(localStorage.getItem(KEY) ?? '{}'), n = (v: unknown) => (typeof v === 'number' && v >= 0.2 && v <= 3 ? v : 1);
-    return { sens: n(q.sens), padSens: n(q.padSens), invertY: q.invertY === true };
+    const q = JSON.parse(localStorage.getItem(KEY) ?? '{}'), n = (v: unknown, d = 1) => (typeof v === 'number' && v >= 0.2 && v <= 3 ? v : d);
+    return { sens: n(q.sens), padSens: n(q.padSens), invertY: q.invertY === true, bright: n(q.bright, base.bright) };
   } catch { return { ...base }; }
 }
 export const controls: Controls = load();

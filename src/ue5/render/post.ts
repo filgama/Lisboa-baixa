@@ -38,6 +38,8 @@ export class PostFx {
   scale = 1;
   /** sem isto não há nevoeiro nem oclusão: o último recurso */
   misty = true;
+  /** curva das sombras: acima de 1 abre-as */
+  lift = 1;
   readonly timer: GpuTimer;
   readonly target: THREE.WebGLRenderTarget;
   private readonly half: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
@@ -152,7 +154,7 @@ export class PostFx {
     this.merge = pass(`uniform sampler2D tMap,tAir,tDepth;uniform vec2 uHalf,uNF;uniform float uExpo;varying vec2 vUv;
       ${JOIN}
       void main(){vec3 c=texture2D(tMap,vUv).rgb;gl_FragColor=vec4(join(c.r+c.g+c.b>=0.?c:vec3(0.)),1.);}`, { tMap: this.target.texture, tAir: this.half[0].texture, tDepth: this.target.depthTexture, uHalf: new THREE.Vector2(), uNF: new THREE.Vector2(), uExpo: 1 });
-    this.final = pass(`uniform sampler2D tMap,tBloom,tAir,tDepth;uniform vec2 uHalf,uNF;uniform float uAir,uBloom,uExpo,uGrow;uniform vec2 uPx;varying vec2 vUv;${IGN}
+    this.final = pass(`uniform sampler2D tMap,tBloom,tAir,tDepth;uniform vec2 uHalf,uNF;uniform float uAir,uBloom,uExpo,uGrow,uLift;uniform vec2 uPx;varying vec2 vUv;${IGN}
       ${JOIN}
       vec3 pick(vec2 u){vec3 c=texture2D(tMap,u).rgb;return c.r+c.g+c.b>=0.?c:vec3(0.);}
       // comprimida como o olho a vê: uma lâmpada não esmaga a aresta ao lado
@@ -179,8 +181,10 @@ export class PostFx {
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        // brilho escolhido pelo jogador: abre as sombras sem queimar as luzes
+        gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(uLift));
         gl_FragColor.rgb+=(ign(gl_FragCoord.xy)-.5)/255.;
-      }`, { tMap: this.target.texture, tBloom: this.mips[0].texture, tAir: this.half[0].texture, tDepth: this.target.depthTexture, uHalf: new THREE.Vector2(), uNF: new THREE.Vector2(), uAir: 0, uBloom: 0.16, uExpo: 1, uGrow: 0, uPx: new THREE.Vector2() }, { toneMapped: true });
+      }`, { tMap: this.target.texture, tBloom: this.mips[0].texture, tAir: this.half[0].texture, tDepth: this.target.depthTexture, uHalf: new THREE.Vector2(), uNF: new THREE.Vector2(), uAir: 0, uBloom: 0.16, uExpo: 1, uLift: 1, uGrow: 0, uPx: new THREE.Vector2() }, { toneMapped: true });
   }
 
   /** amostras por píxel; num ecrã denso bastam duas */
@@ -237,6 +241,7 @@ export class PostFx {
     r.autoClear = auto;
 
     const f = this.final.uniforms;
+    f.uLift.value = 1 / this.lift;
     f.uAir.value = this.misty ? 1 : 0; f.uExpo.value = r.toneMappingExposure;
     f.uHalf.value.set(1 / this.half[0].width, 1 / this.half[0].height); f.uNF.value.set(camera.near, camera.far);
     f.uPx.value.set(1 / this.target.width, 1 / this.target.height); f.uGrow.value = this.target.width < this.size.x ? 1 : 0;
