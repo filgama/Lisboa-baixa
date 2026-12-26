@@ -31,3 +31,14 @@ Os originais não estão no repositório. As páginas de cada um estão em `src/
 4. `longe.py <conjunto>.bin` junta a malha de longe: os mesmos vértices, cerca de um sexto dos triângulos. Corre-se uma vez, no fim.
 
 `pecas.html`, com o servidor de desenvolvimento ligado, mostra a folha de cada conjunto.
+
+## Objetos e superfícies do Poly Haven
+
+Os conjuntos `sala`, `quarto`, `gare` e `patio` seguem o mesmo processo, mas partem de glTF (`gltf=True` em `simready_sets.py`).
+
+```bash
+PH_DIR=ph python3 phmod.py sofa_03 Television_01     # modelos, para ph/mod
+PH_DIR=ph python3 phtex.py medieval_blocks_03        # texturas
+```
+
+`materia.py` junta as digitalizações aos desenhos de `src/story/textures.ts` e escreve `src/assets/materia`. Coze-se um conjunto de cada vez: dois em paralelo não cabem em 15 GB de memória.

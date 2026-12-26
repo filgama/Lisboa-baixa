@@ -1,4 +1,5 @@
 import { peca, pecaMesh } from '../models/pecas';
+import { drawn } from '../../story/textures';
 import { scanned } from '../render/materia';
 import { balcao, corrimao, frigorifico, fronde, gerador, porta, quadro } from './hospitalMoveis';
 import * as THREE from 'three';
@@ -354,6 +355,15 @@ export function buildHospitalEnvironment(
     emissiveIntensity: 0.8,
     roughness: 0.25,
   });
+  // letreiro de acrílico: a palavra e a seta deixam passar a luz, o fundo quase não
+  const letras = drawn(512, 132, (g, w, h) => {
+    g.fillStyle = '#4e6a5a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f2fff6'; g.lineWidth = 5; g.strokeRect(9, 9, w - 18, h - 18);
+    g.fillStyle = '#ffffff'; g.font = '700 78px Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText('SAÍDA', w * 0.42, h / 2 + 5);
+    g.beginPath(); for (const [x, y] of [[0.815, 0.22], [0.855, 0.22], [0.855, 0.5], [0.9, 0.5], [0.835, 0.8], [0.77, 0.5], [0.815, 0.5]]) g.lineTo(w * x, h * y); g.fill();
+  });
+  if (letras) { refugeLightMat.color.set('#a9c4b4'); refugeLightMat.map = letras; refugeLightMat.emissiveMap = letras; }
+  const refugeCase = new THREE.Mesh(new THREE.BoxGeometry(0.91, 0.28, 0.08).translate(0, 2.88, 11.6), new THREE.MeshStandardMaterial({ color: '#23282a', roughness: 0.5, metalness: 0.4 }));
+  scene.add(refugeCase);
   const refugeSign = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 0.1), refugeLightMat);
   refugeSign.position.set(0, 2.88, 11.58);
   scene.add(refugeSign);

@@ -136,7 +136,12 @@ export class Pombalino extends Place {
     put(this, 'armario', 4.38, 0, -1.95, -Math.PI / 2, 0.82); put(this, 'consola', -4.55, 0, 10.5, Math.PI / 2);
     put(this, 'estante', 4.55, UP, -11.3, -Math.PI / 2); for (const [h, z] of [[0.1, -11.1], [0.78, -11.5], [1.42, -11.2]]) lay(this, ['enciclopedia', 4.55, UP + h, z, -Math.PI / 2]);
     // claraboia por onde sai o feixe
-    this.box(this.glow('#a8c4d0', 0.8), 0.6, UP + 2.98, -23.2, 1.6, 0.03, 1.6);
+    // vidro martelado com anos de fuligem nos cantos, em caixilho de ferro e aro de madeira
+    const pane = this.glow('#a8c4d0', 0.8), dirt = drawn(512, 512, (g, w) => { const R = seeded(77); g.fillStyle = '#e8f2f4'; g.fillRect(0, 0, w, w); for (let q = 0; q < 9; q++) { const x = (q % 3) * w / 3, y = Math.floor(q / 3) * w / 3, k = 0.72 + R() * 0.28; g.fillStyle = `rgba(20,30,30,${1 - k})`; g.fillRect(x, y, w / 3, w / 3); for (let n = 0; n < 60; n++) { const t = R() * w / 3, d = R() ** 2 * 40, s = Math.floor(R() * 4), px = x + [t, w / 3 - d, t, d][s], py = y + [d, t, w / 3 - d, t][s]; g.fillStyle = `rgba(38,44,30,${0.06 + R() * 0.16})`; g.beginPath(); g.arc(px, py, 5 + R() * 15, 0, 7); g.fill(); } } g.strokeStyle = 'rgba(15,20,20,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w * 0.36, w * 0.4); g.lineTo(w * 0.5, w * 0.52); g.lineTo(w * 0.47, w * 0.64); g.moveTo(w * 0.5, w * 0.52); g.lineTo(w * 0.65, w * 0.49); g.stroke(); });
+    if (dirt) { pane.map = dirt; pane.emissiveMap = dirt; }
+    this.add(pane, new THREE.PlaneGeometry(1.6, 1.6).rotateX(Math.PI / 2).translate(0.6, UP + 2.985, -23.2), null, undefined, false);
+    const lead = this.paint('#2c312f', 0.55, 0.5); for (const q of [-0.27, 0.27]) { this.box(lead, 0.6 + q, UP + 2.95, -23.2, 0.035, 0.05, 1.6); this.box(lead, 0.6, UP + 2.95, -23.2 + q, 1.6, 0.05, 0.035); }
+    for (const e of [-1, 1]) { this.box('madeira', 0.6 + e * 0.85, UP + 2.9, -23.2, 0.12, 0.1, 1.82, 0, '#6d5a42'); this.box('madeira', 0.6, UP + 2.9, -23.2 + e * 0.85, 1.58, 0.1, 0.12, 0, '#6d5a42'); }
     this.stairs('madeira', 0.6, -25.2, 0.6, -24.1, UP + 0.2, UP + 1.2, 0.9);
     for (const s of [-0.35, 0.35]) this.bar('madeira', [0.6 + s, UP, -22.2], [0.6 + s, UP + 3, -23.6], 0.04, '#9a7448'); for (let i = 0; i < 8; i++) this.bar('madeira', [0.25, UP + 0.3 + i * 0.36, -22.34 - i * 0.168], [0.95, UP + 0.3 + i * 0.36, -22.34 - i * 0.168], 0.025, '#9a7448');
     wreck(this, 0, 1.95, 13.86, Math.PI, 1, 2.2);

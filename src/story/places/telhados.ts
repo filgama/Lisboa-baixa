@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { braziers } from './lume';
 import { nightSky, quarter, rain, type Box } from '../city';
 import { ridge, tiles } from './telha';
+import { drawn } from '../textures';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { crate } from './props';
@@ -110,8 +111,18 @@ export class Telhados extends Place {
     const ax = x - s * 2.3, az = z - 3.4; put(this, 'arCond', ax, y - 0.3, az, (s * Math.PI) / 2); if (i !== 1) put(this, 'bidaoAzul', ax - s * 0.1, y, az - 0.95, i); lay(this, ['quadroEletrico', mxWall(x, s, w), y + 0.6, z + 0.2, (-s * Math.PI) / 2]);
     papers(this, x, y, z, 5, d - 2, 7, i + 2);
     // poças: a laje não é direita
-    const R = seeded(i * 7 + 3), wet = new THREE.MeshStandardMaterial({ color: '#0a1113', roughness: 0.05, metalness: 0, envMapIntensity: 0.55, transparent: true, opacity: 0.72, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    for (let k = 0; k < 6; k++) { const q = new THREE.Shape(), r = 0.45 + R() * 0.9, a0 = R() * 6; for (let n = 0; n < 26; n++) { const a = (n / 26) * 6.283, l = r * (0.72 + 0.2 * Math.sin(a * 2 + a0) + 0.1 * Math.sin(a * 5 + a0 * 2)); q[n ? 'lineTo' : 'moveTo'](Math.cos(a) * l, Math.sin(a) * l * 0.7); } this.add(wet, new THREE.ShapeGeometry(q).rotateX(-Math.PI / 2).rotateY(R() * 3).translate(x + (R() - 0.5) * 4.4, y + 0.004, z + (R() - 0.5) * (d - 3)), null, undefined, false); }
+    const R = seeded(i * 7 + 3);
+    for (let k = 0; k < 6; k++) { const r = 1.1 + R() * 1.9, wet = new THREE.MeshStandardMaterial({ color: '#0a1113', map: this.puddle(k % 3), roughness: 0.05, metalness: 0, envMapIntensity: 0.55, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      this.add(wet, new THREE.PlaneGeometry(r * 1.4, r).rotateX(-Math.PI / 2).rotateY(R() * 3).translate(x + (R() - 0.5) * 4.2, y + 0.004 + k * 0.0006, z + (R() - 0.5) * (d - 3)), null, undefined, false); }
+  }
+  private readonly pools: Array<THREE.Texture | null> = [];
+  /** mancha de água: funda ao meio, a acabar em nada nos bordos e a escorrer pelas juntas */
+  private puddle(n: number): THREE.Texture | null {
+    return this.pools[n] ??= drawn(256, 256, (g, w) => {
+      const R = seeded(n * 31 + 5), W = Array.from({ length: 5 }, () => [2 + Math.floor(R() * 6), R() * 6.3, 0.05 + R() * 0.07]), I = g.createImageData(w, w), c = w / 2;
+      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const dx = (x - c) / c, dy = (y - c) / c, a = Math.atan2(dy, dx); let e = 0.68; for (const [f, o, k] of W) e += Math.sin(a * f + o) * k; e += Math.sin(x * 0.21 + n) * Math.sin(y * 0.19) * 0.035 + (R() - 0.5) * 0.05; const t = Math.min(1, Math.max(0, (e - Math.hypot(dx, dy)) / 0.3)), q = (y * w + x) * 4; I.data[q] = I.data[q + 1] = I.data[q + 2] = 255; I.data[q + 3] = 205 * t * t * (3 - 2 * t); }
+      g.putImageData(I, 0, 0);
+    });
   }
   /** rua em baixo e telhados até ao castelo e ao rio */
   private town(): void {

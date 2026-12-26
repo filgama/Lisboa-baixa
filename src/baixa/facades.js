@@ -165,7 +165,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
   const stoneMat = new THREE.MeshStandardMaterial({ color: STONE, vertexColors: true, roughness: .85 });
   const awnMat = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 1, side: THREE.DoubleSide });
   const dormMat = new THREE.MeshStandardMaterial({ color: '#d9cbb4', roughness: .95 });
-  const roofTint = roofMat.clone(); roofTint.color.set('#a4634a');
+  const roofTint = roofMat.clone(); roofTint.color.set('#a4634a'); roofMat.userData.pedra = roofTint.userData.pedra = true; // telha não larga reboco
   const M = openings(), FAR = [openings(1), openings(2)], ARC = arcadeBay(), chunks = new Map(), colliders = [], arcInst = [], dorm = [], wallLamps = [];
   const PART = { stone: stoneMat, wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), iron: new THREE.MeshStandardMaterial({ color: '#23282a', vertexColors: true, roughness: .5, metalness: .55 }), glass: glassMaterial(false, null, worn < .5) }; PART.lace = PART.iron.clone(); PART.lace.side = THREE.DoubleSide;
   const tileMat = new THREE.MeshStandardMaterial({ color: '#8a5038', vertexColors: true, roughness: .9, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ color: '#6d7375', vertexColors: true, roughness: .55, metalness: .5 }), plankMat = new THREE.MeshStandardMaterial({ color: '#7a6549', vertexColors: true, roughness: .95 }), shopGlass = glassMaterial(true, art[0], worn < .5);
