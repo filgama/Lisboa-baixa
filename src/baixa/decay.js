@@ -18,8 +18,9 @@ function tiled(scene, geo, mat, list, put, size = 60) {
   return [...T.values()].map(l => instanced(scene, geo, mat, l, put));
 }
 
-/** suja as fachadas: escorridos da chuva, humidade junto ao chão e reboco caído */
-export function weather(root) {
+/** suja as fachadas: escorridos da chuva, humidade junto ao chão e reboco caído. `worn` vai de 0 (rua cuidada) a 1 (meses de abandono) */
+export function weather(root, worn = 1) {
+  const B0 = (.735 + (1 - worn) * .16).toFixed(3), SUJO = (.45 + .55 * worn).toFixed(3), MUSGO = (.42 * worn).toFixed(3);
   root.traverse(o => { const m = o.isMesh && o.material; if (!m || !m.isMeshStandardMaterial || m.userData.gasto) return; m.userData.gasto = true; const pedra = m.userData.pedra ? '0.' : m.userData.furos ? '(1.-gPedra)' : '1.';
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = (s, r) => { prev.call(m, s, r);
@@ -37,20 +38,20 @@ export function weather(root) {
         {float u=vGw.x+vGw.z*1.13,y=vGw.y;bool flat_=abs(vGu)>.7;if(flat_){u=vGw.x;y=vGw.z;}
         float big=gn(vec2(u*.16,y*.2))*.6+gn(vec2(u*.7,y*.6))*.4,run=flat_?gn(vec2(u*1.3,y*1.3))*.65+gn(vec2(u*4.,y*4.))*.35:gn(vec2(u*3.1,y*.16))*.65+gn(vec2(u*9.,y*.4))*.35,fine=gn(vec2(u*17.,y*17.));
         float d=smoothstep(.35,.85,big*.55+run*.5),lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-        vec3 c=mix(diffuseColor.rgb,vec3(lum),.08);c=mix(c,c*c*vec3(.95,.9,.8)*1.1,.35);c*=mix(1.08,.52,d)*(.9+.08*fine+.12*gn(vec2(u*63.,y*63.)));
-        float moss=smoothstep(.55,.8,big*.7+fine*.18+run*.2)*(.35+.65*smoothstep(.2,.9,vGu));c=mix(c,vec3(.075,.1,.045)*(.7+fine*.6),moss*.42);
-        float f2=gn(vec2(u*41.,y*41.)),bf=gn(vec2(u*.42+7.,y*.5))*.72+gn(vec2(u*2.3,y*2.3))*.17+gn(vec2(u*6.7,y*6.7))*.08+fine*.05+f2*.025,bw=max(fwidth(bf),.003),bare=smoothstep(.735-bw,.735+bw,bf)*NOPEDRA;
+        vec3 c=mix(diffuseColor.rgb,vec3(lum),.08);c=mix(c,c*c*vec3(.95,.9,.8)*1.1,.35);c*=mix(1.08,.52,d*${SUJO})*(.9+.08*fine+.12*gn(vec2(u*63.,y*63.)));
+        float moss=smoothstep(.55,.8,big*.7+fine*.18+run*.2)*(.35+.65*smoothstep(.2,.9,vGu));c=mix(c,vec3(.075,.1,.045)*(.7+fine*.6),moss*${MUSGO});
+        float f2=gn(vec2(u*41.,y*41.)),bf=gn(vec2(u*.42+7.,y*.5))*.72+gn(vec2(u*2.3,y*2.3))*.17+gn(vec2(u*6.7,y*6.7))*.08+fine*.05+f2*.025,bw=max(fwidth(bf),.003),bare=smoothstep(${B0}-bw,${B0}+bw,bf)*NOPEDRA;
         // por baixo do reboco: chapisco à beira, tijolo e argamassa no meio
-        float row=floor(y/.075);vec2 bk=vec2(fract(u/.24+mod(row,2.)*.5),fract(y/.075));float jo=max(step(bk.x,.05),step(bk.y,.16)),deep=smoothstep(.735,.775,bf);
+        float row=floor(y/.075);vec2 bk=vec2(fract(u/.24+mod(row,2.)*.5),fract(y/.075));float jo=max(step(bk.x,.05),step(bk.y,.16)),deep=smoothstep(${B0},${B0}+.04,bf);
         vec3 under=mix(vec3(.3,.27,.22),mix(vec3(.27,.125,.075)*(.7+.6*gh(vec2(floor(u/.24+mod(row,2.)*.5),row))),vec3(.24,.21,.17),jo),deep)*(.65+.5*fine);
-        c=mix(c,under,bare*step(.12,lum));c*=1.-.35*smoothstep(.70,.735,bf)*(1.-bare)*NOPEDRA*.6;
+        c=mix(c,under,bare*step(.12,lum));c*=1.-.35*smoothstep(${B0}-.035,${B0},bf)*(1.-bare)*NOPEDRA*.6;
         diffuseColor.rgb=c;
         // relevo e brilho saem da mesma sujidade: reboco caído fica fundo, escorrido fica húmido
         gH=(lum*.010+fine*.0012+run*.002-bare*step(.12,lum)*.014)*smoothstep(42.,14.,length(vViewPosition));gR=fine*.14-d*.26+moss*.2+bare*.1;}
         #include <roughnessmap_fragment>
         roughnessFactor=roughnessFactor>.25?clamp(roughnessFactor+gR,.3,1.):roughnessFactor;`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=relief(normal,vViewPosition,gH);'); };
-    m.customProgramCacheKey = () => key + '|gasto' + pedra; m.needsUpdate = true; });
+    m.customProgramCacheKey = () => key + '|gasto' + pedra + worn; m.needsUpdate = true; });
 }
 
 /** gotas em ciclo à volta da câmara, animadas na placa gráfica */
@@ -100,8 +101,11 @@ function grassTexture() {
   return texture(c);
 }
 
+/** 1 = de perto; menos poupa triângulos às viaturas que só se veem a passar */
+let fino = 1;
 /** superfície regrada: `f(u, v)` em grelha; as normais ficam para fora de `c` */
 function skin(nu, nv, f, c = [0, .6, 0]) {
+  if (fino < 1) { nu = Math.max(1, Math.round(nu * fino)); nv = Math.max(1, Math.round(nv * fino)); }
   const pos = [], idx = [];
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) pos.push(...f(i / nu, j / nv));
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -129,15 +133,16 @@ function shell({ L, W, axles, r, sill, deck, belt, tumble = 0 }) {
 }
 /** roda: pneu com ombro, jante recuada e tampão com furos */
 function tyre(x, z, r, flat = 0) {
-  const s = Math.sign(x), prof = [[.52, .085], [.62, .1], [.8, .112], [.94, .1], [1, .07], [1, -.07], [.94, -.1], [.6, -.1]].map(([k, y]) => new THREE.Vector2(k * r, y)), t = new THREE.LatheGeometry(prof, 30).toNonIndexed().rotateZ(-Math.PI / 2 * s);
+  const s = Math.sign(x), prof = [[.52, .085], [.62, .1], [.8, .112], [.94, .1], [1, .07], [1, -.07], [.94, -.1], [.6, -.1]].map(([k, y]) => new THREE.Vector2(k * r, y)), t = new THREE.LatheGeometry(prof, fino < 1 ? 16 : 30).toNonIndexed().rotateZ(-Math.PI / 2 * s);
   if (flat) { const p = t.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -r + flat) p.setY(i, -r + flat); }
   return t.translate(x, r - flat, z);
 }
-const hub = (x, z, r, flat = 0) => { const s = Math.sign(x), g = [new THREE.LatheGeometry([[0, .06], [.16, .062], [.2, .045], [.4, .035], [.46, .07], [.53, .088]].map(([k, y]) => new THREE.Vector2(k * r, y)), 30).toNonIndexed().rotateZ(-Math.PI / 2 * s)]; return g.map(q => q.translate(x, r - flat, z)); };
+const hub = (x, z, r, flat = 0) => { const s = Math.sign(x), g = [new THREE.LatheGeometry([[0, .06], [.16, .062], [.2, .045], [.4, .035], [.46, .07], [.53, .088]].map(([k, y]) => new THREE.Vector2(k * r, y)), fino < 1 ? 14 : 30).toNonIndexed().rotateZ(-Math.PI / 2 * s)]; return g.map(q => q.translate(x, r - flat, z)); };
 const wipers = list => list.map(([x1, y1, z1, x2, y2, z2]) => new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x1, y1 + .02, z1 + .02), new THREE.Vector3(x2, y2 + .02, z2 + .02)), 1, .009, 5).toNonIndexed());
 /** farol: aro, refletor fundo e vidro abaulado com estrias */
 const lampAt = (x, y, z, w, h, e = 1) => { const g = []; for (let i = 0; i < 7; i++) g.push(boxAt(x - w / 2 + (i + .5) * w / 7, y, z + e * .012, w / 7 - .004, h, .05)); return g; };
-function carBody(kind) {
+export function carBody(kind, detalhe = 1) { fino = detalhe; try { return corpoDe(kind); } finally { fino = 1; } }
+function corpoDe(kind) {
   const L = kind === 'bus' ? 10.6 : kind === 'van' ? 5.4 : 4.2, W = kind === 'bus' ? 2.5 : kind === 'van' ? 2 : 1.72;
   const side = (pts, w, bevel = .06) => { const s = new THREE.Shape(); pts.forEach((p, i) => s[i ? 'lineTo' : 'moveTo'](...p)); return new THREE.ExtrudeGeometry(s, { depth: w - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 }).translate(0, 0, -w / 2 + bevel).rotateY(-Math.PI / 2); };
   let body, glass, wheels, trim = [];

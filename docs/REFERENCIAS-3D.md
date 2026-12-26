@@ -8,7 +8,7 @@ Estado de cada elemento: o que está no jogo, de onde vem e o que ficou por usar
 | --- | --- | --- | --- |
 | Tomás: cara, mãos, botas, mochila | [Hiker](https://grab3d.com/models/characters/hiker/) | Grab3D | CC0 |
 | Tomás: cabelo de base, blusão, calças | [Casual Man](https://grab3d.com/models/characters/man/) | Grab3D | CC0 |
-| Inês, roupa dos infetados, figuras do monumento | [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT |
+| Inês, roupa dos infetados, figuras dos monumentos, transeuntes | [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT |
 | Monumento a D. José I: cavalos | [Horse Statue 01](https://polyhaven.com/a/horse_statue_01) | Poly Haven | CC0 |
 | Monumento a D. José I: elefante | [Carved Wooden Elephant](https://polyhaven.com/a/carved_wooden_elephant) | Poly Haven | CC0 |
 | Portal do Carmo | [Pórtico Lateral Carmo](https://sketchfab.com/3d-models/8a1bd901fc7344e0b552da92034ba4db) | Artur Coelho | CC BY 4.0 |
@@ -27,6 +27,9 @@ As páginas da Grab3D dizem que as malhas partem de geração por IA e são reto
 | --- | --- |
 | Elevador de Santa Justa | [Restauro de Álvaro Siza, 1994 (CCA)](https://www.cca.qc.ca/en/archives/447183/alvaro-siza-fonds/469692/architectural-projects/483715/renovacao-do-elevador-de-santa-justa-restoration-of-santa-justa-lift-lisbon-portugal-1994), [ornamentos sobre a porta](https://imaginoso.com/portugal/lisbon/santa-justa-elevator-ornaments-above-elevator-door) |
 | Convento do Carmo | [Reconstrução 3D histórica (ITEFI-CSIC)](https://www.itefi.csic.es/en/publicaciones/3d-reconstruction-carmo-convent-historical-evolution-and-3d-modeling) |
+| Arco, Santa Justa, Rossio e Teatro D. Maria II | Fotografias do Wikimedia Commons, só para medir e comparar (nenhuma entra no jogo): Diego Delso (CC BY-SA 3.0 e 4.0), Jakub Hałun (CC BY 4.0), Luca Galuzzi (CC BY-SA 2.5), Simon Burchell (CC BY-SA 4.0), Anton Zelenov (CC BY-SA 3.0), Haydn Blackey (CC BY-SA 2.0), Chabe01 (CC BY-SA 4.0) |
+| Fachadas pombalinas | Fotografias de Lusitana (CC BY 2.5) e desenho de Eugénio dos Santos, 1756 (Arquivo Municipal de Lisboa) |
+| Estação do Rossio, Cais das Colunas e chão do Terreiro do Paço | Só descrições escritas: não consegui obter fotografias livres |
 | Arco da Rua Augusta | Não encontrei modelo livre. Existe um levantamento laser de 2011 da Faculdade de Arquitetura (archc3d.fa.ulisboa.pt), que é preciso pedir. |
 
 ## Adaptado de código aberto

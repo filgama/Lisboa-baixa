@@ -53,10 +53,10 @@ export function loadLibrary(): Promise<void> {
   })().catch((e) => { loading = null; throw e; }));
 }
 /** adereços do cenário: rugosidade e metal de cada um */
-export type PropId = 'carmo' | 'hera' | 'radio' | 'relogio' | 'cogumelo' | 'lampada' | 'candeeiro' | 'ramos' | 'boia' | 'estatua';
-const LOOK: Record<PropId, [number, number]> = { carmo: [0.8, 0], hera: [0.55, 0], radio: [0.6, 0.1], relogio: [0.3, 0.5], cogumelo: [0.6, 0], lampada: [0.45, 0.6], candeeiro: [0.45, 0.6], ramos: [0.75, 0], boia: [0.5, 0], estatua: [0.7, 0] };
+export type PropId = 'carmo' | 'hera' | 'radio' | 'relogio' | 'cogumelo' | 'lampada' | 'candeeiro' | 'ramos' | 'boia' | 'estatua' | 'arco';
+const LOOK: Record<PropId, [number, number]> = { carmo: [0.8, 0], hera: [0.55, 0], radio: [0.6, 0.1], relogio: [0.3, 0.5], cogumelo: [0.6, 0], lampada: [0.45, 0.6], candeeiro: [0.45, 0.6], ramos: [0.75, 0], boia: [0.5, 0], estatua: [0.7, 0], arco: [0.7, 0] };
 /** peças do monumento a D. José I: rei, triunfo, dama, fama */
-export const statue = (part: string): THREE.BufferGeometry | null => prop('estatua', part)?.geo ?? null;
+export const statue = (part: string): THREE.BufferGeometry | null => (prop('estatua', part) ?? prop('arco', part))?.geo ?? null;
 const propGeos = new Map<string, THREE.BufferGeometry>();
 /** geometria e material de um adereço, partilhados; nulo sem modelos carregados (testes) */
 export function prop(id: PropId, part = 'hi'): { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } | null {

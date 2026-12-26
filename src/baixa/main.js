@@ -2,19 +2,26 @@ import * as THREE from 'three';
 import { cullFields } from './field.js';
 import { buildCity, night } from './facades.js';
 import { makeGround, buildGround, buildWater, buildSky, buildStreetLife } from './environment.js';
+import { pisoTeatro } from './monumentos.js';
 import { buildLandmarks } from './landmarks.js';
 import { makePlayer } from './player.js';
+import { PostFx } from '../ue5/render/post';
+import { buildTraffic } from './transito.js';
+import { buildFurniture } from './mobiliario.js';
+import { buildNight } from './noite.js';
+import { buildPeople } from './people.js';
+import { sculptures } from './sculptures.js';
 
 const $ = i => document.getElementById(i), stage = $('stage'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fail = m => { $('load').hidden = false; $('msg').textContent = m; $('bar').hidden = true; };
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } } };
 
 const LIGHT = {
-  manha: { az: 118, el: 38, sun: '#fff0d8', si: 3.6, top: '#2f6fb8', hor: '#cfe3ee', glow: '#ffe9c4', amb: 1.15, fog: '#c3d6e0', exp: .92, cl: .9 },
-  tarde: { az: 236, el: 17, sun: '#ffc27d', si: 4.1, top: '#4a80bf', hor: '#f3dcbc', glow: '#ff9d4d', amb: 1.2, fog: '#e6c9a8', exp: .95, cl: .8 },
-  noite: { az: 200, el: 48, sun: '#93aee0', si: .32, top: '#0a1428', hor: '#27344e', glow: '#2a3a5c', amb: 1.1, fog: '#1b2537', exp: 1.3, cl: .35 },
+  manha: { az: 118, el: 34, sun: '#fff0dc', si: 4.2, top: '#2a68b4', hor: '#c3d8e6', glow: '#fff0d6', amb: 1.75, gnd: '#a39c8e', fog: '#bccfdb', exp: .8, cl: .9, nev: .0011 },
+  tarde: { az: 236, el: 17, sun: '#ffc081', si: 5.2, top: '#2b66b2', hor: '#d9d2c6', glow: '#ff9d4d', amb: 1.75, gnd: '#b39c7c', fog: '#d8c5ab', exp: .84, cl: 1, nev: .0008 },
+  noite: { az: 200, el: 48, sun: '#93aee0', si: .32, top: '#0a1428', hor: '#27344e', glow: '#2a3a5c', amb: 2.6, gnd: '#5a4630', fog: '#1b2537', exp: 1.5, cl: .5, nev: .0006 },
 };
-const QUAL = { leve: { px: 1, sh: 1024, r: 38 }, media: { px: 1.5, sh: 2048, r: 75 }, alta: { px: 2, sh: 4096, r: 125 } };
+const QUAL = { leve: { px: 1, sh: 1024, r: 38, fx: 1 }, media: { px: 1.5, sh: 2048, r: 75, fx: 1 }, alta: { px: 2, sh: 4096, r: 125, fx: 2 } };
 const PLACES = {
   rossio: ['Rossio', -172, -286, -214, -318, .16], figueira: ['Praça da Figueira', -88, -262, -52, -296, .1], teatro: ['Teatro D. Maria II', -212, -366, -236, -406, .12],
   justa: ['Elevador de Santa Justa', -160, -138, -206, -124, .5], augusta: ['Rua Augusta', -78, -25, -22, 156, .06], conceicao: ['Rua da Conceição', 14, 145.4, -120, 186, .05],
@@ -30,30 +37,32 @@ async function load() {
 const step = (v, m) => { $('bar').value = v; $('msg').textContent = m; return new Promise(r => setTimeout(r, 20)); };
 
 async function start() {
-  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: stage, antialias: true, powerPreference: 'high-performance' }); } catch { return fail('Este browser não tem WebGL 2 ativo, necessário para a vista 3D.'); }
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: stage, antialias: false, powerPreference: 'high-performance' }); } catch { return fail('Este browser não tem WebGL 2 ativo, necessário para a vista 3D.'); }
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, .12, 9000);
   scene.fog = new THREE.FogExp2('#ccc', .0006);
   const data = await load(); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1500))]);
   await step(.65, 'A assentar a calçada'); const H = makeGround(data.grid); buildGround(data, H, scene); const water = buildWater(scene), sky = buildSky(scene);
-  await step(.75, 'A levantar os quarteirões'); const city = buildCity(data, scene);
-  await step(.9, 'A colocar monumentos e candeeiros'); buildLandmarks(data, H, scene, city.colliders); const life = buildStreetLife(data, H, scene, city.wallLamps);
-  const P = makePlayer(camera, H, city.colliders, data.land, stage); P.still = still;
+  await step(.75, 'A levantar os quarteirões'); const city = buildCity(data, scene, { worn: .12 }), art = await sculptures();
+  await step(.9, 'A colocar monumentos e candeeiros'); const marcos = buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople, traffic: buildTraffic, colliders: city.colliders });
+  const movel = buildFurniture(data, H, scene, city.colliders);
+  const noite = buildNight(life.lamps, [[15, H(15, 284), 284, 21, 1.5], [47, H(47, 388), 388, 10, 1.3], [-236, H(-236, -400), -408, 40, .9], [-207.5, H(-207, -307), -307, 6, 1.5], [-206, H(-196, -127), -124, 9, 1.2], [-258, H(-246, -352), -350, 26, .8], [-219.6, H(-219, -355), -355, 7, .8], [-190.3, H(-190, -262), -262, 7, .8], [85, 1, 512, 9, .8], [-56, H(-56, -287), -287, 6, .9]]);
+  const P = makePlayer(camera, pisoTeatro(H), city.colliders, data.land, stage); P.still = still;
 
   const sun = new THREE.DirectionalLight(), sc = sun.shadow.camera, SH = 85; sun.castShadow = true; Object.assign(sc, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 520 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight('#fff', '#8a7d68', .5); scene.add(hemi);
-  const near = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight('#ffab5c', 0, 22, 1.6); scene.add(l); return l; });
+  const post = new PostFx(renderer, 1, 4), air = { density: 0, colour: new THREE.Color(0), floor: 0, time: 0, lamp: null, reach: 1.5 };
   const pm = new THREE.PMREMGenerator(renderer), envS = new THREE.Scene(); let env, dir = new THREE.Vector3(), mode, q;
 
   function setLight(m) {
     mode = m; const L = LIGHT[m], a = L.az * Math.PI / 180, e = L.el * Math.PI / 180, N = m === 'noite'; dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
     sun.color.set(L.sun); sun.intensity = L.si; sky.U.sun.value.copy(dir); for (const k of ['top', 'hor', 'glow']) sky.U[k].value.set(L[k]); sky.U.cl.value = L.cl; sky.U.star.value = N ? 1 : 0;
-    scene.fog.color.set(L.fog); renderer.toneMappingExposure = L.exp; hemi.intensity = L.amb * .8; hemi.color.set(L.hor); hemi.groundColor.set(N ? '#3a2d22' : '#a08c70');
-    night.value = N ? 1 : m === 'tarde' ? .22 : 0; life.setNight(N ? 1 : 0); for (const l of near) l.intensity = N ? 26 : 0;
-    const sm = sky.mesh; scene.remove(sm); envS.add(sm); const old = env; env = pm.fromScene(envS, 0, .1, 10); scene.environment = env.texture; scene.environmentIntensity = L.amb; old?.dispose(); envS.remove(sm); scene.add(sm);
+    scene.fog.color.set(L.fog); scene.fog.density = L.nev; renderer.toneMappingExposure = L.exp; hemi.intensity = L.amb * .12; sky.U.solo.value.set(L.gnd); hemi.color.set(L.hor); hemi.groundColor.set(L.gnd);
+    night.value = N ? 1 : m === 'tarde' ? .22 : 0; life.setNight(N ? 1 : 0); noite.set(N ? 1 : 0);
+    const sm = sky.mesh; scene.remove(sm); envS.add(sm); sky.U.env.value = 1; const old = env; env = pm.fromScene(envS, 0, .1, 10); scene.environment = env.texture; scene.environmentIntensity = L.amb; old?.dispose(); envS.remove(sm); scene.add(sm); sky.U.env.value = 0;
     for (const b of document.querySelectorAll('[data-light]')) b.setAttribute('aria-pressed', b.dataset.light === m); store.set('baixa-luz', m);
   }
-  function setQual(v) { q = QUAL[v] ? v : 'media'; const Q = QUAL[q]; renderer.setPixelRatio(Math.min(devicePixelRatio, Q.px)); sun.shadow.mapSize.set(Q.sh, Q.sh); sun.shadow.map?.dispose(); sun.shadow.map = null; $('qual').value = q; resize(); }
+  function setQual(v) { q = QUAL[v] ? v : 'media'; const Q = QUAL[q]; renderer.setPixelRatio(Math.min(devicePixelRatio, Q.px)); sun.shadow.mapSize.set(Q.sh, Q.sh); sun.shadow.map?.dispose(); sun.shadow.map = null; $('qual').value = q; post.level = Q.fx; resize(); }
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 80 : 68; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize);
 
@@ -84,24 +93,24 @@ async function start() {
   const st = $('stick'), kn = st.firstElementChild; const sm = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); P.stick = [x / l, y / l]; kn.style.transform = `translate(${x / l * 34}px,${y / l * 34}px)`; };
   st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); sm(e); }); st.addEventListener('pointermove', e => st.hasPointerCapture(e.pointerId) && sm(e)); for (const t of ['pointerup', 'pointercancel']) st.addEventListener(t, () => { P.stick = [0, 0]; kn.style.transform = ''; });
 
+  noite.wire(scene); for (const m of city.mats || []) noite.wire({ traverse: f => f({ isMesh: true, material: m }) });
   const saved = store.get('baixa-qualidade'); if (saved) auto = false; setQual(saved || (matchMedia('(pointer:coarse)').matches ? 'leve' : 'media')); const sl = store.get('baixa-luz'); setLight(LIGHT[sl] ? sl : 'tarde'); go('rossio');
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, mode })); const back = d => { if (d && Number.isFinite(d.x) && Number.isFinite(d.yaw)) { P.goto(d.x, d.z, d.x, d.z - 1); P.yaw = d.yaw; P.pitch = d.pitch; if (LIGHT[d.mode]) setLight(d.mode); } }; hot?.ready ? hot.ready(back) : back(hot?.data);
 
   let prev = performance.now(), tick = 0, slow = 0, frames = 0, name = ''; const v = new THREE.Vector3();
   function frame(now) {
-    const real = (now - prev) / 1000, dt = Math.min(.05, real); prev = now; tick += dt; frames++;
-    P.update(dt); water(still ? 0 : dt); if (!still) { life.update(dt, P); sky.U.t.value += dt; } city.update(P.x, P.z, P.fly ? QUAL[q].r * .6 : QUAL[q].r);
+    const real = (now - prev) / 1000, dt = Math.max(0, Math.min(.05, real)); prev = now; tick += dt; frames++;
+    P.update(dt); water(still ? 0 : dt); if (!still) { life.update(dt, P); sky.U.t.value += dt; } marcos(P.x, P.z, P.fly ? 3 : 1); movel.perto(P); city.update(P.x, P.z, P.fly ? QUAL[q].r * .6 : QUAL[q].r);
     const t = SH * 2 / QUAL[q].sh * 8; v.set(Math.round((P.x - Math.sin(P.yaw) * 45) / t) * t, H(P.x, P.z), Math.round((P.z - Math.cos(P.yaw) * 45) / t) * t); sun.target.position.copy(v); sun.position.copy(v).addScaledVector(dir, 260);
     if (tick > .2 || frames < 3) {
-      tick = 0; drawMap(); const w = where(); if (w !== name) { name = w; const [a, b] = nice[w] || [w, '']; $('street').textContent = a; $('aka').textContent = b; }
-      if (mode === 'noite') { const l = life.lamps.map(p => [Math.hypot(p[0] - P.x, p[2] - P.z), p]).sort((a, b) => a[0] - b[0]); near.forEach((n, i) => n.position.set(l[i][1][0], l[i][1][1] - .3, l[i][1][2])); }
+      tick = 0; noite.wire(scene); drawMap(); const w = where(); if (w !== name) { name = w; const [a, b] = nice[w] || [w, '']; $('street').textContent = a; $('aka').textContent = b; }
     }
     // baixa a qualidade sozinha se a máquina não acompanhar
     if (auto && frames > 90 && !document.hidden) { slow = slow * .97 + real * .03; if (slow > .045 && q !== 'leve') { setQual(q === 'alta' ? 'media' : 'leve'); slow = 0; frames = 0; } }
-    cullFields(scene, camera); renderer.render(scene, camera);
+    cullFields(scene, camera); post.render(scene, camera, air);
   }
   if (still) life.update(0, P);
   await step(1, 'Pronto'); frame(performance.now()); $('load').hidden = true; $('hud').hidden = false; renderer.setAnimationLoop(frame);
-  window.baixa = { P, go, setLight, setQual, renderer, H, scene, camera, pause: () => renderer.setAnimationLoop(null), frame, QUAL };
+  window.baixa = { P, go, setLight, setQual, renderer, H, scene, camera, pause: () => renderer.setAnimationLoop(null), frame, QUAL, life };
 }
 start().catch(e => { console.error(e); fail('Não foi possível montar a cena: ' + e.message); });

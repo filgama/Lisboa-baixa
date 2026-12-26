@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 /** 0: direto para o ecrã; 1: tudo, com o ar e a oclusão a um terço da resolução e metade dos passos; 2: tudo a sério */
 export type PostLevel = 0 | 1 | 2;
-export interface Air { density: number; colour: THREE.Color; floor: number; time: number; lamp: THREE.SpotLight | null }
+export interface Air { density: number; colour: THREE.Color; floor: number; time: number; lamp: THREE.SpotLight | null; /** alcance da oclusão, em metros */ reach?: number }
 
 const LIGHTS = 4, MIPS = 5;
 /** passos do nevoeiro e amostras da oclusão */
@@ -75,7 +75,7 @@ export class PostFx {
     this.air = pass(`
       precision highp sampler3D;
       uniform sampler2D tDepth;uniform sampler3D tNoise;uniform sampler2DShadow tShadow;
-      uniform mat4 uInvP,uCam,uShadow;uniform vec2 uTexel;uniform float uProj,uDens,uFloor,uTime,uHasShadow;uniform vec3 uFog;
+      uniform mat4 uInvP,uCam,uShadow;uniform vec2 uTexel;uniform float uProj,uDens,uFloor,uTime,uHasShadow;uniform vec3 uFog;uniform float uReach;
       uniform vec3 uLampP,uLampD,uLampC;uniform vec4 uLampK;
       uniform vec3 uPtP[${LIGHTS}],uPtC[${LIGHTS}];uniform float uPtR[${LIGHTS}];uniform int uLit;uniform ivec2 uSteps;
       varying vec2 vUv;${IGN}
@@ -84,7 +84,7 @@ export class PostFx {
       float occlusion(vec3 p,float rnd){
         vec3 l=p-at(vUv-vec2(uTexel.x,0.)),r=at(vUv+vec2(uTexel.x,0.))-p,d=p-at(vUv-vec2(0.,uTexel.y)),u=at(vUv+vec2(0.,uTexel.y))-p;
         vec3 n=normalize(cross(nearer(l,r),nearer(d,u)));
-        float R=.7,s=clamp(R*uProj/-p.z,uTexel.y*3.,.16),sum=0.;
+        float R=uReach,s=clamp(R*uProj/-p.z,uTexel.y*3.,.16),sum=0.;
         float N=float(uSteps.y);for(int i=0;i<uSteps.y;i++){
           float k=(float(i)+.5)/N,a=float(i)*2.399963+rnd*6.28318;
           vec2 o=vec2(cos(a)*uTexel.x/uTexel.y,sin(a))*s*k;
@@ -116,7 +116,7 @@ export class PostFx {
         gl_FragColor=vec4(S,occlusion(p,rnd)*T);
         if(p.z<-900.)gl_FragColor.a=T;
       }`, {
-      tDepth: null, tNoise: this.noise, tShadow: null, uInvP: null, uCam: null, uShadow: new THREE.Matrix4(), uTexel: new THREE.Vector2(), uProj: 1, uDens: 0, uFloor: 0, uTime: 0, uHasShadow: 0,
+      tDepth: null, tNoise: this.noise, tShadow: null, uInvP: null, uCam: null, uShadow: new THREE.Matrix4(), uTexel: new THREE.Vector2(), uProj: 1, uDens: 0, uFloor: 0, uReach: .7, uTime: 0, uHasShadow: 0,
       uFog: new THREE.Color(), uLampP: new THREE.Vector3(), uLampD: new THREE.Vector3(0, 0, -1), uLampC: new THREE.Color(), uLampK: new THREE.Vector4(2, 3, 1, 1),
       uPtP: Array.from({ length: LIGHTS }, () => new THREE.Vector3()), uPtC: Array.from({ length: LIGHTS }, () => new THREE.Color(0)), uPtR: new Array(LIGHTS).fill(1), uLit: 0, uSteps: FINE,
     });
@@ -212,7 +212,7 @@ export class PostFx {
       u.tDepth.value = depth; u.uInvP.value = camera.projectionMatrixInverse; u.uCam.value = camera.matrixWorld;
       u.uSteps.value = this.level === 2 ? FINE : LIGHT;
       u.uTexel.value.set(1 / w, 1 / h); u.uProj.value = camera.projectionMatrix.elements[5] / 2;
-      u.uDens.value = air.density; u.uFog.value.copy(air.colour); u.uFloor.value = air.floor; u.uTime.value = air.time;
+      u.uDens.value = air.density; u.uReach.value = air.reach ?? .7; u.uFog.value.copy(air.colour); u.uFloor.value = air.floor; u.uTime.value = air.time;
       this.lantern(air.lamp);
       this.nearLamps(scene, camera);
       this.run(this.air, this.half[0]);
