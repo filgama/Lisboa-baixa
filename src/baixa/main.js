@@ -44,7 +44,7 @@ async function start() {
   await step(.65, 'A assentar a calçada'); const H = makeGround(data.grid); buildGround(data, H, scene); const water = buildWater(scene), sky = buildSky(scene);
   await step(.75, 'A levantar os quarteirões'); const city = buildCity(data, scene, { worn: .12 }), art = await sculptures();
   await step(.9, 'A colocar monumentos e candeeiros'); const marcos = buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople, traffic: buildTraffic, colliders: city.colliders });
-  buildFurniture(data, H, scene, city.colliders);
+  const movel = buildFurniture(data, H, scene, city.colliders);
   const noite = buildNight(life.lamps, [[15, H(15, 284), 284, 21, 1.5], [47, H(47, 388), 388, 10, 1.3], [-236, H(-236, -400), -408, 40, .9], [-207.5, H(-207, -307), -307, 6, 1.5], [-206, H(-196, -127), -124, 9, 1.2], [-258, H(-246, -352), -350, 26, .8], [-219.6, H(-219, -355), -355, 7, .8], [-190.3, H(-190, -262), -262, 7, .8], [85, 1, 512, 9, .8], [-56, H(-56, -287), -287, 6, .9]]);
   const P = makePlayer(camera, H, city.colliders, data.land, stage); P.still = still;
 
@@ -99,7 +99,7 @@ async function start() {
   let prev = performance.now(), tick = 0, slow = 0, frames = 0, name = ''; const v = new THREE.Vector3();
   function frame(now) {
     const real = (now - prev) / 1000, dt = Math.max(0, Math.min(.05, real)); prev = now; tick += dt; frames++;
-    P.update(dt); water(still ? 0 : dt); if (!still) { life.update(dt, P); sky.U.t.value += dt; } marcos(P.x, P.z, P.fly ? 3 : 1); city.update(P.x, P.z, P.fly ? QUAL[q].r * .6 : QUAL[q].r);
+    P.update(dt); water(still ? 0 : dt); if (!still) { life.update(dt, P); sky.U.t.value += dt; } marcos(P.x, P.z, P.fly ? 3 : 1); movel.perto(P); city.update(P.x, P.z, P.fly ? QUAL[q].r * .6 : QUAL[q].r);
     const t = SH * 2 / QUAL[q].sh * 8; v.set(Math.round((P.x - Math.sin(P.yaw) * 45) / t) * t, H(P.x, P.z), Math.round((P.z - Math.cos(P.yaw) * 45) / t) * t); sun.target.position.copy(v); sun.position.copy(v).addScaledVector(dir, 260);
     if (tick > .2 || frames < 3) {
       tick = 0; noite.wire(scene); drawMap(); const w = where(); if (w !== name) { name = w; const [a, b] = nice[w] || [w, '']; $('street').textContent = a; $('aka').textContent = b; }
@@ -110,6 +110,6 @@ async function start() {
   }
   if (still) life.update(0, P);
   await step(1, 'Pronto'); frame(performance.now()); $('load').hidden = true; $('hud').hidden = false; renderer.setAnimationLoop(frame);
-  window.baixa = { P, go, setLight, setQual, renderer, H, scene, camera, pause: () => renderer.setAnimationLoop(null), frame, QUAL };
+  window.baixa = { P, go, setLight, setQual, renderer, H, scene, camera, pause: () => renderer.setAnimationLoop(null), frame, QUAL, life };
 }
 start().catch(e => { console.error(e); fail('Não foi possível montar a cena: ' + e.message); });

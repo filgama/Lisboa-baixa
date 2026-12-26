@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { hash, merge } from './util.js';
 import { carBody } from './decay.js';
 
-const O = new THREE.Object3D(), C = new THREE.Color(), RAIO = 230;
+const O = new THREE.Object3D(), C = new THREE.Color(), RAIO = 170;
 const TINTA = ['#d9dbdc', '#0c0d0f', '#8c9298', '#e8e6e0', '#24303c', '#5b1512', '#3a4046', '#b9bdbf', '#1d2a44', '#6f7478'];
 const TAXI = '#010101';                 // preto de tejadilho verde: o próprio material pinta o tejadilho
 
@@ -30,6 +30,18 @@ function corrente(roads, nomes, wmin) {
   }
   return best;
 }
+/** circuito fechado pela rede de ruas, a passar por estes pontos por ordem */
+function circuito(roads, pts) {
+  const V = [], ix = new Map(), A = [], no = (x, z) => { const k = Math.round(x * 2) + ',' + Math.round(z * 2); if (!ix.has(k)) { ix.set(k, V.length); V.push([x, z]); A.push([]); } return ix.get(k); };
+  for (const r of roads) if (/resid|tert|second|prim|serv|living/.test(r.k)) for (let i = 0; i < r.p.length - 2; i += 2) { const a = no(r.p[i], r.p[i + 1]), b = no(r.p[i + 2], r.p[i + 3]), d = Math.hypot(V[a][0] - V[b][0], V[a][1] - V[b][1]) * (/serv|living/.test(r.k) ? 5 : 1); A[a].push([b, d]); A[b].push([a, d]); }
+  const perto = ([x, z]) => V.reduce((m, v, i) => Math.hypot(v[0] - x, v[1] - z) < Math.hypot(V[m][0] - x, V[m][1] - z) ? i : m, 0), W = pts.map(perto), out = [];
+  for (let k = 0; k < W.length; k++) {
+    const a = W[k], b = W[(k + 1) % W.length], D = Array(V.length).fill(1e9), P = Array(V.length).fill(-1), feito = new Set(), antes = out.length > 1 ? out.at(-1) : -1; D[a] = 0;
+    for (;;) { let u = -1; for (let i = 0; i < V.length; i++) if (!feito.has(i) && D[i] < 1e9 && (u < 0 || D[i] < D[u])) u = i; if (u < 0 || u === b) break; feito.add(u); for (const [v, d] of A[u]) if ((D[u] > 0 || v !== antes) && D[u] + d < D[v]) { D[v] = D[u] + d; P[v] = u; } }
+    if (P[b] < 0) return []; const q = []; for (let u = P[b]; u >= 0; u = P[u]) q.push(u); out.push(...q.reverse());
+  }
+  return [...out, out[0]].flatMap(i => V[i]);
+}
 function via(p, o) {
   const cum = [0]; for (let i = 2; i < p.length; i += 2) cum.push(cum.at(-1) + Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]));
   const L = cum.at(-1), anel = Math.hypot(p[0] - p.at(-2), p[1] - p.at(-1)) < 1;
@@ -47,15 +59,17 @@ export function buildTraffic(data, H, scene, colliders) {
   const rg = []; { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.filter = 'blur(5px)'; g.fillStyle = '#000'; g.fillRect(12, 8, 40, 48); rg.push(new THREE.CanvasTexture(c)); }
   const chao = new THREE.MeshBasicMaterial({ map: rg[0], transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 
-  const parados = [], moveis = [], ruas = data.roads.filter(r => r.w >= 4);
+  const parados = [], moveis = [], ruas = data.roads.filter(r => r.w > 2 && !/serv/.test(r.k));
   const dist = (p, x, z) => { let d = 1e9; for (let i = 0; i < p.length - 2; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], t = Math.min(1, Math.max(0, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t)); } return d; };
   // estacionados de um lado das ruas largas, longe dos cruzamentos e dos carris
   for (const r of data.roads) if (/Fanqueiros|Madalena|Áurea|Comércio$|Correeiros|Sapateiros/.test(r.n || '') && r.w >= 7.5 && r.w < 11) { const v = via(r.p, r.w / 2 - 1.05); for (let s = 9; s < v.L - 9; s += 5.6) { const h = hash(Math.round(r.p[0] * 3 + s * 7)); if (h > .62) continue; const [x, z, dx, dz] = v.at(s); if (Math.abs(x) > 330 || Math.abs(z) > 460 || ruas.some(q => q.n !== r.n && dist(q.p, x, z) < q.w / 2 + 6) || data.trams.some(t => dist(t, x, z) < 2.6) || parados.some(q => Math.hypot(q.x - x, q.z - z) < 5.4)) continue; parados.push({ x, z, dx, dz, k: h < .1 ? 'van' : 'car', c: TINTA[Math.floor(h * 97 % TINTA.length)] }); } }
-  // praça de táxis no Rossio
-  const ros = corrente(data.roads, ['Praça Dom Pedro IV'], 9);
   for (const q of parados) { const W = q.k === 'van' ? 1 : .86, L = q.k === 'van' ? 2.7 : 2.1, P = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => [q.x - q.dz * i * W + q.dx * j * L, q.z + q.dx * i * W + q.dz * j * L]); P.forEach((p, i) => colliders.push([...p, ...P[(i + 1) % 4]])); }
 
-  const linhas = [[ros, 2.2, 5, 5.2], [corrente(data.roads, ['Rua dos Fanqueiros'], 9), -.9, 5, 6.5], [corrente(data.roads, ['Rua da Madalena'], 9), -.9, 4, 6.5], [corrente(data.roads, ['Rua Áurea'], 6), -.7, 4, 6], [corrente(data.roads, ['Avenida Infante Dom Henrique', 'Praça do Comércio', 'Avenida da Ribeira das Naus'], 9), 2.4, 7, 9], [corrente(data.roads, ['Avenida Infante Dom Henrique', 'Praça do Comércio', 'Avenida da Ribeira das Naus'], 9), -2.4, 6, 9]].filter(l => l[0].length > 3).map(([p, o, n, v], k) => { const q = via(p, o); return { ...q, n, v, sinal: o < 0 && k === 5 ? -1 : 1 }; });
+  // um circuito pelo Ouro, Rossio, Figueira e Fanqueiros; outro pela Madalena; e a marginal, que entra e sai longe da vista
+  const marg = ['Avenida Infante Dom Henrique', 'Praça do Comércio', 'Avenida da Ribeira das Naus'], linhas = [
+    [circuito(data.roads, [[-66.5, 260.9], [-138.9, 23.7], [-209.5, -207.3], [-237.9, -320.9], [-208.6, -387.9], [-165.6, -279.4], [-89.5, -256.9], [-5.3, -273.1], [119.7, 112.3], [159.1, 246.3]]), .8, 13, 6],
+    [circuito(data.roads, [[206.9, 253.1], [153.8, 79.9], [37.5, -286.1], [-5.3, -273.1], [119.7, 112.3], [159.1, 246.3]]), .8, 8, 6.4],
+    [corrente(data.roads, marg, 9), 2.4, 7, 9], [corrente(data.roads, marg, 9), -2.4, 6, 9]].filter(l => l[0].length > 3).map(([p, o, n, v], k) => { const q = via(p, o); return { ...q, n, v, sinal: o < 0 ? -1 : 1 }; });
   linhas.forEach((l, k) => { for (let i = 0; i < l.n; i++) { const h = hash(k * 17 + i * 5); moveis.push({ l, s: (i + .5 * h) / l.n * l.L, v: 0, k: h < .14 ? 'van' : 'car', c: h > .55 ? TAXI : TINTA[Math.floor(h * 71 % TINTA.length)] }); } });
 
   const lotes = {}; for (const k of ['car', 'van']) { const p = parados.filter(v => v.k === k), m = moveis.filter(v => v.k === k), all = [...p, ...m], n = Math.max(1, all.length); lotes[k] = { p, m, all, ms: [[G[k].body, paint, true], [G[k].glass, vidro, false], [G[k].dark, escuro, true], [G[k].lights, farol, false], [new THREE.PlaneGeometry(G[k].W * 1.6, G[k].L * 1.25).rotateX(-Math.PI / 2).translate(0, .05, 0), chao, false]].map(([g, mat, cast]) => { const q = new THREE.InstancedMesh(g, mat, n); q.castShadow = cast; q.receiveShadow = mat !== chao; q.frustumCulled = false; scene.add(q); return q; }) }; }
@@ -82,7 +96,7 @@ export function buildTraffic(data, H, scene, colliders) {
       for (const r of moveis) if (r !== q && r.x !== undefined && Math.abs(r.x - x) < 16 && Math.abs(r.z - z) < 16) frente(r.x, r.z, 1.9, 15);
       if (Math.hypot(x - eye.x, z - eye.z) < 110) { if (!eye.fly) frente(eye.x, eye.z, 1.8, 13); for (const g of gente) if (Math.abs(g.x - x) < 13 && Math.abs(g.z - z) < 13) frente(g.x, g.z, 1.6, 12); }
       if (tram) for (const o of [-3, 0, 3]) frente(tram.position.x + Math.sin(tram.rotation.y) * o, tram.position.z + Math.cos(tram.rotation.y) * o, 3, 14);
-      if (!l.anel) { const fim = l.sinal > 0 ? l.L - q.s : q.s, a = l.at(0), b = l.at(l.L); if (fim < 1) { if (Math.min(Math.hypot(a[0] - eye.x, a[1] - eye.z), Math.hypot(b[0] - eye.x, b[1] - eye.z)) > 90) q.s = l.sinal > 0 ? .5 : l.L - .5; alvo = 0; } else if (fim < 14 && Math.min(Math.hypot(a[0] - eye.x, a[1] - eye.z), Math.hypot(b[0] - eye.x, b[1] - eye.z)) < 90) alvo = Math.min(alvo, fim * .5); }
+      if (!l.anel) { const fim = l.sinal > 0 ? l.L - q.s : q.s, a = l.at(0), b = l.at(l.L); if (fim < 1) { const ini = l.at(l.sinal > 0 ? 0 : l.L), livre = !moveis.some(r => r !== q && r.x !== undefined && Math.hypot(r.x - ini[0], r.z - ini[1]) < 9); if (livre && Math.min(Math.hypot(a[0] - eye.x, a[1] - eye.z), Math.hypot(b[0] - eye.x, b[1] - eye.z)) > 90) q.s = l.sinal > 0 ? .5 : l.L - .5; alvo = 0; } else if (fim < 14 && Math.min(Math.hypot(a[0] - eye.x, a[1] - eye.z), Math.hypot(b[0] - eye.x, b[1] - eye.z)) < 90) alvo = Math.min(alvo, fim * .5); }
       q.v += Math.max(-7 * dt, Math.min(2.2 * dt, alvo - q.v)); if (q.v < .02 && alvo < .05) q.v = 0; q.s += q.v * dt * l.sinal; if (l.anel) q.s = (q.s + l.L) % l.L;
       const e = l.at(q.s); q.x = e[0]; q.z = e[1]; q.dx = e[2] * l.sinal; q.dz = e[3] * l.sinal;
     }

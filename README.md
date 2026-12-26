@@ -36,9 +36,9 @@ WASD anda, Shift corre, C agacha, o rato aponta, o botão direito ou L faz mira,
 ## O que é real e o que não é
 
 - **Medido:** plantas dos edifícios, nomes e traçado das ruas, praças, relevo e margem do rio. O número de pisos vem do OpenStreetMap quando existe.
-- **Aproximado:** alturas sem dados no mapa, cores e desenho das fachadas, que seguem regras do estilo pombalino. Os monumentos foram modelados à mão.
+- **Aproximado:** alturas sem dados no mapa, cores e desenho das fachadas, que seguem regras do estilo pombalino. Os monumentos foram modelados à mão a partir de fotografias; a Estação, o Cais das Colunas e o chão do Terreiro do Paço só a partir de descrições.
 - **Inspirado em lugares reais, sem planta:** os 12 lugares da história (elevador, sala do relógio, galerias, estacaria, metro, cofres, Carmo) têm proporções e materiais plausíveis, mas não são levantamentos.
-- **Inventado:** montras, hera, carros abandonados, poças, infetados e a história.
+- **Inventado:** montras, trânsito, transeuntes, mobiliário urbano, hera, carros abandonados, poças, infetados e a história.
 
 Os dados estão em `public/baixa.json` e são gerados por `tools/build_data.py`.
 

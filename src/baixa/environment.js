@@ -248,6 +248,13 @@ export function buildSky(scene) {
   return { U, mesh: m };
 }
 
+/** casca fendida ao alto, com manchas de líquenes */
+function casca() {
+  const [c, g] = canvas(256), R = rng(9); g.fillStyle = '#8d8378'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) { const x = R() * 256, y = R() * 256, l = 14 + R() * 46, v = 60 + R() * 110; g.strokeStyle = `rgba(${v},${v * .94},${v * .86},.55)`; g.lineWidth = 1 + R() * 3.4; for (const o of [0, -256]) { g.beginPath(); g.moveTo(x, y + o); g.quadraticCurveTo(x + (R() - .5) * 9, y + o + l / 2, x + (R() - .5) * 6, y + o + l); g.stroke(); } }
+  for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(150,156,128,${R() * .25})`; g.beginPath(); g.ellipse(R() * 256, R() * 256, 6 + R() * 16, 5 + R() * 10, 0, 0, 7); g.fill(); }
+  const t = texture(c, { repeat: true }); t.repeat.set(3, 2); return t;
+}
 export function buildStreetLife(data, H, scene, wallLamps, { people = null, tramStop = null, traffic = null, colliders = null } = {}) {
   const O = new THREE.Object3D(), STRIDE = 1.42; // metros por ciclo de dois passos: é o que impede os pés de patinar
   // árvores: tufos de folhas com normais esféricas
@@ -259,7 +266,7 @@ export function buildStreetLife(data, H, scene, wallLamps, { people = null, tram
   const leaf = merge(cards), ramo = (a, b, r0, r1) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); return new THREE.CylinderGeometry(r1, r0, l, 7).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); };
   // tronco até 0,62 e pernadas que entram na copa
   const trunk = merge([ramo([0, 0, 0], [.03, .32, .02], .2, .14), ramo([.03, .32, .02], [-.02, .62, 0], .14, .125), ...tufos.slice(0, 9).map(([x, y, z], i) => ramo([-.02 + x * .06, .56 + (i % 3) * .02, z * .06], [x * 1.5, .82 + y * .22 + (i % 3) * .03, z * 1.5], .075, .02))]);
-const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, side: THREE.DoubleSide, roughness: .75 }), TM = new THREE.MeshStandardMaterial({ color: '#574b40', roughness: 1 }), bosques = new Map(); data.trees.forEach(([x, z], i) => { const k = Math.floor(x / 70) + ',' + Math.floor(z / 70); (bosques.get(k) || bosques.set(k, []).get(k)).push([x, z, i]); });
+const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, side: THREE.DoubleSide, roughness: .75 }), TM = new THREE.MeshStandardMaterial({ map: casca(), color: '#8b7f72', roughness: 1 }), bosques = new Map(); data.trees.forEach(([x, z], i) => { const k = Math.floor(x / 70) + ',' + Math.floor(z / 70); (bosques.get(k) || bosques.set(k, []).get(k)).push([x, z, i]); });
   for (const lote of bosques.values()) {
     const lm = new THREE.InstancedMesh(leaf, FM, lote.length), tm = new THREE.InstancedMesh(trunk, TM, lote.length);
     lote.forEach(([x, z, i], j) => { const G = Math.hypot(x + 205, z + 308) < 75 || Math.hypot(x + 60, z + 295) < 45, r = hash(i + 5), h = (G ? 4.4 : 3) + r * 2.2, w = (2.3 + hash(i + 77) * 1.5) * (G ? 1.35 : 1), y = H(x, z); O.rotation.set(0, r * 6.3, 0); O.position.set(x, y + h + w * .65, z); O.scale.set(w * 1.1, w, w * 1.1); O.updateMatrix(); lm.setMatrixAt(j, O.matrix); lm.setColorAt(j, new THREE.Color().setHSL(.17 + r * .07, .16 + r * .18, .80 + hash(i + 31) * .16)); O.position.y = y - .2; O.scale.set(w * .42, h + w * .75, w * .42); O.updateMatrix(); tm.setMatrixAt(j, O.matrix); });
@@ -335,7 +342,7 @@ const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, sid
     quietos.forEach((q, i) => crowd.put(n + i, q.x, H(q.x, q.z), q.z, q.a + Math.sin(time * .35 + i * 2) * .09, q.h, q.f, pos));
     crowd.end(); cars?.update(dt, pos, gente, tram);
   }
-  return { update, perto: p => { for (const f of refaz) f(p); }, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0 && !people; cars?.setNight(v); tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
+  return { update, cars, perto: p => { for (const f of refaz) f(p); }, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0 && !people; cars?.setNight(v); tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
 }
 
 export function tramModel() {
