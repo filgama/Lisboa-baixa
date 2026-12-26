@@ -1,9 +1,9 @@
 // Monumentos: modelos simplificados, implantados nas coordenadas do OpenStreetMap.
 import * as THREE from 'three';
 import { merge, boxAt } from './util.js';
-import { ashlar, girdle } from './vaos.js';
+import { ashlar, encardir, girdle } from './vaos.js';
 import { arco } from './arco.js';
-import { estacao, justa, rossio, teatro } from './monumentos.js';
+import { carmo, estacao, justa, rossio, teatro } from './monumentos.js';
 import { limb, ball, cyl } from './cantaria.js';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .82, ...o });
@@ -30,9 +30,9 @@ const medal = z => {
  * @param {(peca: string) => (THREE.BufferGeometry | null)} [art] */
 export function buildLandmarks(data, H, scene, colliders, art = () => null) {
   const carve = (name, k, x, y, z, ry = 0) => { const g = art(name); return g && g.clone().scale(k, k, k).rotateY(ry).translate(x, y, z); };
-  const lioz = ashlar(std('#c9bea8'), 2.1, .78, true), recesso = ashlar(std('#8f8674'), 40, 40, true), bronze = std('#4b5f55', { roughness: .62, metalness: .3 }), dark = std('#2b332f', { roughness: .5, metalness: .5 });
+  const lioz = ashlar(std('#cdc3b2'), 2.1, .78, true), recesso = ashlar(std('#8f8674'), 40, 40, true), bronze = std('#4b5f55', { roughness: .62, metalness: .3 }), dark = std('#2b332f', { roughness: .5, metalness: .5 });
   bronze.userData.pedra = dark.userData.pedra = true;
-  const group = (x, z, ry, parts, y = H(x, z)) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; for (const [mat, list, sombra = true] of parts) { const m = new THREE.Mesh(Array.isArray(list) ? merge(list) : list, mat); m.castShadow = sombra; m.receiveShadow = true; g.add(m); } scene.add(g); return g; };
+  const group = (x, z, ry, parts, y = H(x, z)) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; for (const [mat, list, sombra = true] of parts) { const m = new THREE.Mesh(Array.isArray(list) ? merge(list) : list, mat); if ((mat === lioz || mat === recesso) && m.geometry.attributes.position.count > 3000) encardir(m.geometry); m.castShadow = sombra; m.receiveShadow = true; g.add(m); } scene.add(g); return g; };
   const block = (x, z, ry, w, d, ox = 0, oz = 0) => { const c = Math.cos(ry), s = Math.sin(ry), P = (a, b) => [x + (ox + a) * c + (oz + b) * s, z - (ox + a) * s + (oz + b) * c], q = [P(-w / 2, -d / 2), P(w / 2, -d / 2), P(w / 2, d / 2), P(-w / 2, d / 2)]; for (let i = 0; i < 4; i++) colliders.push([...q[i], ...q[(i + 1) % 4]]); };
   const S = Math.atan2(.295, .955);                     // virado ao rio, no eixo da malha
 
@@ -43,14 +43,14 @@ export function buildLandmarks(data, H, scene, colliders, art = () => null) {
       girdle(0, 0, 4, 6, [[2.5, .5], [2.56, .5], [2.66, .36], [2.78, .32], [2.84, .2], [2.98, .16], [3.02, .06], [3.1, 0]]), girdle(0, 0, 4, 6, [[6.5, 0], [6.55, .07], [6.66, .08], [6.72, .16], [6.86, .2], [6.9, .34], [7.02, .4], [7.06, .56], [7.24, .6], [7.34, .7], [7.42, .72], [7.46, .6], [7.56, .34], [7.56, -2]]),
       // almofadas: moldura em relevo nas quatro faces e medalhão coroado virado ao rio
       ...[[0, 3.02, 2.7, 0], [0, -3.02, 2.7, 0], [2.02, 0, 4.6, 1], [-2.02, 0, 4.6, 1]].flatMap(([x, z, w, s]) => [3.42, 6.18].map(y => s ? boxAt(x, y, z, .1, .14, w) : boxAt(x, y, z, w, .14, .1)).concat([-1, 1].map(e => s ? boxAt(x, 4.8, z + e * w / 2, .1, 2.9, .14) : boxAt(x + e * w / 2, 4.8, z, .14, 2.9, .1)))),
-       ...(art('dama') ? [boxAt(4.1, 1.2, -.1, 4.2, 2.4, 5), boxAt(-4.1, 1.2, -.1, 4.2, 2.4, 5), ...[4.1, -4.1].flatMap(x => [girdle(x, -.1, 4.2, 5, [[2.12, 0], [2.16, .05], [2.26, .06], [2.32, .15], [2.4, .17], [2.44, .25], [2.56, .27], [2.61, .2], [2.61, -2]]), girdle(x, -.1, 4.2, 5, [[.9, .14], [1.3, .14], [1.36, .06], [1.44, .05], [1.48, 0]])]), carve('triunfo', 1.05, 3.5, 2.6, 0), carve('dama', 1.05, 3.5, 2.6, 0), carve('fama', 1.05, -3.6, 2.6, 0)] : [...figure(-3.4, 1.8, 1, 3.4), ...figure(3.4, 1.8, 1, 3.4), ball(3.6, 3, -1.2, 1.3, .7, 1, 1.4), ball(-3.6, 2.9, -1.2, 1.2, .7, 1, 1.4)])]], [bronze, medal(3.02)], [bronze, art('rei') ? [carve('rei', 1.22, 0, 7.5, 0)] : rider().map(g => g.scale(1.12, 1.12, 1.12).translate(0, 7.5, 0))]]); for (let i = 0; i < 16; i++) { const p = (k) => [47.8 + Math.cos(k * Math.PI / 8) * 7.65, 388 + Math.sin(k * Math.PI / 8) * 7.65]; colliders.push([...p(i), ...p(i + 1)]); } // o degrau de baixo
+       ...(art('dama') ? [boxAt(4.1, 1.2, -.1, 4.2, 2.4, 5), boxAt(-4.1, 1.2, -.1, 4.2, 2.4, 5), ...[4.1, -4.1].flatMap(x => [girdle(x, -.1, 4.2, 5, [[2.12, 0], [2.16, .05], [2.26, .06], [2.32, .15], [2.4, .17], [2.44, .25], [2.56, .27], [2.61, .2], [2.61, -2]]), girdle(x, -.1, 4.2, 5, [[.9, .14], [1.3, .14], [1.36, .06], [1.44, .05], [1.48, 0]])]), carve('triunfo', 1.05, 3.5, 2.6, 0), carve('dama', 1.05, 3.5, 2.6, 0), carve('fama', 1.05, -3.6, 2.6, 0)] : [...figure(-3.4, 1.8, 1, 3.4), ...figure(3.4, 1.8, 1, 3.4), ball(3.6, 3, -1.2, 1.3, .7, 1, 1.4), ball(-3.6, 2.9, -1.2, 1.2, .7, 1, 1.4)])]], [bronze, medal(3.02)], [bronze, art('rei') ? [carve('rei', 1.42, 0, 7.6, -.1)] : rider().map(g => g.scale(1.12, 1.12, 1.12).translate(0, 7.5, 0))]]); for (let i = 0; i < 16; i++) { const p = (k) => [47.8 + Math.cos(k * Math.PI / 8) * 7.65, 388 + Math.sin(k * Math.PI / 8) * 7.65]; colliders.push([...p(i), ...p(i + 1)]); } // o degrau de baixo
   }
-  const metal = std('#7b807c', { roughness: .5, metalness: .15 }), creme = std('#d8c9a4', { roughness: .8 }), glass = std('#161b1e', { roughness: .12, metalness: .2 }), wood = std('#3a3029', { roughness: .6 }); for (const m of [metal, creme, glass, wood]) m.userData.pedra = true;
+  const metal = std('#6c6a61', { roughness: .55, metalness: .15 }), creme = std('#d8c9a4', { roughness: .8 }), glass = std('#161b1e', { roughness: .12, metalness: .2 }), wood = std('#3a3029', { roughness: .6 }); for (const m of [metal, creme, glass, wood]) m.userData.pedra = true;
   const kit = { group, block, carve, S, H, scene, lioz, recesso, bronze, iron: metal, creme, glass, wood, std }; 
   // cada praça só se desenha de onde se pode ver: as casas tapam o resto
   const alcance = [], longe = (f, R) => { const n = scene.children.length; f(kit); for (const o of scene.children.slice(n)) { const r = o.userData.miudo ?? R; if (r) { if (o.isInstancedMesh) o.computeBoundingSphere(); const c = o.isInstancedMesh ? o.boundingSphere.center : o.position; alcance.push([o, c.x, c.z, r]); } } };
-  longe(rossio, 300); longe(justa, 430); longe(teatro, 320); longe(estacao, 260);
-  group(-55.9, -287.5, S, [[lioz, [boxAt(0, .3, 0, 8, .6, 9), boxAt(0, 2.6, 0, 3.4, 4.4, 5.6), boxAt(0, 5, 0, 3.9, .5, 6)]], [bronze, art('rei') ? [carve('rei', 1.05, 0, 5.2, 0)] : rider().map(g => g.scale(.95, .95, .95).translate(0, 5.2, 0))]]); block(-55.9, -287.5, S, 8, 9);
+  longe(rossio, 300); longe(justa, 430); longe(carmo, 430); longe(teatro, 320); longe(estacao, 260);
+  group(-55.9, -287.5, S, [[lioz, [boxAt(0, .3, 0, 8, .6, 9), boxAt(0, 2.6, 0, 3.4, 4.4, 5.6), boxAt(0, 5, 0, 3.9, .5, 6)]], [bronze, art('rei') ? [carve('rei', 1.12, 0, 5.3, -.1)] : rider().map(g => g.scale(.95, .95, .95).translate(0, 5.2, 0))]]); block(-55.9, -287.5, S, 8, 9);
 
   { // Cais das Colunas: escadaria de lioz a toda a largura, a descer até à maré entre as duas colunas
     const N = 18, D = 34 / N, at = (s, l) => [78 + .295 * s + .955 * l, 478 + .955 * s - .295 * l], L = data.land;

@@ -6,6 +6,7 @@ import { buildLandmarks } from './landmarks.js';
 import { makePlayer } from './player.js';
 import { PostFx } from '../ue5/render/post';
 import { buildTraffic } from './transito.js';
+import { buildFurniture } from './mobiliario.js';
 import { buildNight } from './noite.js';
 import { buildPeople } from './people.js';
 import { sculptures } from './sculptures.js';
@@ -15,9 +16,9 @@ const fail = m => { $('load').hidden = false; $('msg').textContent = m; $('bar')
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } } };
 
 const LIGHT = {
-  manha: { az: 118, el: 36, sun: '#fff1dc', si: 4.3, top: '#1f5aa8', hor: '#b9d2e4', glow: '#ffe9c4', amb: 1.7, gnd: '#a59a86', fog: '#b4c8d6', exp: .8, cl: .9 },
-  tarde: { az: 228, el: 27, sun: '#ffdcae', si: 4.6, top: '#2c65ad', hor: '#c6d4dc', glow: '#ffb878', amb: 1.7, gnd: '#a89a82', fog: '#c3c6c4', exp: .8, cl: .85 },
-  noite: { az: 200, el: 48, sun: '#93aee0', si: .32, top: '#0a1428', hor: '#27344e', glow: '#2a3a5c', amb: 2.6, gnd: '#5a4630', fog: '#1b2537', exp: 1.5, cl: .35 },
+  manha: { az: 118, el: 34, sun: '#fff0dc', si: 4.2, top: '#2a68b4', hor: '#c3d8e6', glow: '#fff0d6', amb: 1.75, gnd: '#a39c8e', fog: '#bccfdb', exp: .8, cl: .9, nev: .0011 },
+  tarde: { az: 236, el: 17, sun: '#ffc081', si: 5.2, top: '#2b66b2', hor: '#d9d2c6', glow: '#ff9d4d', amb: 1.75, gnd: '#b39c7c', fog: '#d8c5ab', exp: .84, cl: 1, nev: .0008 },
+  noite: { az: 200, el: 48, sun: '#93aee0', si: .32, top: '#0a1428', hor: '#27344e', glow: '#2a3a5c', amb: 2.6, gnd: '#5a4630', fog: '#1b2537', exp: 1.5, cl: .5, nev: .0006 },
 };
 const QUAL = { leve: { px: 1, sh: 1024, r: 38, fx: 1 }, media: { px: 1.5, sh: 2048, r: 75, fx: 1 }, alta: { px: 2, sh: 4096, r: 125, fx: 2 } };
 const PLACES = {
@@ -43,6 +44,7 @@ async function start() {
   await step(.65, 'A assentar a calçada'); const H = makeGround(data.grid); buildGround(data, H, scene); const water = buildWater(scene), sky = buildSky(scene);
   await step(.75, 'A levantar os quarteirões'); const city = buildCity(data, scene, { worn: .12 }), art = await sculptures();
   await step(.9, 'A colocar monumentos e candeeiros'); const marcos = buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople, traffic: buildTraffic, colliders: city.colliders });
+  buildFurniture(data, H, scene, city.colliders);
   const noite = buildNight(life.lamps, [[15, H(15, 284), 284, 21, 1.5], [47, H(47, 388), 388, 10, 1.3], [-236, H(-236, -400), -408, 40, .9], [-207.5, H(-207, -307), -307, 6, 1.5], [-206, H(-196, -127), -124, 9, 1.2], [-258, H(-246, -352), -350, 26, .8], [-219.6, H(-219, -355), -355, 7, .8], [-190.3, H(-190, -262), -262, 7, .8], [85, 1, 512, 9, .8], [-56, H(-56, -287), -287, 6, .9]]);
   const P = makePlayer(camera, H, city.colliders, data.land, stage); P.still = still;
 
@@ -54,7 +56,7 @@ async function start() {
   function setLight(m) {
     mode = m; const L = LIGHT[m], a = L.az * Math.PI / 180, e = L.el * Math.PI / 180, N = m === 'noite'; dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
     sun.color.set(L.sun); sun.intensity = L.si; sky.U.sun.value.copy(dir); for (const k of ['top', 'hor', 'glow']) sky.U[k].value.set(L[k]); sky.U.cl.value = L.cl; sky.U.star.value = N ? 1 : 0;
-    scene.fog.color.set(L.fog); renderer.toneMappingExposure = L.exp; hemi.intensity = L.amb * .12; sky.U.solo.value.set(L.gnd); hemi.color.set(L.hor); hemi.groundColor.set(L.gnd);
+    scene.fog.color.set(L.fog); scene.fog.density = L.nev; renderer.toneMappingExposure = L.exp; hemi.intensity = L.amb * .12; sky.U.solo.value.set(L.gnd); hemi.color.set(L.hor); hemi.groundColor.set(L.gnd);
     night.value = N ? 1 : m === 'tarde' ? .22 : 0; life.setNight(N ? 1 : 0); noite.set(N ? 1 : 0);
     const sm = sky.mesh; scene.remove(sm); envS.add(sm); sky.U.env.value = 1; const old = env; env = pm.fromScene(envS, 0, .1, 10); scene.environment = env.texture; scene.environmentIntensity = L.amb; old?.dispose(); envS.remove(sm); scene.add(sm); sky.U.env.value = 0;
     for (const b of document.querySelectorAll('[data-light]')) b.setAttribute('aria-pressed', b.dataset.light === m); store.set('baixa-luz', m);

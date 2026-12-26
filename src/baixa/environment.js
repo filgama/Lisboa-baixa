@@ -1,5 +1,6 @@
 // Relevo, calçada, rio, céu, árvores, candeeiros, elétrico e transeuntes.
 import * as THREE from 'three';
+import { relogio } from './monumentos.js';
 import { BUMP_GLSL } from '../ue5/render/shade';
 import { rng, hash, pick, canvas, texture, Batch, merge, boxAt } from './util.js';
 import { night } from './facades.js';
@@ -55,9 +56,9 @@ function masks(data) {
 
 function cobbles() {
   const n = 1024, k = 30, q = n / k, [c, g] = canvas(n), R = rng(21);
-  g.fillStyle = '#a39a89'; g.fillRect(0, 0, n, n);
+  g.fillStyle = '#8d8474'; g.fillRect(0, 0, n, n);
   for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) {
-    const v = 205 + R() * 48, e = () => (R() - .5) * q * .42; g.fillStyle = `rgb(${v},${v - 4},${v - 14})`;
+    const v = 186 + R() * 62, e = () => (R() - .5) * q * .42; g.fillStyle = `rgb(${v},${v - 4 - R() * 6},${v - 12 - R() * 16})`;
     const x = i * q + q * .08, y = j * q + q * .08, w = q * .9;
     g.beginPath(); g.moveTo(x + Math.abs(e()), y + Math.abs(e())); g.lineTo(x + w - Math.abs(e()), y + Math.abs(e())); g.lineTo(x + w - Math.abs(e()), y + w - Math.abs(e())); g.lineTo(x + Math.abs(e()), y + w - Math.abs(e())); g.fill();
     g.fillStyle = `rgba(90,80,65,${R() * .16})`; g.fill();
@@ -120,11 +121,15 @@ export function buildGround(data, H, scene, wet = null) {
       // eixos da malha pombalina
       vec2 e=vec2(dot(vW.xz,vec2(.955,-.295)),dot(vW.xz,vec2(.295,.955)));
       // pedra miúda assente em diagonal
-      vec2 cu=vec2(e.x+e.y,e.y-e.x)*.7071/2.2+(texture2D(noi,e/7.).rg-.5)*.012;vec3 st=texture2D(cob,cu).rgb;float big=texture2D(noi,vW.xz/90.).r*.5+texture2D(noi,vW.xz/23.).r*.5;
-      vec3 col=pow(st,vec3(1.15))*vec3(1.12,1.03,.88);
+      vec2 cu=vec2(e.x+e.y,e.y-e.x)*.7071/1.85+(texture2D(noi,e/7.).rg-.5)*.012;vec3 st=texture2D(cob,cu).rgb;float big=texture2D(noi,vW.xz/90.).r*.5+texture2D(noi,vW.xz/23.).r*.5;
+      // ao longe as juntas fundem-se: menos contraste, como nas fotografias
+      float lj0=smoothstep(9.,46.,length(vViewPosition));st=mix(st,vec3(.80,.775,.73),lj0*.75);
+      vec3 col=pow(st,vec3(1.15))*vec3(1.08,1.01,.90)*(.93+.14*texture2D(noi,e/1.3).r);
       float dark=0.;
-      float wv=sin(e.y*6.2832/2.3+sin(e.x*6.2832/5.2)*1.9);
-      dark=max(dark,step(.5,b.r)*smoothstep(-.12,.12,wv));
+      // mar largo do Rossio: ondas estreitas e desencontradas, de basalto cinzento
+      float amp=1.15+.75*sin(e.x*.61+e.y*.19),wv=sin(e.y*6.2832/1.22+sin(e.x*6.2832/3.7+sin(e.y*.42)*.7)*amp*1.5),wf=max(fwidth(wv),.1);
+      float onda=smoothstep(-wf,wf,wv);onda=mix(onda,.5,smoothstep(1.2,2.6,fwidth(e.y*6.2832/1.22)));
+      dark=max(dark,step(.5,b.r)*onda);
       // Rua Augusta: grelha de losangos entre duas cercaduras e bandas de volutas junto às casas
       float ax=dot(vW.xz-vec2(-139.7,-226.5),vec2(.9563,-.2925)),ay=dot(vW.xz,vec2(.2925,.9563));
       float r=abs(ax),fw=max(fwidth(ax),.012);
@@ -134,7 +139,7 @@ export function buildGround(data, H, scene, wet = null) {
       mot=max(mot,max(FITA(r-3.45,.13),FITA(r-3.95,.05)));mot=max(mot,FITA(r-6.15,.09));
       if(r>4.05&&r<6.05)mot=max(mot,smoothstep(.35,.6,texture2D(scr,vec2((r-4.05)/2.,ay/4.)).r));
       dark=max(dark,step(.5,b.b)*mot*step(r,6.3));
-      col=mix(col,st*vec3(.13,.135,.15),dark);
+      col=mix(col,st*mix(vec3(.17,.172,.178),vec3(.235,.232,.226),step(.5,b.r))*(.8+.4*texture2D(noi,e/.9).r),dark);
       // lajeado claro do Terreiro do Paço
       vec2 sl=fract(e/vec2(1.6,.8)+vec2(floor(e.y/.8)*.5,0.));float jo=smoothstep(0.,.02,sl.x)*smoothstep(0.,.03,sl.y);
       col=mix(col,vec3(.56,.50,.405)*(.84+.16*jo)*(.86+.28*texture2D(noi,e/6.).r),smoothstep(.45,.55,b.g));
@@ -222,10 +227,15 @@ export function buildSky(scene) {
     fragmentShader: `varying vec3 d;uniform vec3 sun,top,hor,glow;uniform float cl,star,t,env;uniform vec3 solo;
       float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      const mat2 RT=mat2(.8,.6,-.6,.8);
+      float nuv(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*n(p);p=RT*p*2.07+3.1;a*=.5;}return s;}
       void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.55));float s=max(dot(v,sun),0.);
       c+=glow*(pow(s,6.)*.35+pow(s,60.)*.5);c+=glow*smoothstep(.9994,.9997,s)*12.*(1.-star);
-      vec2 p=v.xz/(y+.12)*1.6+t*.004;float f=n(p)*.5+n(p*2.1)*.25+n(p*4.3)*.13+n(p*8.7)*.07;
-      float k=smoothstep(.5,.78,f)*smoothstep(.02,.22,v.y)*cl;c=mix(c,mix(hor*1.05,vec3(1.)*max(hor.r,.1)+glow*.4,.6),k*.75);
+      vec2 p=v.xz/(y+.14)*1.15+t*.004;p+=.35*vec2(nuv(p*.6+7.),nuv(p*.6+2.));float f=nuv(p);
+      // relevo: compara a espessura aqui com a um passo na direção do sol
+      vec2 sd=normalize(sun.xz+1e-4)*.16;float g=nuv(p+sd),k=smoothstep(.47,.66,f)*smoothstep(.0,.16,v.y)*cl,luz=clamp(.55+(f-g)*4.2,0.,1.),bd=1.-smoothstep(.5,.66,f);
+      vec3 cs=mix(hor*.62+top*.12,vec3(1.03)*max(hor.r,.12)+glow*.30,luz)+glow*(bd*pow(s,3.)*.8);
+      if(star>.5)cs=vec3(.095,.07,.06)*(.6+.8*luz);c=mix(c,cs,k*.86);
       c+=star*step(.9995,h(floor(v.xz/(y+.3)*260.)))*smoothstep(.2,.6,y)*.5+star*vec3(.16,.085,.035)*smoothstep(.42,.0,y);
       // para a luz ambiente: chão claro por baixo e, à altura das casas, fachadas que devolvem o sol
       if(env>.5){c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(1.03,1.,.95),.62);float lit=.55+.75*max(dot(normalize(v.xz+1e-4),-normalize(sun.xz+1e-4)),0.);c=mix(c,solo*lit,smoothstep(.42,.12,v.y)*.75);c=mix(c,solo*.8,smoothstep(.02,-.1,v.y));}
@@ -252,7 +262,7 @@ export function buildStreetLife(data, H, scene, wallLamps, { people = null, tram
 const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, side: THREE.DoubleSide, roughness: .75 }), TM = new THREE.MeshStandardMaterial({ color: '#574b40', roughness: 1 }), bosques = new Map(); data.trees.forEach(([x, z], i) => { const k = Math.floor(x / 70) + ',' + Math.floor(z / 70); (bosques.get(k) || bosques.set(k, []).get(k)).push([x, z, i]); });
   for (const lote of bosques.values()) {
     const lm = new THREE.InstancedMesh(leaf, FM, lote.length), tm = new THREE.InstancedMesh(trunk, TM, lote.length);
-    lote.forEach(([x, z, i], j) => { const r = hash(i + 5), h = 3 + r * 2.2, w = 2.3 + hash(i + 77) * 1.5, y = H(x, z); O.rotation.set(0, r * 6.3, 0); O.position.set(x, y + h + w * .65, z); O.scale.set(w * 1.1, w, w * 1.1); O.updateMatrix(); lm.setMatrixAt(j, O.matrix); lm.setColorAt(j, new THREE.Color().setHSL(.19 + r * .06, .1 + r * .15, .72 + hash(i + 31) * .2)); O.position.y = y - .2; O.scale.set(w * .42, h + w * .75, w * .42); O.updateMatrix(); tm.setMatrixAt(j, O.matrix); });
+    lote.forEach(([x, z, i], j) => { const G = Math.hypot(x + 205, z + 308) < 75 || Math.hypot(x + 60, z + 295) < 45, r = hash(i + 5), h = (G ? 4.4 : 3) + r * 2.2, w = (2.3 + hash(i + 77) * 1.5) * (G ? 1.35 : 1), y = H(x, z); O.rotation.set(0, r * 6.3, 0); O.position.set(x, y + h + w * .65, z); O.scale.set(w * 1.1, w, w * 1.1); O.updateMatrix(); lm.setMatrixAt(j, O.matrix); lm.setColorAt(j, new THREE.Color().setHSL(.17 + r * .07, .16 + r * .18, .80 + hash(i + 31) * .16)); O.position.y = y - .2; O.scale.set(w * .42, h + w * .75, w * .42); O.updateMatrix(); tm.setMatrixAt(j, O.matrix); });
     for (const m of [lm, tm]) { m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
   }
   // candeeiros de pé (OSM) e de parede (regra de 7 em 7 vãos)
@@ -265,20 +275,21 @@ const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, sid
   const post = merge([new THREE.LatheGeometry([[.24, 0], [.24, .1], [.19, .14], [.17, .5], [.2, .54], [.2, .6], [.1, .7], [.085, .8], [.075, 1.9], [.1, 1.94], [.1, 2], [.066, 2.06], [.05, 3.3], [.085, 3.36], [.05, 3.42], [.04, 3.52], [.09, 3.58], [0, 3.6]].map(p => new THREE.Vector2(...p)), 10), boxAt(0, 3.22, 0, .56, .035, .035), new THREE.SphereGeometry(.035, 6, 5).translate(.28, 3.22, 0), new THREE.SphereGeometry(.035, 6, 5).translate(-.28, 3.22, 0), ...frame.map(g => g.clone().translate(0, 3.86, 0))]);
   const arm = merge([...frame.map(g => g.clone()), tubo([[0, .53, 0], [0, .64, -.02], [0, .68, -.12], [0, .66, -.4], [0, .64, -.76]], .02), volta(.42, -.36, .2, 1.5, 7.2, .013), volta(.22, -.62, .15, 1.2, -6.6, .012), tubo([[0, -.12, -.74], [0, .1, -.72], [0, .3, -.6], [0, .56, -.24]], .015), boxAt(0, .3, -.755, .13, .95, .03), new THREE.SphereGeometry(.05, 6, 5).translate(0, -.2, -.75), new THREE.SphereGeometry(.05, 6, 5).translate(0, .8, -.75), volta(.78, -.1, .09, -1.4, 6, .011)]);
   const put = (geo, mat, list, f) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((v, i) => { O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); f(v, i); O.updateMatrix(); m.setMatrixAt(i, O.matrix); }); m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
-  const posts = data.lamps.map(([x, z]) => [x, H(x, z), z]), all = [...posts.map(p => [p[0], p[1] + 3.86, p[2]]), ...wallLamps.map(l => l.slice(0, 3))];
+  const praca = (x, z) => Math.hypot(x + 205, z + 308) < 80 || Math.hypot(x + 56, z + 287) < 48 || Math.hypot(x - 40, z - 390) < 95 ? 1.42 : 1, extra = []; if (people) for (const [cx, cz, U, V] of [[-207.5, -307, [-66, -44, -22, 22, 44, 62], [-17, 17]], [-55.9, -287.5, [-24, 0, 24], [-24, 24]]]) for (const u of U) for (const v of V) { const x = cx + u * .295 + v * .955, z = cz + u * .955 - v * .295; if (data.lamps.every(l => Math.hypot(l[0] - x, l[1] - z) > 12) && data.trees.every(l => Math.hypot(l[0] - x, l[1] - z) > 2) && data.roads.every(r => r.w < 6 || distVia(r.p, x, z) > r.w / 2 + .8)) extra.push([x, z]); }
+  const posts = [...data.lamps, ...extra].map(([x, z]) => [x, H(x, z), z, praca(x, z)]), all = [...posts.map(p => [p[0], p[1] + 3.86 * p[3], p[2], p[3]]), ...wallLamps.map(l => l.slice(0, 3))];
   // a lanterna trabalhada só existe à volta de quem passa; ao longe fica a silhueta
   const caixa = y => [new THREE.CylinderGeometry(.225, .225, .03, 6).translate(0, y + .245, 0), new THREE.CylinderGeometry(.05, .24, .2, 6).translate(0, y + .36, 0), new THREE.CylinderGeometry(.14, .05, .1, 6).translate(0, y - .27, 0)];
   const perto = (geo, far, list, f) => { const a = new THREE.InstancedMesh(geo, iron, Math.min(list.length, 48)), b = new THREE.InstancedMesh(far, iron, list.length), mats = list.map(v => { O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); f(v); O.updateMatrix(); return O.matrix.clone(); }); let ox = 1e9, oz = 1e9; for (const m of [a, b]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
     return p => { if (Math.hypot(p.x - ox, p.z - oz) < 4) return; ox = p.x; oz = p.z; let i = 0, j = 0; list.forEach((v, k) => { const d = Math.hypot(v[0] - ox, v[2] - oz); if (d < 34 && i < 48) a.setMatrixAt(i++, mats[k]); else if (d < 260) b.setMatrixAt(j++, mats[k]); }); a.count = i; b.count = j; a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true; }; };
-  const refaz = [perto(post, merge([new THREE.CylinderGeometry(.05, .08, 3.4, 6).translate(0, 1.9, 0), new THREE.CylinderGeometry(.16, .24, .7, 6).translate(0, .35, 0), boxAt(0, 3.22, 0, .56, .04, .04), ...caixa(3.86)]), posts, v => O.position.set(...v)), perto(arm, merge([...caixa(0), boxAt(0, .62, -.38, .04, .05, .76), boxAt(0, .3, -.755, .1, .9, .03), boxAt(0, .2, -.6, .03, .5, .03)]), wallLamps, v => { O.position.set(v[0], v[1], v[2]); O.rotation.y = v[3]; })]; put(lantern[0], glow, all, v => O.position.set(...v));
+  const refaz = [perto(post, merge([new THREE.CylinderGeometry(.05, .08, 3.4, 6).translate(0, 1.9, 0), new THREE.CylinderGeometry(.16, .24, .7, 6).translate(0, .35, 0), boxAt(0, 3.22, 0, .56, .04, .04), ...caixa(3.86)]), posts, v => { O.position.set(v[0], v[1], v[2]); O.scale.setScalar(v[3]); }), perto(arm, merge([...caixa(0), boxAt(0, .62, -.38, .04, .05, .76), boxAt(0, .3, -.755, .1, .9, .03), boxAt(0, .2, -.6, .03, .5, .03)]), wallLamps, v => { O.position.set(v[0], v[1], v[2]); O.rotation.y = v[3]; })]; put(lantern[0], glow, all, v => O.position.set(...v));
   // halos de luz no chão, só visíveis à noite
   const [hc, hg] = canvas(128), gr = hg.createRadialGradient(64, 64, 2, 64, 64, 64); for (let i = 0; i <= 8; i++) gr.addColorStop(i / 8, `rgba(255,192,120,${(.62 * (1 - i / 8) ** 2 * (1 + i / 8)).toFixed(3)})`); hg.fillStyle = gr; hg.fillRect(0, 0, 128, 128);
   const pool = put(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texture(hc), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), all, v => O.position.set(v[0], H(v[0], v[2]) + .07, v[2])); pool.castShadow = false; pool.visible = false;
 
   // esplanadas onde o OSM indica lugares sentados no exterior
   // nunca na faixa de rodagem nem nos carris
-  const perto2 = (p, x, z) => { let d = 1e9; for (let i = 0; i < p.length - 2; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], t = Math.min(1, Math.max(0, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t)); } return d; };
-  const livre = ([x, z]) => data.trams.every(t => perto2(t, x, z) > 3) && data.roads.every(r => r.w < 4 || perto2(r.p, x, z) > r.w / 2 + 1);
+  function distVia(p, x, z) { let d = 1e9; for (let i = 0; i < p.length - 2; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], t = Math.min(1, Math.max(0, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t)); } return d; }
+  const livre = ([x, z]) => data.trams.every(t => distVia(t, x, z) > 3) && data.roads.every(r => r.w < 4 || distVia(r.p, x, z) > r.w / 2 + 1);
   const spots = data.tables.flatMap(([x, z, r], i) => [-2.6, 0, 2.6].map(o => [x + Math.cos(r) * o, z - Math.sin(r) * o, r, i]));
   if (people) { // esplanadas ao longo das arcadas do Terreiro, de guarda-sol branco, e ao meio da Rua Augusta
     const ex = (a, b) => [a * .955 + b * .295, -a * .295 + b * .955];
@@ -309,7 +320,7 @@ const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, sid
   let time = 0;
   function update(dt, pos) {
     for (const f of refaz) f(pos);
-    time += dt;
+    time += dt; relogio.value = time % 1000;
     if (!tramStop) ts += dir * dt * 4.5; if (ts > cum.at(-1) - 12) dir = -1; if (ts < 12) dir = 1;
     const [ax, az] = along(ts + 2.6), [bx, bz] = along(ts - 2.6); tram.position.set((ax + bx) / 2, (H(ax, az) + H(bx, bz)) / 2, (az + bz) / 2); tram.rotation.set(0, Math.atan2((ax - bx) * dir, (az - bz) * dir), 0); tram.rotateX(-Math.atan2((H(ax, az) - H(bx, bz)) * dir, 5.2));
     if (!people) return;

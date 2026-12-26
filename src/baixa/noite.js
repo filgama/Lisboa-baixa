@@ -11,7 +11,7 @@ const N = 1024, S = 1000, X0 = -450, Z0 = -470;
 export function buildNight(lamps, floods) {
   const E = new Float32Array(N * N), Y = new Float32Array(N * N), F = new Float32Array(N * N), B = new Float32Array(N * N), k = N / S;
   const splat = (x, z, r, f) => { const u = (x - X0) * k, v = (z - Z0) * k, q = r * k; for (let j = Math.max(0, Math.floor(v - q)); j <= Math.min(N - 1, v + q); j++) for (let i = Math.max(0, Math.floor(u - q)); i <= Math.min(N - 1, u + q); i++) { const d = Math.hypot(i + .5 - u, j + .5 - v) / k; if (d < r) f(j * N + i, d); } };
-  for (const [x, y, z] of lamps) splat(x, z, 24, (o, d) => { const w = (1 - d / 24) ** 2 / (1 + d * d * .045); E[o] += w; Y[o] += w * y; });
+  for (const [x, y, z, k = 1] of lamps) splat(x, z, k > 1 ? 44 : 24, (o, d) => { const w = k > 1 ? (1 - d / 44) ** 2 * 1.5 / (1 + d * d * .010) : (1 - d / 24) ** 2 / (1 + d * d * .045); E[o] += w; Y[o] += w * y; });
   for (const [x, y, z, r, p] of floods) splat(x, z, r, (o, d) => { const w = p * Math.min(1, (1 - d / r) * 3.5); if (w > F[o]) { F[o] = w; B[o] = y; } });
   const D = new Uint16Array(N * N * 4), h = THREE.DataUtils.toHalfFloat;
   for (let i = 0; i < N * N; i++) { D[i * 4] = h(E[i]); D[i * 4 + 1] = h(E[i] > 1e-5 ? Y[i] / E[i] : 0); D[i * 4 + 2] = h(F[i]); D[i * 4 + 3] = h(B[i]); }

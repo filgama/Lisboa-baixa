@@ -250,16 +250,24 @@ export function glassMaterial(shop, atlas, whole = false) {
 /** `old`: pedra de monumento, de juntas finas e com a fuligem nos recantos e escorridos sob as cornijas */
 export function ashlar(mat, bw = 1.2, bh = .6, old = false) {
   mat.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAp,vAn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAp=position;vAn=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAp,vAn;${HASH}`).replace('#include <color_fragment>', `{vec3 n=abs(normalize(vAn));vec2 q=n.x>.995?vAp.zy:n.z>.995?vAp.xy:${old ? 'n.y>.995?vAp.xz:' : ''}vec2(1e5);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAp,vAn;attribute float sujo;varying float vSu;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAp=position;vAn=normal;vSu=sujo;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAp,vAn;varying float vSu;${HASH}`).replace('#include <color_fragment>', `{vec3 n=abs(normalize(vAn));vec2 q=n.x>.995?vAp.zy:n.z>.995?vAp.xy:${old ? 'n.y>.995?vAp.xz:' : ''}vec2(1e5);
       if(q.x<9e4){vec2 c=q/vec2(${glf(bw)},${glf(bh)});float row=floor(c.y);c.x+=mod(row,2.)*.5+vh(vec2(row,3.))*.12;vec2 id=floor(c),f=(fract(c)-.5)*vec2(${glf(bw)},${glf(bh)});vec2 e=vec2(${glf(bw / 2)},${glf(bh / 2)})-abs(f);
         float w=fwidth(q.x)+fwidth(q.y),m=min(e.x,e.y),chip=.004+.02*pow(vn(q*7.),5.);diffuseColor.rgb*=${old ? '.95+.09' : '.86+.24'}*vh(id);diffuseColor.rgb*=mix(1.,mix(${old ? '.72' : '.42'},1.,smoothstep(chip*.6,chip*.6+.005+w*.5,m)),smoothstep(.12,.02,w));}
       // veios e fósseis do lioz
       vec2 v=q.x<9e4?q:vAp.xz;float a=vn(v*3.+vn(v*1.3)*4.);diffuseColor.rgb*=.9+.14*a;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.93,.82),smoothstep(.55,.8,vn(v*.8+9.))${old ? '*.4' : ''});
       ${old ? `float up=vAn.y/length(vAn),hh=vAp.x+vAp.z*1.1,chao=smoothstep(.5,.9,up),run=vn(vec2(hh*2.3,vAp.y*.13))*.6+vn(vec2(hh*7.,vAp.y*.35))*.4,sv=vAp.y;vec2 sq=mix(vec2(hh,sv),vAp.xz,step(.7,up));float sp=vn(sq*1.1)*.5+vn(sq*5.)*.3+vn(sq*19.)*.2;run*=1.-chao;
-      float gr=smoothstep(.48,.78,run*.7+sp*.35)*.55+smoothstep(.1,-.6,up)*.5+smoothstep(.5,.95,up)*smoothstep(.35,.6,sp)*.45;diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.39,.35),clamp(gr,0.,.85));` : ''}}`);
+      float gr=smoothstep(.48,.78,run*.7+sp*.35)*.55+smoothstep(.1,-.6,up)*.5+smoothstep(.5,.95,up)*smoothstep(.35,.6,sp)*.45;diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.39,.35),clamp(gr,0.,.85));float oc=smoothstep(.12,.62,vSu*(.75+.5*sp));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.33,.30,.265),oc*.9);` : ''}}`);
   };
   mat.userData.pedra = true; mat.customProgramCacheKey = () => `silhar${bw}x${bh}${old}`; return mat;
+}
+/** quanto cada ponto está metido em reentrâncias (0–1), por amostragem da própria malha numa grelha: é onde a cidade deixa o negro */
+export function encardir(g, c = .34) {
+  g.computeBoundingBox(); const b = g.boundingBox, p = g.attributes.position, n = g.attributes.normal, ix = g.index, nx = Math.ceil((b.max.x - b.min.x) / c) + 7, ny = Math.ceil((b.max.y - b.min.y) / c) + 7, nz = Math.ceil((b.max.z - b.min.z) / c) + 7, G3 = new Uint8Array(nx * ny * nz), id = (x, y, z) => ((x - b.min.x) / c + 3 | 0) + nx * (((y - b.min.y) / c + 3 | 0) + ny * ((z - b.min.z) / c + 3 | 0)), m = ix ? ix.count : p.count, v = k => { const i = ix ? ix.getX(k) : k; return [p.getX(i), p.getY(i), p.getZ(i)]; };
+  for (let k = 0; k < m; k += 3) { const a = v(k), q = v(k + 1), r = v(k + 2), l = Math.max(Math.hypot(a[0] - q[0], a[1] - q[1], a[2] - q[2]), Math.hypot(a[0] - r[0], a[1] - r[1], a[2] - r[2]), Math.hypot(q[0] - r[0], q[1] - r[1], q[2] - r[2])), s = Math.min(90, Math.ceil(l / c * 1.4)); for (let i = 0; i <= s; i++) for (let j = 0; j <= s - i; j++) { const u = i / s, w = j / s, t = 1 - u - w; G3[id(a[0] * t + q[0] * u + r[0] * w, a[1] * t + q[1] * u + r[1] * w, a[2] * t + q[2] * u + r[2] * w)] = 1; } }
+  const o = new Float32Array(p.count), D = []; for (let i = 0; i < 18; i++) { const y = 1 - (i + .5) / 9, r = Math.sqrt(1 - y * y), a = i * 2.39996; D.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+  for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), A = n.getX(i), E = n.getY(i), C = n.getZ(i), l = Math.hypot(A, E, C) || 1; let h = 0, t = 0; for (const d of D) { const f = (d[0] * A + d[1] * E + d[2] * C) / l; if (f < .22) continue; t += f; for (const e of [.62, 1.05]) if (G3[id(X + d[0] * e + A / l * .12, Y + d[1] * e + E / l * .12, Z + d[2] * e + C / l * .12)]) { h += f; break; } } o[i] = t ? h / t : 0; }
+  g.setAttribute('sujo', new THREE.BufferAttribute(o, 1)); return g;
 }
 /** moldura corrida à volta de um bloco de `w` por `d`: lista de [altura, saliência] */
 export function girdle(x, z, w, d, prof) {

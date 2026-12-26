@@ -246,6 +246,69 @@ def horse():
     return V, F
 
 
+def stride(V, F):
+    """o mesmo cavalo a passo: esqueleto no plano do perfil, pesos difundidos pela malha e a mão direita levantada"""
+    deg = lambda z, y: np.arctan2(y, z)
+    B = {}  # nome: (pai, início (x, z, y), fim, raio, ângulo final; None = segue o pai com um acréscimo)
+    B['corpo'] = (None, (-.05, -.21, .35), (-.05, .03, .49), .105, np.radians(-37))
+    B['pesc'] = ('corpo', (-.05, .02, .57), (-.01, .08, .76), .075, np.radians(-14))
+    B['cab'] = ('pesc', (-.01, .09, .77), (.02, .22, .70), .055, np.radians(-32))
+    for n, x, P, A in (('td', -1, [(-.09, -.22, .33), (-.11, -.112, .262), (-.085, -.135, .118), (-.105, -.03, .06), (-.12, .002, .01)], [(.30, -.95), (-.62, -.80), (-.10, -1), (.42, -.9)]),
+                       ('te', 1, [(.0, -.21, .34), (.045, -.095, .245), (.035, -.178, .118), (.037, -.09, .045), (.037, -.062, .01)], [(.66, -.75), (-.20, -.98), (.06, -1), (.5, -.86)]),
+                       ('fd', -1, [(-.10, .055, .50), (-.105, .14, .478), (-.095, .235, .582), (-.09, .335, .53), (-.085, .352, .463)], [None, (.92, -.05), (-.22, -.97), (-.62, -.78)]),
+                       ('fe', 1, [(.02, .055, .49), (.04, .135, .468), (.045, .238, .528), (.045, .303, .433), (.045, .283, .355)], [None, (.05, -1), (-.03, -1), (.80, -.60)])):
+        for i in range(4):
+            d = A[i]
+            B[n + str(i)] = ('corpo' if i == 0 else n + str(i - 1), P[i], P[i + 1], [.075, .042, .028, .026][i] if n[0] == 't' else [.05, .034, .024, .024][i],
+                             np.radians(-37 - (24 if n == 'fe' else 4)) if d is None else deg(*d) - deg(P[i + 1][1] - P[i][1], P[i + 1][2] - P[i][2]))
+    T = [(.0, -.285, .345), (.01, -.35, .2), (.03, -.31, .1), (.06, -.22, .06), (.12, -.08, .02)]
+    for i, d in enumerate([(-.42, -.9), (-.05, -1), (.05, -1), (-.25, -.95)]):
+        B['c' + str(i)] = ('corpo' if i == 0 else 'c' + str(i - 1), T[i], T[i + 1], [.02, .035, .05, .05][i], deg(*d) - deg(T[i + 1][1] - T[i][1], T[i + 1][2] - T[i][2]))
+    N = list(B)
+    Q = V[:, [0, 2, 1]]
+    D = np.empty((len(V), len(N)))
+    for j, n in enumerate(N):
+        _, a, b, r, _ = B[n]
+        a, b = np.array(a), np.array(b)
+        t = np.clip((Q - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+        d = np.linalg.norm((Q - a - t[:, None] * (b - a)) * [.8, 1, 1], axis=1) / r
+        x = Q[:, 0]
+        if n[0] in 'tf':
+            low = n[-1] in '123'
+            d = np.where((x > -.055 if n[1] == 'd' else x < (.0 if n[0] == 't' else -.062)) & low, 99, d)
+            if n[0] == 't':
+                d = np.where((Q[:, 1] > .06) | (n[1] == 'e') & low & ((np.abs(x - .037) > .034) | (d > 1.05)), 99, d)
+            elif low:
+                d = np.where(Q[:, 1] < .13, 99, d)
+        if n[0] == 'c' and n != 'corpo' and n != 'cab':
+            d = np.where((Q[:, 1] > -.27) & (Q[:, 2] > .17) | ((np.abs(x - .037) < .03) & (np.abs((Q[:, 2] - .118) * .77 + (Q[:, 1] + .178) * .64) < .021) & (Q[:, 1] > -.2)), 99, d)
+        D[:, j] = d
+    W = np.eye(len(N))[D.argmin(1)]
+    e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    w = 1 / (np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1) + .004)
+    s = np.zeros(len(V)); np.add.at(s, e[:, 0], w); np.add.at(s, e[:, 1], w)
+    for _ in range(26):
+        X = np.zeros_like(W)
+        np.add.at(X, e[:, 0], W[e[:, 1]] * w[:, None]); np.add.at(X, e[:, 1], W[e[:, 0]] * w[:, None])
+        W = .45 * W + .55 * X / s[:, None]
+    M = {}  # movimento rígido de cada osso no plano (z + iy): p → r·p + t
+    for n in N:
+        p, a, _, _, ang = B[n]
+        r, a = np.exp(1j * ang), complex(a[1], a[2])
+        at = M[p][0] * a + M[p][1] if p else complex(-.05, .425)
+        M[n] = (r, at - r * a, ang)
+    q = np.array([np.exp(.5j * M[n][2]) for n in N])
+    t = np.array([M[n][1] for n in N])
+    qb, tb = W @ q, W @ (t * np.conj(q))
+    k = np.abs(qb)
+    p = (V[:, 2] + 1j * V[:, 1]) * (qb / k) ** 2 + tb / k * (qb / k)
+    U = np.c_[V[:, 0] + .05, p.imag, p.real]
+    # assenta os três cascos que ficam no chão
+    U[:, 1] -= np.percentile(U[W[:, [N.index(x) for x in ('td3', 'te3', 'fe3')]].max(1) > .6, 1], 2)
+    U[:, 1] = np.maximum(U[:, 1], -.012)
+    return U, F
+
+
 def woman(aim, seed, wind):
     V, F, J, aw = person(FBX, BIP, aim, ('UpperArm', 'Forearm', 'Hand', 'Finger', 'Clavicle'))
     foot = V[:, 1].min()
@@ -346,17 +409,17 @@ if __name__ == '__main__':
     G = join([G, tube([m, h, m + d * .95, m + d * 1.10, m + d * 1.18], [.012, .017, .024, .055, .105], 16)])
     K = king()
     # montagem, em metros reais, em relação ao eixo do pedestal e ao chão dos grupos (y=0) e do bronze (y=0)
-    a = np.radians(27)
-    hk = H[0] * 5.3
-    piv = np.array([0, 1.75, hk[:, 2].min() + 1.35])
-    w = smooth((hk - piv) @ np.array([0, .45, .9]), -.35, 1.0)[:, None]  # baixa a frente do cavalo, as patas de trás ficam
-    hk = hk * (1 - w) + rx(hk, a, piv) * w
-    seat = np.array([0, 0, .25])
+    P = stride(*H)
+    hk = P[0] * 5.6
+    hk[:, 2] -= .35
+    seat = np.array([0, 0, -.1])
     col = hk[(np.abs(hk[:, 0]) < .2) & (np.abs(hk[:, 2] - seat[2]) < .2)]
     seat[1] = col[:, 1].max()
     print('sela', seat, 'cavalo do rei', hk.min(0).round(2), hk.max(0).round(2))
     K = (rx(K[0] * 1.85, 0, np.zeros(3)) + seat + [0, .14, -.02], K[1])
-    rei = [low((hk, H[1]), 11000), low(K, 17000)]
+    # serpentes debaixo dos cascos, como na obra de Machado de Castro
+    cobra = [tube([[x0 + .16 * np.sin(u * 9 + f), .07 + .05 * max(0, np.sin(u * 13 + f)), z0 + u * l] for u in np.linspace(0, 1, 40)], [.075 * (1 - .8 * abs(2 * u - .9) ** 3) for u in np.linspace(0, 1, 40)], 9) for x0, z0, l, f in ((.12, -1.7, 2.2, 0), (-.25, -.3, 1.9, 2))]
+    rei = [low((hk, H[1]), 11000), *cobra, low(K, 17000)]
     s = 1.72
     tri = [low(shift(H, 3.9, .12, (1.45, 0, -.5)), 8000)]
     dama = [low(shift(T, s, .1, (-.15, 0, 1.15)), 13000)]

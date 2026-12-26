@@ -133,7 +133,7 @@ const dormerRoof = () => { const B = new Batch(), W = new THREE.Color(1, 1, 1), 
 /** perfis de cantaria corridos ao longo da fachada: [altura, saliência], de baixo para cima */
 const CIMALHA = [[-.66, 0], [-.63, .05], [-.52, .06], [-.45, .11], [-.36, .22], [-.32, .235], [-.3, .37], [-.17, .4], [-.1, .49], [-.01, .52], [.02, .5], [.03, 0]];
 const CINTA = [[-.13, 0], [-.11, .045], [-.03, .055], [.03, .115], [.075, .125], [.09, 0]];
-const TILES = ['#b45a3a', '#a64f36', '#bd6742', '#96503a', '#84493a', '#b9603c'];
+const TILES = ['#b0664a', '#a05a45', '#b97556', '#8f5a49', '#7d5046', '#b46b4e', '#a87a62', '#c07a58'];
 const WOOD = ['#e6e3da', '#e2ddcf', '#e6e3da', '#dfd9c8', '#e6e3da', '#24402f', '#1f3a34', '#4c211b', '#3d4d57', '#6b6f64'], DOORS = ['#24483a', '#5a2a22', '#2b3b4d', '#3b332b', '#1f3326', '#4a3a24'];
 
 /** arco de galeria do Terreiro do Paço, 4,4 × 6 m: pilar de cantaria, imposta, arquivolta moldada, fecho e cinta */
@@ -268,6 +268,11 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
         // tubo de queda e cabos presos à cinta
         const s = r1 > .5 ? .3 : L - .3, p = at(s, 0, .07), k = Math.round(H - .7); for (let i = 0; i < k; i++) { const m = mat4(p[0], y0 + i * (H - .7) / k, p[2], ry, 1, (H - .7) / k); m.tint = '#ffffff'; (ch.mods.pipe ||= []).push(m); }
         const ink = new THREE.Color('#15181a'), Y = y0 + floors[0] + .2; for (let j = 0; j < 2 + (r2 > .5); j++) for (let a = 0, q = Math.ceil(L / .75); a < q; a++) { const w = i => { const u = i / q * L / 3.1 + j * .37, f = u - Math.floor(u); return Y + j * .045 - f * (1 - f) * (.3 + j * .16); }, sa = a * L / q, sb = (a + 1) * L / q, o = .05 + j * .02; tr.quad(at(sa, w(a), o), at(sb, w(a + 1), o), at(sb, w(a + 1) + .016, o), at(sa, w(a) + .016, o), ink); }
+      }
+      // claraboias e antenas: nenhum telhado da Baixa está vazio
+      if (type === 0 && b.core && !royal && !b.bare && !church && hip && L > 6) {
+        if (r0 > .35) { const s = L * (.25 + r2 * .5), o = -3.1, y = top + 1.86, gl = new THREE.Color('#5d6b70'), mt = new THREE.Color('#8b8f8c'); B(s, y, o, 1.1, .34, 1.3, mt); B(s, y + .19, o, .94, .06, 1.14, gl); }
+        if (r1 > .4) { const s = L * (.2 + r0 * .6), o = -3.4, y = top + 2.1, mt = new THREE.Color('#6b6e6d'); B(s, y + 1.2, o, .045, 2.6, .045, mt); for (let i = 0; i < 6; i++) B(s, y + 1.5 + i * .16, o, .9 - i * .1, .02, .02, mt); B(s + .02, y + 1.9, o, .02, .02, 1.1, mt); }
       }
       // chaminés de empena rebocadas, com fendas por baixo de um telhadinho
       if (type === 0 && b.core && !royal && !b.bare && L > 7) for (const s of r1 > .6 ? [1.15, L - 1.35] : [L - 1.35]) { const y1 = top + 1.75 + r2 * .8, o = -2.1, w = .8 + r0 * .5, pl = new THREE.Color('#b9ab90'), cl = new THREE.Color('#7c4734'), dk = new THREE.Color('#15110e'); B(s, (top - .3 + y1) / 2, o, w, y1 - top + .3, .52, pl); B(s, y1 + .03, o, w + .14, .07, .66, STONE); B(s, y1 + .16, o, w - .08, .2, .44, dk); for (const e of [-1, 0, 1]) B(s + e * (w / 2 - .07), y1 + .16, o, .11, .2, .5, pl); for (const [h, k] of [[.29, 1.2], [.35, .86], [.41, .45]]) B(s, y1 + h, o, w + .16, .065, .66 * k, cl); }
