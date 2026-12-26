@@ -191,7 +191,8 @@ export function openings(lod = 0) {
 
 const HASH = 'float vh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(vh(i),vh(i+vec2(1,0)),f.x),mix(vh(i+vec2(0,1)),vh(i+vec2(1,1)),f.x),f.y);}';
 /** vidro com um quarto por trás: o raio segue até às paredes, passa por cortinas e portadas e só depois vê o fundo */
-export function glassMaterial(shop, atlas) {
+/** `whole`: vidros inteiros e montras iluminadas, para a cidade habitada */
+export function glassMaterial(shop, atlas, whole = false) {
   const m = new THREE.MeshStandardMaterial({ color: '#fff', roughness: .1, metalness: 0, envMapIntensity: 1 });
   m.userData.gasto = true;                                    // a sujidade do vidro é feita aqui
   m.onBeforeCompile = s => {
@@ -232,16 +233,16 @@ export function glassMaterial(shop, atlas) {
       // vidraça partida, uma em cada oito
       vec2 pid=vec2(step(0.,p.x),floor(p.y/${shop ? '3.' : '.66'})),pc=vec2((pid.x-.5)*.62,(pid.y+.5)*.66),e=p.xy-pc;float br=vh(pid+S*31.);
       float ang=atan(e.y,e.x),star=.13+.09*vh(vec2(floor(ang*2.2),br*40.))+.05*sin(ang*7.+br*20.);float rr=length(e*vec2(1.,.8));
-      ${shop ? 'float on=step(S.y,.16);star*=3.;' : 'float on=step(br,.13);'}
+      ${whole ? 'float on=0.;' : shop ? 'float on=step(S.y,.16);star*=3.;' : 'float on=step(br,.13);'}
       gHole=on*smoothstep(star+.004,star-.004,rr);float crack=on*(1.-gHole)*smoothstep(.02,.0,abs(fract(ang*1.6+br*9.)-.5)*rr*1.4)*smoothstep(.42,.1,rr);
       c*=mix(1.,.62,gHole);
       // pó nos cantos e escorridos da chuva
-      gDirt=(smoothstep(.5,1.,vn(p.xy*vec2(26.,1.7)+seed*3.))*.32+smoothstep(.45,.9,vn(p.xy*2.6+seed))*.35+.08)*(1.-gHole);
+      gDirt=(smoothstep(.5,1.,vn(p.xy*vec2(26.,1.7)+seed*3.))*.32+smoothstep(.45,.9,vn(p.xy*2.6+seed))*.35+.08)*(1.-gHole)${whole ? '*.3' : ''};${whole && shop ? 'c*=vec3(2.6,2.3,1.9);' : ''}
       diffuseColor.rgb=mix(c,vec3(.27,.27,.24),gDirt*.5)+crack*.5+on*(1.-gHole)*smoothstep(.02,.0,abs(rr-star))*.35;}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.07+gDirt*.7,.97,gHole);')
       .replace('#include <emissivemap_fragment>', `${shop ? '' : 'if(vS.x>.35&&vS.x<.362)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.6,.75,.28)*2.4;'}`);
   };
-  m.customProgramCacheKey = () => 'vidro' + (shop ? 1 : 0);
+  m.customProgramCacheKey = () => 'vidro' + (shop ? 1 : 0) + whole;
   return m;
 }
 

@@ -15,7 +15,7 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch { retu
 const LIGHT = {
   manha: { az: 118, el: 36, sun: '#fff1dc', si: 4.3, top: '#1f5aa8', hor: '#b9d2e4', glow: '#ffe9c4', amb: 1.7, gnd: '#a59a86', fog: '#b4c8d6', exp: .8, cl: .9 },
   tarde: { az: 228, el: 27, sun: '#ffdcae', si: 4.6, top: '#2c65ad', hor: '#c6d4dc', glow: '#ffb878', amb: 1.7, gnd: '#a89a82', fog: '#c3c6c4', exp: .8, cl: .85 },
-  noite: { az: 200, el: 48, sun: '#93aee0', si: .32, top: '#0a1428', hor: '#27344e', glow: '#2a3a5c', amb: .8, gnd: '#3a2d22', fog: '#1b2537', exp: 1.15, cl: .35 },
+  noite: { az: 200, el: 48, sun: '#93aee0', si: .32, top: '#0a1428', hor: '#27344e', glow: '#2a3a5c', amb: 2.6, gnd: '#5a4630', fog: '#1b2537', exp: 1.5, cl: .35 },
 };
 const QUAL = { leve: { px: 1, sh: 1024, r: 38, fx: 1 }, media: { px: 1.5, sh: 2048, r: 75, fx: 1 }, alta: { px: 2, sh: 4096, r: 125, fx: 2 } };
 const PLACES = {
@@ -40,20 +40,20 @@ async function start() {
   const data = await load(); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1500))]);
   await step(.65, 'A assentar a calçada'); const H = makeGround(data.grid); buildGround(data, H, scene); const water = buildWater(scene), sky = buildSky(scene);
   await step(.75, 'A levantar os quarteirões'); const city = buildCity(data, scene, { worn: .12 }), art = await sculptures();
-  await step(.9, 'A colocar monumentos e candeeiros'); buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople });
+  await step(.9, 'A colocar monumentos e candeeiros'); const marcos = buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople });
   const P = makePlayer(camera, H, city.colliders, data.land, stage); P.still = still;
 
   const sun = new THREE.DirectionalLight(), sc = sun.shadow.camera, SH = 85; sun.castShadow = true; Object.assign(sc, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 520 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight('#fff', '#8a7d68', .5); scene.add(hemi);
   const post = new PostFx(renderer, 1, 4), air = { density: 0, colour: new THREE.Color(0), floor: 0, time: 0, lamp: null, reach: 1.5 };
-  const near = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight('#ffab5c', 0, 22, 1.6); scene.add(l); return l; });
+  const near = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight('#ffb873', 0, 26, 1.5); scene.add(l); return l; });
   const pm = new THREE.PMREMGenerator(renderer), envS = new THREE.Scene(); let env, dir = new THREE.Vector3(), mode, q;
 
   function setLight(m) {
     mode = m; const L = LIGHT[m], a = L.az * Math.PI / 180, e = L.el * Math.PI / 180, N = m === 'noite'; dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
     sun.color.set(L.sun); sun.intensity = L.si; sky.U.sun.value.copy(dir); for (const k of ['top', 'hor', 'glow']) sky.U[k].value.set(L[k]); sky.U.cl.value = L.cl; sky.U.star.value = N ? 1 : 0;
     scene.fog.color.set(L.fog); renderer.toneMappingExposure = L.exp; hemi.intensity = L.amb * .12; sky.U.solo.value.set(L.gnd); hemi.color.set(L.hor); hemi.groundColor.set(L.gnd);
-    night.value = N ? 1 : m === 'tarde' ? .22 : 0; life.setNight(N ? 1 : 0); for (const l of near) l.intensity = N ? 26 : 0;
+    night.value = N ? 1 : m === 'tarde' ? .22 : 0; life.setNight(N ? 1 : 0); for (const l of near) l.intensity = N ? 60 : 0;
     const sm = sky.mesh; scene.remove(sm); envS.add(sm); sky.U.env.value = 1; const old = env; env = pm.fromScene(envS, 0, .1, 10); scene.environment = env.texture; scene.environmentIntensity = L.amb; old?.dispose(); envS.remove(sm); scene.add(sm); sky.U.env.value = 0;
     for (const b of document.querySelectorAll('[data-light]')) b.setAttribute('aria-pressed', b.dataset.light === m); store.set('baixa-luz', m);
   }
@@ -94,7 +94,7 @@ async function start() {
   let prev = performance.now(), tick = 0, slow = 0, frames = 0, name = ''; const v = new THREE.Vector3();
   function frame(now) {
     const real = (now - prev) / 1000, dt = Math.min(.05, real); prev = now; tick += dt; frames++;
-    P.update(dt); water(still ? 0 : dt); if (!still) { life.update(dt, P); sky.U.t.value += dt; } city.update(P.x, P.z, P.fly ? QUAL[q].r * .6 : QUAL[q].r);
+    P.update(dt); water(still ? 0 : dt); if (!still) { life.update(dt, P); sky.U.t.value += dt; } marcos(P.x, P.z, P.fly ? 3 : 1); city.update(P.x, P.z, P.fly ? QUAL[q].r * .6 : QUAL[q].r);
     const t = SH * 2 / QUAL[q].sh * 8; v.set(Math.round((P.x - Math.sin(P.yaw) * 45) / t) * t, H(P.x, P.z), Math.round((P.z - Math.cos(P.yaw) * 45) / t) * t); sun.target.position.copy(v); sun.position.copy(v).addScaledVector(dir, 260);
     if (tick > .2 || frames < 3) {
       tick = 0; drawMap(); const w = where(); if (w !== name) { name = w; const [a, b] = nice[w] || [w, '']; $('street').textContent = a; $('aka').textContent = b; }

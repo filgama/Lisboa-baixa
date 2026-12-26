@@ -166,8 +166,8 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
   const dormMat = new THREE.MeshStandardMaterial({ color: '#d9cbb4', roughness: .95 });
   const roofTint = roofMat.clone(); roofTint.color.set('#a4634a');
   const M = openings(), FAR = [openings(1), openings(2)], ARC = arcadeBay(), chunks = new Map(), colliders = [], arcInst = [], dorm = [], wallLamps = [];
-  const PART = { stone: stoneMat, wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), iron: new THREE.MeshStandardMaterial({ color: '#23282a', vertexColors: true, roughness: .5, metalness: .55 }), glass: glassMaterial(false, null) }; PART.lace = PART.iron.clone(); PART.lace.side = THREE.DoubleSide;
-  const tileMat = new THREE.MeshStandardMaterial({ color: '#8a5038', vertexColors: true, roughness: .9, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ color: '#6d7375', vertexColors: true, roughness: .55, metalness: .5 }), plankMat = new THREE.MeshStandardMaterial({ color: '#7a6549', vertexColors: true, roughness: .95 }), shopGlass = glassMaterial(true, art[0]);
+  const PART = { stone: stoneMat, wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), iron: new THREE.MeshStandardMaterial({ color: '#23282a', vertexColors: true, roughness: .5, metalness: .55 }), glass: glassMaterial(false, null, worn < .5) }; PART.lace = PART.iron.clone(); PART.lace.side = THREE.DoubleSide;
+  const tileMat = new THREE.MeshStandardMaterial({ color: '#8a5038', vertexColors: true, roughness: .9, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ color: '#6d7375', vertexColors: true, roughness: .55, metalness: .5 }), plankMat = new THREE.MeshStandardMaterial({ color: '#7a6549', vertexColors: true, roughness: .95 }), shopGlass = glassMaterial(true, art[0], worn < .5);
   const matOf = (k, p) => k === 'eave' ? tileMat : k === 'pipe' || k.startsWith('roller') ? metal : k.startsWith('boards') ? plankMat : k === 'shop' && p === 'glass' ? shopGlass : PART[p];
   M.awning = { cloth: awning() };
   const skins = [wallMat, cutMat, stoneMat, PART.wood, PART.iron, PART.lace, tileMat, metal, plankMat, dormMat, roofTint];
@@ -301,7 +301,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
 
   const inst = (geo, mat, list, cast = true) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); return m; };
   for (const c of chunks.values()) for (const [k, m] of [['wall', wallMat], ['back', wallMat], ['roof', roofMat], ['trim', trimMat]]) { const o = c[k].empty ? null : c[k].mesh(m); if (o) scene.add(o); c[k] = k === 'wall' ? o : null; }
-  if (arcInst.length) scene.add(inst(ARC, ashlar(new THREE.MeshStandardMaterial({ color: '#e2d6bd', roughness: .85 }), .95, .52), arcInst));
+  if (arcInst.length) scene.add(inst(ARC, ashlar(new THREE.MeshStandardMaterial({ color: '#cbbfa6', roughness: .85 }), 1.3, .56, true), arcInst));
   if (dorm.length) scene.add(inst(dormer(), dormMat, dorm), inst(dormerRoof(), roofTint, dorm));
 
   // detalhe próximo, criado quando o visitante se aproxima

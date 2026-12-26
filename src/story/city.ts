@@ -36,13 +36,13 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
   } else {
     const c = buildCity(cut, group as any);
     walls = c.colliders as Seg[]; mats = c.mats as THREE.Material[];
-    if (o.landmarks) buildLandmarks(cut, H, group as any, walls, statue);
+    const marcos = o.landmarks ? buildLandmarks(cut, H, group as any, walls, statue) : null;
     group.children.slice().forEach((m) => weather(m as any));
     if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: o.puddles ?? 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
     if (o.ground !== false && p.ctx.renderer && !p.ctx.soft) mirrorOnce(p);
     if (o.skyline && !p.ctx.soft) skyline(data.buildings.filter((b: any) => !near(b)), group);
     let last = 0;
-    p.tick((_, t, v) => { rainTime.value = t; if (t - last < 0.3 && last) return; last = t; const w = o.follow === false ? [cx, cz] : world(v.player.x, v.player.z); c.update(w[0], w[1], o.reach ?? (p.ctx.soft ? 26 : 55)); });
+    p.tick((_, t, v) => { rainTime.value = t; if (t - last < 0.3 && last) return; last = t; const w = o.follow === false ? [cx, cz] : world(v.player.x, v.player.z); marcos?.(w[0], w[1]); c.update(w[0], w[1], o.reach ?? (p.ctx.soft ? 26 : 55)); });
   }
   const segs = walls.map((s) => [...local(s[0], s[1]), ...local(s[2], s[3])] as Seg).filter((s) => Math.min(Math.hypot(s[0], s[1]), Math.hypot(s[2], s[3])) < r + 60);
   if (o.ground !== false) segs.push(...kerbs(p, data, H, group, local, r));

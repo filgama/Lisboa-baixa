@@ -23,8 +23,8 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
   const water = buildWater(scene), sky = buildSky(scene), before = new Set(scene.children), city = buildCity(data, scene);
   // só as fachadas levam hera, quadros e portas; os monumentos não
   const walls = (city.colliders as Seg[]).slice();
-  buildLandmarks(data, H, scene, city.colliders, statue);
-  const life = buildStreetLife(data, H, scene, city.wallLamps, { people: false, tramStop: TRAM as any });
+  const marcos = buildLandmarks(data, H, scene, city.colliders, statue);
+  const life = buildStreetLife(data, H, scene, city.wallLamps, { tramStop: TRAM as any });
   life.update(0, { x: SPAWN.x, z: SPAWN.z });
   const built = scene.children.filter((o) => !before.has(o));
   built.forEach(weather);
@@ -189,7 +189,7 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
       if (river) river.visible = wide;
       renderer.shadowMap.autoUpdate = shadows;
       const px = v.player.x, pz = v.player.z;
-      if ((cityT -= dt) <= 0) { cityT = 0.2; city.update(px, pz, soft ? 26 : 62); }
+      if ((cityT -= dt) <= 0) { cityT = 0.2; city.update(px, pz, soft ? 26 : 62); marcos(px, pz); life.perto({ x: px, z: pz }); }
       if ((pathT -= dt) <= 0) { pathT = 0.4; nav.retarget(px, pz); }
       const s = 110 / 2048 * 8, cx = Math.round((px + Math.sin(v.yaw) * 26) / s) * s, cz = Math.round((pz + Math.cos(v.yaw) * 26) / s) * s;
       sun.target.position.set(cx, H(px, pz), cz);

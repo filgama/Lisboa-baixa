@@ -32,7 +32,7 @@ export function buildLandmarks(data, H, scene, colliders, art = () => null) {
   const carve = (name, k, x, y, z, ry = 0) => { const g = art(name); return g && g.clone().scale(k, k, k).rotateY(ry).translate(x, y, z); };
   const lioz = ashlar(std('#c9bea8'), 2.1, .78, true), recesso = ashlar(std('#8f8674'), 40, 40, true), bronze = std('#2a5145', { roughness: .48, metalness: .4 }), dark = std('#2b332f', { roughness: .5, metalness: .5 });
   bronze.userData.pedra = dark.userData.pedra = true;
-  const group = (x, z, ry, parts, y = H(x, z)) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; for (const [mat, list] of parts) { const m = new THREE.Mesh(Array.isArray(list) ? merge(list) : list, mat); m.castShadow = m.receiveShadow = true; g.add(m); } scene.add(g); return g; };
+  const group = (x, z, ry, parts, y = H(x, z)) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; for (const [mat, list, sombra = true] of parts) { const m = new THREE.Mesh(Array.isArray(list) ? merge(list) : list, mat); m.castShadow = sombra; m.receiveShadow = true; g.add(m); } scene.add(g); return g; };
   const block = (x, z, ry, w, d, ox = 0, oz = 0) => { const c = Math.cos(ry), s = Math.sin(ry), P = (a, b) => [x + (ox + a) * c + (oz + b) * s, z - (ox + a) * s + (oz + b) * c], q = [P(-w / 2, -d / 2), P(w / 2, -d / 2), P(w / 2, d / 2), P(-w / 2, d / 2)]; for (let i = 0; i < 4; i++) colliders.push([...q[i], ...q[(i + 1) % 4]]); };
   const S = Math.atan2(.295, .955);                     // virado ao rio, no eixo da malha
 
@@ -46,7 +46,10 @@ export function buildLandmarks(data, H, scene, colliders, art = () => null) {
        ...(art('dama') ? [boxAt(4.1, 1.2, -.1, 4.2, 2.4, 5), boxAt(-4.1, 1.2, -.1, 4.2, 2.4, 5), ...[4.1, -4.1].flatMap(x => [girdle(x, -.1, 4.2, 5, [[2.12, 0], [2.16, .05], [2.26, .06], [2.32, .15], [2.4, .17], [2.44, .25], [2.56, .27], [2.61, .2], [2.61, -2]]), girdle(x, -.1, 4.2, 5, [[.9, .14], [1.3, .14], [1.36, .06], [1.44, .05], [1.48, 0]])]), carve('triunfo', 1.05, 3.5, 2.6, 0), carve('dama', 1.05, 3.5, 2.6, 0), carve('fama', 1.05, -3.6, 2.6, 0)] : [...figure(-3.4, 1.8, 1, 3.4), ...figure(3.4, 1.8, 1, 3.4), ball(3.6, 3, -1.2, 1.3, .7, 1, 1.4), ball(-3.6, 2.9, -1.2, 1.2, .7, 1, 1.4)])]], [bronze, medal(3.02)], [bronze, art('rei') ? [carve('rei', 1.22, 0, 7.5, 0)] : rider().map(g => g.scale(1.12, 1.12, 1.12).translate(0, 7.5, 0))]]); for (let i = 0; i < 16; i++) { const p = (k) => [47.8 + Math.cos(k * Math.PI / 8) * 7.65, 388 + Math.sin(k * Math.PI / 8) * 7.65]; colliders.push([...p(i), ...p(i + 1)]); } // o degrau de baixo
   }
   const metal = std('#7b807c', { roughness: .5, metalness: .15 }), creme = std('#d8c9a4', { roughness: .8 }), glass = std('#161b1e', { roughness: .12, metalness: .2 }), wood = std('#3a3029', { roughness: .6 }); for (const m of [metal, creme, glass, wood]) m.userData.pedra = true;
-  const kit = { group, block, carve, S, H, scene, lioz, recesso, bronze, iron: metal, creme, glass, wood, std }; rossio(kit); justa(kit); teatro(kit); estacao(kit);
+  const kit = { group, block, carve, S, H, scene, lioz, recesso, bronze, iron: metal, creme, glass, wood, std }; 
+  // cada praça só se desenha de onde se pode ver: as casas tapam o resto
+  const alcance = [], longe = (f, R) => { const n = scene.children.length; f(kit); for (const o of scene.children.slice(n)) { const r = o.userData.miudo ?? R; if (r) { if (o.isInstancedMesh) o.computeBoundingSphere(); const c = o.isInstancedMesh ? o.boundingSphere.center : o.position; alcance.push([o, c.x, c.z, r]); } } };
+  longe(rossio, 300); longe(justa, 430); longe(teatro, 320); longe(estacao, 260);
   group(-55.9, -287.5, S, [[lioz, [boxAt(0, .3, 0, 8, .6, 9), boxAt(0, 2.6, 0, 3.4, 4.4, 5.6), boxAt(0, 5, 0, 3.9, .5, 6)]], [bronze, art('rei') ? [carve('rei', 1.05, 0, 5.2, 0)] : rider().map(g => g.scale(.95, .95, .95).translate(0, 5.2, 0))]]); block(-55.9, -287.5, S, 8, 9);
 
   { // Cais das Colunas
@@ -58,4 +61,6 @@ export function buildLandmarks(data, H, scene, colliders, art = () => null) {
     pts.forEach(([x, z], i) => { const [a, b] = pts[(i + 1) % pts.length], L = Math.hypot(a - x, b - z), y = Math.min(H(x, z), H(a, b)), ry = Math.atan2(-(b - z), a - x); P.push(boxAt(x, y + 8, z, 9, 24, 9)); for (const [u, v] of [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5], [0, -3.5], [0, 3.5], [3.5, 0], [-3.5, 0]]) P.push(boxAt(x + u, y + 20.7, z + v, 1.8, 1.5, 1.8)); P.push(new THREE.BoxGeometry(L, 20, 2.4).rotateY(ry).translate((x + a) / 2, y + 5, (z + b) / 2)); for (let s = 2; s < L; s += 3) P.push(new THREE.BoxGeometry(1.5, 1.4, 2.4).rotateY(ry).translate(x + (a - x) * s / L, y + 15.6, z + (b - z) * s / L)); });
     group(0, 0, 0, [[c, P]], 0);
   }
+  /** chamar de vez em quando com a posição de quem vê */
+  return (x, z, k = 1) => { for (const [o, a, b, r] of alcance) o.visible = Math.hypot(a - x, b - z) < r * k; };
 }
