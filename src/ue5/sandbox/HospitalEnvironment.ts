@@ -1,3 +1,4 @@
+import { peca, pecaMesh } from '../models/pecas';
 import * as THREE from 'three';
 import type { SandboxTextureBundle } from '../sandboxTextures';
 import {
@@ -532,6 +533,14 @@ export function buildHospitalEnvironment(
   gurneyRailGeo.rotateX(Math.PI / 2);
 
   const buildGurney = (x: number, z: number, rotY: number) => {
+    const bed = pecaMesh('cama');
+    if (bed) {
+      bed.position.set(x, 0, z);
+      bed.rotation.y = rotY + Math.PI / 2;
+      scene.add(bed);
+      obstacles.push({ minX: x - 0.65, maxX: x + 0.65, minZ: z - 1.2, maxZ: z + 1.2 });
+      return;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
@@ -602,6 +611,7 @@ export function buildHospitalEnvironment(
   }
   curtainGeo.computeVertexNormals();
   const curtain = new THREE.Mesh(curtainGeo, curtainMat);
+  curtain.visible = !peca('biombo');
   curtain.position.set(9.2, 1.55, -7.5);
   curtain.rotation.y = Math.PI / 2;
   scene.add(curtain);

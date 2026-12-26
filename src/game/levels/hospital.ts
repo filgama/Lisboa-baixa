@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HOSPITAL_ZONES, MISSION_COORDS, PLAYER_SPAWN, getMissionInfo, isPositionWalkable, resolveSlideMovement } from '../gameRules';
 import { LUT_PRESET_META } from '../../ue5/ue5Calculations';
+import { dressHospital } from './hospitalPecas';
 import { buildHospitalEnvironment } from '../../ue5/sandbox/HospitalEnvironment';
 import type { SandboxTextureBundle } from '../../ue5/sandboxTextures';
 import type { VertexPaintUniforms } from '../../ue5/sandbox/vertexPaintedMaterial';
@@ -24,7 +25,7 @@ export function createHospitalLevel(scene: THREE.Scene, textures: SandboxTexture
   amber.position.set(2.4, 3, -17.2);
   scene.add(hemi, dir, dir.target, fill, bulb, amber);
 
-  const env = buildHospitalEnvironment(scene, textures, uniforms, soft);
+  const env = buildHospitalEnvironment(scene, textures, uniforms, soft), pecas = dressHospital(scene, env.obstacles, soft);
   let unlocked = false, gate = 0;
   const inRoom = (x: number, z: number) =>
     (x >= -3.45 && x <= 3.45 && z >= -21.9 && z <= 11.5) || (x >= -12.8 && x <= -3.2 && z >= -6.2 && z <= 2.4) ||
@@ -117,7 +118,8 @@ export function createHospitalLevel(scene: THREE.Scene, textures: SandboxTexture
       env.emergencyLight.intensity = f.generatorPowered ? 9.5 : 0;
       if (!unlocked) gate = 0;
     },
-    update(dt, time) {
+    update(dt, time, v) {
+      pecas.update(v.player.x, v.player.z);
       gate = THREE.MathUtils.damp(gate, unlocked ? 1 : 0, 4.5, dt);
       env.pharmacyDoorGroup.position.x = gate * 2.75;
       amber.intensity = 7.2 + Math.sin(time * 6.5) * 0.35 + Math.sin(time * 21.3) * 0.2;

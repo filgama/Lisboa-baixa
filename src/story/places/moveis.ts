@@ -1,4 +1,5 @@
 /** Marcenaria: secretárias, mesas, armários e a bilheteira, com almofadas, gavetas, puxadores e pés torneados. */
+import { peca } from '../../ue5/models/pecas';
 import * as THREE from 'three';
 import type { Place } from '../place';
 import { drawn } from '../textures';
@@ -72,6 +73,7 @@ export function booth(p: Place, x: number, y: number, z: number, w: number, h: n
 }
 /** cadeira de costas em travessas curvas */
 export function chair(p: Place, x: number, y: number, z: number, ry: number, tint = '#6d4a2e', fallen = false): void {
+  if (peca('cadeira')) { const c = Math.cos(ry), s = Math.sin(ry); p.pecas.add('cadeira', fallen ? [x + 0.42 * s, y + 0.27, z + 0.42 * c, ry, 1, -Math.PI / 2] : [x, y, z, ry]); return; }
   const b = new Bench(p, x, y, z, ry, tint); if (fallen) b.m.multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 0.22, 0.2));
   const leg = (r: number, h: number) => new THREE.CylinderGeometry(r, r * 0.72, h, 12);
   const seat = new THREE.Shape(); seat.moveTo(-0.19, -0.19); seat.lineTo(0.19, -0.19); seat.quadraticCurveTo(0.23, 0.04, 0.2, 0.2); seat.quadraticCurveTo(0, 0.24, -0.2, 0.2); seat.quadraticCurveTo(-0.23, 0.04, -0.19, -0.19);

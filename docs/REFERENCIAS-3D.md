@@ -21,6 +21,25 @@ Estado de cada elemento: o que está no jogo, de onde vem e o que ficou por usar
 
 As páginas da Grab3D dizem que as malhas partem de geração por IA e são retocadas em Blender. O cabelo em cartões, a pele, o couro, as correias, o coldre e o desgaste foram feitos por cima, em `tools/models/hero.py`. O panejamento, a couraça, a capa e a palma do monumento são feitos em `tools/models/estatua.py`.
 
+### Objetos: PhysicalAI SimReady Assets, da NVIDIA
+
+[Catálogo no Hugging Face](https://huggingface.co/datasets/nvidia/simready-assets), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Li a lista completa: 3285 peças em 1536 famílias. Destas converti 72, em três conjuntos carregados só onde são precisos:
+
+| Conjunto | O que tem | Onde aparece |
+| --- | --- | --- |
+| `rua` (20) | bicicletas, motas, triciclo, contentores, sacos, caixotes, paletes, barreiras, cones, holofote, gerador, pneus | ruas do jogo livre e do passeio, Rua do Ouro, Terreiro, cais |
+| `casa` (33) | cadeiras, louça, pão, candeeiros, relógios, telefonia, guitarra, livros, molduras, malas | casa pombalina, lojas saqueadas, átrio, cofres, torre do relógio |
+| `clinica` (19) | camas, cadeira de rodas, carro de medicação, biombo, seringas, caixas, extintores, máquina de venda | hospital, triagem, tendas do Terreiro, metro |
+
+Alterações feitas a todas: menos triângulos, só as faces que se veem, texturas passadas para um atlas por conjunto, uma segunda malha para a distância. A lista exata de origem está em `tools/models/simready_sets.py`; o processo, em `tools/models/README.md`.
+
+O que ficou de fora, e porquê:
+
+- **Armazém e fábrica** (estantes industriais, tapetes, empilhadores, a maior parte do catálogo): não têm lugar na Baixa.
+- **Sinalização e mobiliário urbano dos EUA** (bocas de incêndio, sinais, caixas de correio): denunciavam logo que não é Lisboa.
+- **Garrafa de azeite e vassoura**: a primeira ficou deformada ao simplificar e saiu do conjunto; a segunda, tal como a porta de madeira e o candeeiro de teto, está convertida mas ainda sem lugar.
+- **Física pronta a simular** (massas, atritos, colisões do USD): o jogo usa as suas próprias colisões, por isso só aproveitei a forma e as texturas.
+
 ## Construído a partir de documentação
 
 | Elemento | Referência |

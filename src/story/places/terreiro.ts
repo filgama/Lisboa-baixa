@@ -1,4 +1,5 @@
 /** Terreiro do Paço, com a triagem abandonada; a porta do Arco fecha a praça a norte. */
+import { adrift, ground, heap, stand, ward } from './objetos';
 import * as THREE from 'three';
 import { braziers } from './lume';
 import { drawn } from '../textures';
@@ -40,6 +41,14 @@ export class Terreiro extends Place {
     for (const [x, z, r] of [[-28, 20.5, 0.1], [-26, 20, 0], [-28, 10.5, 0], [-26.2, 11.4, 0.25], [21.4, 14, 0], [23.6, 3.6, 0.1]]) cot(this, x, y(x, z), z, r);
     for (let i = 0; i < 7; i++) for (let k = 0; k < 2; k++) { const x = -17 - k * 1.4, z = 22 - i * 1.5, h = y(x, z), t = i === 4; this.box(this.chair, x, h + (t ? 0.1 : 0.42), z, 0.42, 0.05, 0.42); if (!t) this.box(this.chair, x - 0.2, h + 0.45, z, 0.04, 0.45, 0.42); for (const a of [-0.18, 0.18]) for (const b of [-0.18, 0.18]) this.box('ferro', x + a, h, z + b, 0.03, 0.42, 0.03); }
     this.block(-17.7, 17.5, 2, 9.6);
+    ward(this, -26.6, 13.4, 0.1); ward(this, 22.4, 10.2, Math.PI);
+    for (const [x, z, r] of [[-20.6, 21, 2.6], [-20.4, 19.4, 2.2], [-20.8, 17.9, 2.9], [18.4, 6.4, -2]] as const) stand(this, 'cadeiraRodas', x, z, r, 0.55, 0.75);
+    ground(this, ['cadeiraRodas', -12.4, 0.27, 13, 1, 1, 0, 1.5], ['extintor', -23.6, 0, 22.4, 0]);
+    adrift(this, ['mascaras', -13, 23.6, -0.03, 1], ['mascaras', -11.2, 19, -0.03, 2], ['bolsa', -10.9, 14.3, -0.06, 1, 1.4], ['mala', -9.4, 20.8, -0.14, 0.6], ['mala', -13.6, 9.4, 0.02, 2, 1.45], ['jerrican', -20.9, 5.3, 0.02, 1, 1.45], ['jerrican', -6.6, 27, 0.02, 2, 1.5], ['cartao', -5.2, 34, -0.2, 0.7], ['cartao', 9.8, 21, -0.24, 2], ['cartaoRaso', 4.6, 38, 0.004, 1], ['cartaoRaso', -8.4, 5.2, 0.004, 2.3], ['saco', 7.4, 40.5, -0.1, 1], ['saco', 8, 40.9, -0.12, 2.6], ['saco', 16.8, 25, -0.1, 0.4], ['cone', 5.8, 43, 0.1, 1, 1.5], ['palete', -3.2, 28.4, -0.14, 0.5], ['palete', 12.6, 9.4, -0.15, 1.8], ['laranjas', 11.2, 32, -0.1, 1]);
+    stand(this, 'gerador', -23.2, 4.4, 0.4, 0.75, 0.6); stand(this, 'holofote', -22.8, 7.4, 0.6, 0.6, 0.6); stand(this, 'holofote', 18.6, 17, -2.4, 0.6, 0.6);
+    for (const [x, z, r] of [[-5.6, 46.4, 0.1], [5.4, 46.9, -0.15], [7.8, 45.8, -0.4]] as const) stand(this, 'barreira', x, z, r, 1.85, 0.5);
+    ground(this, ['cone', -3.4, 0, 45, 0], ['cone', 3.1, 0.17, 44.4, 1, 1, 1.5], ['cone', 1.6, 0, 42.6, 0], ['cone', -2.2, 0, 41, 0]);
+    heap(this, 26.8, 20.4, -Math.PI / 2, 8); heap(this, -30.6, 26, Math.PI / 2, 7);
     this.solid('madeira', -26, y(-26, 2), 2, 1.8, 0.8, 0.8, 0, '#a98b62');
     this.sign('TRIAGEM', -26, y(-26, 4) + 2.35, 4.6, 2.6, 0.5, 0, '#1d5b3a');
     this.sign('AGUARDE A SUA VEZ', -18, y(-18, 24) + 1.5, 24, 1.8, 0.4, 0, '#ece7d6', '#28241c');

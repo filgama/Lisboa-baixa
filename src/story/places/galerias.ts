@@ -1,4 +1,5 @@
 /** Galerias Romanas: abóbadas baixas de silhar com água pela cintura e uma única luz, a de Inês. */
+import { lay } from './objetos';
 import * as THREE from 'three';
 import { cap, lobe, shelf } from './fungo';
 import { dot } from './fim';
@@ -48,6 +49,7 @@ export class Galerias extends Place {
       const s = x > 0 ? -1 : 1;
       this.box('romano', x, 1.1, z, 0.28, 0.12, 1.8);
       for (let i = 0; i < 8; i++) candle(this, x + s * 0.02, 1.22, z - 0.75 + i * 0.21, 0.06 + ((i * 7) % 5) * 0.03);
+      lay(this, ['castical', x + s * 0.04, 1.22, z + 0.82, 0.4], ['vela', x + s * 0.03, 1.22, z - 0.84, 0]);
       for (let i = 0; i < 5; i++) this.box('latao', x - s * 0.12, 1.55 + (i % 2) * 0.16, z - 0.6 + i * 0.3, 0.02, 0.15, 0.1);
     }
     this.lamp(-8.2, 1.7, -3, '#ff9c3c', 4, 7); this.lamp(8.2, 1.7, -1.6, '#ff9c3c', 4, 7);

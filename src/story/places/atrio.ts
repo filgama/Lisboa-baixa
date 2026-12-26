@@ -1,4 +1,5 @@
 /** Átrio do Elevador, 04:08: o Incinerator, a fita amarela e o coldre vazio. */
+import { heap, lay, stand } from './objetos';
 import { booth, desk } from './moveis';
 import * as THREE from 'three';
 import { quarter, nightSky, rain } from '../city';
@@ -40,6 +41,7 @@ export class Atrio extends Place {
     const inc = new THREE.Group(); inc.name = 'incinerator'; inc.position.set(-5.5, 0.92, 6.5); this.world.add(inc);
     for (const z of [-0.14, 0.14]) this.add(this.paint('#8a2f1e', 0.4, 0.4), new THREE.CylinderGeometry(0.11, 0.11, 0.55, 14).rotateZ(Math.PI / 2).translate(0, 0.02, z), null, inc); this.add('ferro', new THREE.CylinderGeometry(0.035, 0.035, 0.9, 10).rotateX(Math.PI / 2).translate(0.32, 0, 0), '#7d8682', inc);
     crate(this, 4.8, 0, 11.6, 0.9, 0.4); bags(this, -4.8, 0, 11, 2.6, 3, 0.3); rubble(this, 3, 0, 8, 0.8, 12);
+    heap(this, 5.7, 12.6, Math.PI, 5, false); stand(this, 'extintor', 6.5, 3.2, -Math.PI / 2, 0.35, 0.3); lay(this, ['candeeiroMesa', -5.75, 0.8, 7.25, 1.6], ['caderno', -5.2, 0.8, 7.1, 1.8], ['chaves', -5.25, 0.8, 5.85, 0.5], ['banco', -4.5, 0, 7.2, 0.4], ['mala', 4.3, 0, 7.4, -2], ['mala', 4.0, 0.135, 7.9, 1, 1, 1.45], ['triciclo', -3.2, 0.27, 12.4, 2, 1, 1.45], ['mascaras', 1.6, 0, 6.6, 1]);
     for (const [a, b] of [[[-6.6, 9], [6.6, 9.6]], [[-1.7, 3.1], [1.7, 3.2]], [[-6.6, 4], [-1.9, 3.4]]]) this.tape([a[0], 1.1, a[1]], [b[0], 1.15, b[1]]);
     this.gate('fita', [[-7, 9.3, 7, 9.3]]);
     wreck(this, 3.2, 1.9, 2.83, 0, 3, 1.5); this.clock(-4.3, 3, 2.83, 0, 0.42); this.chalk('circulo', -2.6, 1.6, 2.83, 0, 0.55);

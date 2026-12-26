@@ -20,3 +20,14 @@ python -m venv .venv && .venv/bin/pip install bpy numpy pillow
 Os originais não estão no repositório. As páginas de cada um estão em `src/ue5/models/credits.ts`; os nomes de ficheiro esperados (`E6.glb`, `P20.glb`...) estão em `CFG`, em `bodies.py` e `weapons.py`.
 
 `preview.html` mostra o resultado com `bun run dev`: `/tools/models/preview.html?m=runner,survivor,w:pistol&v=0,1.57&zoom=2`.
+
+## Objetos SimReady
+
+`simready.py` transforma peças USD do [catálogo da NVIDIA](https://huggingface.co/datasets/nvidia/simready-assets) num conjunto leve: um `.bin` com as malhas e três texturas (cor, relevo, oclusão/rugosidade/metal). `simready_sets.py` diz que peças entram, com quantos triângulos e viradas para onde. A frente de cada peça fica sempre em +z.
+
+1. Tira o que não se vê de nenhuma de 80 direções (interiores, parafusos escondidos).
+2. Simplifica com meshoptimizer, preservando normais e cores.
+3. Desdobra tudo com xatlas para um só atlas e coze lá as texturas originais.
+4. `longe.py <conjunto>.bin` junta a malha de longe: os mesmos vértices, cerca de um sexto dos triângulos. Corre-se uma vez, no fim.
+
+`pecas.html`, com o servidor de desenvolvimento ligado, mostra a folha de cada conjunto.

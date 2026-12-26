@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>Peças</title><style>body{margin:0;background:#777}</style>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { readModel } from '../../src/ue5/models/format';
+// folha com todas as peças de um conjunto: ?base=/pasta&set=rua[&uma=vespa&ry=1]
+const q = new URLSearchParams(location.search), base = q.get('base'), set = q.get('set'), uma = q.get('uma');
+const b = new Uint8Array(await (await fetch(`${base}/${set}.bin`)).arrayBuffer());
+let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+const f = readModel('data:,' + btoa(s));
+const tex = async (k, c) => { const t = await new THREE.TextureLoader().loadAsync(`${base}/${set}_${k}.webp`); t.flipY = false; t.anisotropy = 8; if (c) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const [map, normalMap, m] = await Promise.all([tex('a', true), tex('n'), tex('m')]);
+const mat = new THREE.MeshStandardMaterial({ map, normalMap, aoMap: m, roughnessMap: m, metalnessMap: m, roughness: 1, metalness: 1 });
+const vidro = new THREE.MeshStandardMaterial({ color: '#c8d4cc', roughness: 0.06, transparent: true, opacity: 0.25, side: 2, depthWrite: false });
+const ids = Object.keys(f.parts).filter((k) => !k.endsWith('.vidro') && (!uma || k === uma)), n = uma ? 1 : 6, L = uma ? 900 : 250;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(n * L, Math.ceil(ids.length / n) * L); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
+r.setScissorTest(true); r.shadowMap.enabled = true;
+const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture;
+ids.forEach((id, i) => {
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#6d7072'); sc.environment = env; sc.environmentIntensity = 0.6;
+  const g = new THREE.Group(); g.rotation.y = +(q.get('ry') ?? 0.6); sc.add(g);
+  for (const k of [id, id + '.vidro']) { const p = f.parts[k]; if (!p) continue; const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); o.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3)); o.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); o.setIndex(new THREE.BufferAttribute(p.idx, 1)); g.add(new THREE.Mesh(o, k === id ? mat : vidro)); }
+  const B = new THREE.Box3().setFromObject(g), c = B.getCenter(new THREE.Vector3()), R = B.getSize(new THREE.Vector3()).length() / 2;
+  const sun = new THREE.DirectionalLight('#fff3dd', 3); sun.position.copy(c).add(new THREE.Vector3(R * 2, R * 4, R * 3)); sun.target.position.copy(c); sc.add(sun, sun.target);
+  const cam = new THREE.PerspectiveCamera(28, 1, R / 50, R * 20); cam.position.copy(c).add(new THREE.Vector3(0, 0.45, 1).normalize().multiplyScalar(R * 4.1)); cam.lookAt(c);
+  const x = (i % n) * L, y = (Math.ceil(ids.length / n) - 1 - Math.floor(i / n)) * L; r.setViewport(x, y, L, L); r.setScissor(x, y, L, L); r.render(sc, cam);
+});
+document.title = 'pronto ' + ids.join(' ');
+</script>

@@ -1,5 +1,6 @@
 /** O que se apanha pelo caminho, com forma de coisa verdadeira: lata de primeiros socorros, caixas de cartuchos e balas, jerricã. */
 import * as THREE from 'three';
+import { pecaMesh } from '../models/pecas';
 import type { WorldPickupKind } from './pickups';
 
 type G = CanvasRenderingContext2D;
@@ -58,9 +59,19 @@ function jerrycan(): THREE.Object3D {
   const cap = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.04, 18), mat('tampa', { color: '#77746a', roughness: 0.4, metalness: 0.3 }))); cap.position.set(W / 2 - 0.045, H - 0.02, 0); cap.rotation.z = -0.85; o.add(cap);
   return o;
 }
+/** estojo aberto com as ampolas e as seringas que a missão pede; nulo sem modelos */
+export function insulinModel(): THREE.Object3D | null {
+  const box = pecaMesh('bolsa', 1.7);
+  if (!box) return null;
+  const o = new THREE.Group(); o.add(box);
+  for (const [id, x, y, z, ry, s, rz] of [['frasco', 0.2, 0, 0.06, 0.3, 0.75, 0], ['frasco', 0.255, 0, -0.01, 1, 0.75, 0], ['seringa', -0.01, 0.002, 0.2, 0.25, 1.35, 0], ['seringa', 0.04, 0.002, 0.25, -0.1, 1.35, 0]] as const) { const m = pecaMesh(id, s); if (m) { m.position.set(x, y, z); m.rotation.set(0, ry, rz); o.add(m); } }
+  return o;
+}
+/** o mesmo objeto nos níveis com anel no chão, à escala com que se veem de longe */
+export const looseModel = (kind: WorldPickupKind): THREE.Object3D | null => (kind === 'insulin' ? insulinModel() : kind === 'medkit' ? pecaMesh('socorros', 1.1) : kind === 'ammo_fuel' ? pecaMesh('jerrican', 1.25) : null);
 /** null quando a forma antiga já serve */
 export function findModel(kind: WorldPickupKind): THREE.Object3D | null {
-  return kind === 'medkit' ? medkit() : kind === 'ammo_shotgun' ? ammo('shell') : kind === 'ammo_pistol' ? ammo('pistol') : kind === 'ammo_rifle' ? ammo('rifle') : kind === 'ammo_fuel' ? jerrycan() : null;
+  return kind === 'medkit' ? medkit() : kind === 'ammo_shotgun' ? ammo('shell') : kind === 'ammo_pistol' ? ammo('pistol') : kind === 'ammo_rifle' ? ammo('rifle') : kind === 'ammo_fuel' ? pecaMesh('jerrican', 1.25) ?? jerrycan() : kind === 'insulin' ? insulinModel() : null;
 }
 let spark: THREE.SpriteMaterial | null = null;
 /** brilho breve que chama o olhar sem denunciar o jogo */

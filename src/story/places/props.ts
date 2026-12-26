@@ -5,11 +5,12 @@ import type { Place, V3 } from '../place';
 import { seeded } from '../place';
 import { propMesh, prop, type PropId } from '../../ue5/models/library';
 import { tramModel } from '../../baixa/environment.js';
+import { peca } from '../../ue5/models/pecas';
 import { weather } from '../../baixa/decay.js';
 
 export function crate(p: Place, x: number, y: number, z: number, s = 0.7, ry = 0, solid = true): void {
-  p.box('madeira', x, y, z, s, s, s, ry, '#b08a5c');
-  for (const k of [0, s - 0.07]) p.box('madeira', x, y + k, z, s + 0.05, 0.08, s + 0.05, ry, '#7d5c38');
+  if (peca('caixote')) p.pecas.add('caixote', [x, y, z, ry, s]);
+  else { p.box('madeira', x, y, z, s, s, s, ry, '#b08a5c'); for (const k of [0, s - 0.07]) p.box('madeira', x, y + k, z, s + 0.05, 0.08, s + 0.05, ry, '#7d5c38'); }
   if (solid) p.block(x, z, s, s, ry);
 }
 export function bags(p: Place, x: number, y: number, z: number, w: number, rows: number, ry = 0): void {

@@ -1,4 +1,5 @@
 /** Estação Baixa-Chiado: abóbada de azulejo branco, escadas que não acabam e saídas soldadas. */
+import { lay, stand } from './objetos';
 import * as THREE from 'three';
 import type { Mark } from '../core';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
@@ -61,6 +62,9 @@ export class Metro extends Place {
     const ADS = ['VERÃO EM LISBOA\nRooftops até às duas', 'SARDINHA DE LATA\nHá coisas que duram', 'NOVO PASSE\nVá mais longe por menos', 'FADO À QUINTA\nReserve a sua mesa'];
     ADS.forEach((t, i) => { this.box(this.paint('#1c2120', 0.4), -7.36, 0.8, 10 - i * 11.5, 0.12, 1.7, 2.6); this.sign(t, -7.28, 1.65, 10 - i * 11.5, 2.4, 1.5, Math.PI / 2, ['#b8894a', '#7a3a34', '#2e5f78', '#3a2c40'][i], '#f0e6cc', 0.28); });
     for (let i = 0; i < 4; i++) { const z = 4 - i * 11.5; this.solid('marmore', -6.7, 0, z, 0.6, 0.45, 2.2); }
+    stand(this, 'maquina', -6.95, 15.2, Math.PI / 2, 0.95, 0.8); stand(this, 'maquina', -6.95, -26.2, Math.PI / 2, 0.95, 0.8);
+    lay(this, ['mangueira', -7.38, 0.75, 12.9, Math.PI / 2], ['extintor', -7.25, 0, 12.2, Math.PI / 2], ['mangueira', -7.38, 0.75, -17.6, Math.PI / 2], ['quadro', -7.4, 1.3, -23.4, Math.PI / 2, 1.5], ['mala', -6.2, 0, 2.4, 1.3], ['mala', -5.8, 0.135, 1.9, 0.4, 1, 1.45], ['sacoPapel', -6.7, 0.45, 4.6, 1], ['cadeiraRodas', -5.6, 0, -11.8, 1.1], ['mascaras', -5.1, 0, -10.9, 1], ['ligadura', -5.3, 0, -12.7, 0], ['bolsa', -6.6, 0.45, -8, 0.4, 1.6], ['triciclo', -1.4, 0.27, -20, 0.7, 1, 1.45], ['mala', -6.4, 0, -19.4, 1.8]);
+    lay(this, ['extintor', -7.15, TOP, 39.3, Math.PI / 2], ['mala', 0.6, TOP, 45.6, -2], ['sacoPapel', 0.2, TOP + 0.085, 45, 1, 1, 1.5], ['cone', -5.2, TOP, 38.9, 0], ['cone', -6.4, TOP + 0.17, 39.4, 1, 1, 1.5], ['mascaras', -2.4, TOP, 43.8, 1]);
     this.sign('BAIXA-CHIADO', -7.25, 2.95, 4.2, 3.4, 0.5, Math.PI / 2, '#f0efe6', '#1b2220', 0.35);
     this.sign('SAÍDA  CHIADO  ↑', -3, 3.7, -33.9, 3.6, 0.5, 0, '#14181a', '#f0d060', 0.5); this.sign('SAÍDA  BAIXA  ↑', -3, 3.9, 20.7, 3.6, 0.5, Math.PI, '#14181a', '#f0d060', 0.5);
     // saída do Chiado soldada

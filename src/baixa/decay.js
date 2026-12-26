@@ -248,7 +248,7 @@ export function placeVehicles(data, clear, avoid) {
   return { vehicles: out, segs };
 }
 
-export function buildDecay(scene, { H, nav, walls, vehicles, soft, bounds }) {
+export function buildDecay(scene, { H, nav, walls, vehicles, soft, bounds, ocupado = (_x, _z) => false }) {
   const R = rng(77), leaf = leafTexture(), sm = !soft;
   // veículos
   const pal = ['#5f6f78', '#7d2f28', '#c9c4b4', '#30383c', '#40586a', '#8b8d86', '#3f5141', '#b39a5e'];
@@ -272,7 +272,7 @@ export function buildDecay(scene, { H, nav, walls, vehicles, soft, bounds }) {
       const hang = h < .22, top = hang ? 11 + R() * 4 : 3 + R() * R() * 13, wid = 1 + R() * 2.4, n = Math.round((hang ? 5 : top) * wid * 1.15);
       for (let i = 0; i < n; i++) { const v = R(), y = hang ? top - v * 5 : v * top, spread = wid * (hang ? 1 : 1.15 - v * .75), u = c + (R() + R() - 1) * spread; if (u < .2 || u > l - .2) continue; const x = s[0] + dx * u + nx * (.1 + R() * .16), z = s[1] + dz * u + nz * (.1 + R() * .16); ivy.push([x, H(x, z) + y + .3, z, ry + (R() - .5) * .7, (R() - .5) * .5, .85 + R() * .65]); }
     }
-    for (let u = .4; u < l; u += .55 + R() * 1.3) if (R() < .62) { const o = .15 + R() * R() * 1.2, x = s[0] + dx * u + nx * o, z = s[1] + dz * u + nz * o; weeds.push([x, H(x, z), z, R() * 6, .45 + R() * .65]); }
+    for (let u = .4; u < l; u += .55 + R() * 1.3) if (R() < .62) { const o = .15 + R() * R() * 1.2, x = s[0] + dx * u + nx * o, z = s[1] + dz * u + nz * o, a = R() * 6, k = .45 + R() * .65; if (!ocupado(x, z)) weeds.push([x, H(x, z), z, a, k]); }
     for (let u = 0; u < l; u += 2.2) if (R() < .6) { const o = .4 + R() * 5, x = s[0] + dx * u + nx * o, z = s[1] + dz * u + nz * o; if (nav.reachable(x, z)) trash.push([x, H(x, z) + .055, z, R() * 6, .5 + R(), Math.floor(R() * 5)]); }
     // cabos caídos entre fachadas opostas
     if (l > 7 && hash(w * 17) < .3) { const x = mx + nx * .2, z = mz + nz * .2, d = nav.ray(x, z, nx, nz, 19); if (d > 6 && d < 18.5) cables.push([x, z, nx, nz, d, 6.5 + hash(w) * 4, .5 + hash(w + 5) * 1.6]); }

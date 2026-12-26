@@ -1,4 +1,5 @@
 /** Dois prédios pombalinos atravessados por dentro: a gaiola de madeira vê-se onde o estuque caiu. */
+import { have, lay } from './objetos';
 import { cabinet, chair, table } from './moveis';
 import * as THREE from 'three';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
@@ -75,12 +76,15 @@ export class Pombalino extends Place {
     for (let i = 0; i < 4; i++) this.cyl(china, -4.6, 0.95, 5.5 + i * 0.33, 0.035, 0.08, null, 16, 0.045);
     { const R = seeded(8); for (let i = 0; i < 9; i++) this.add(china, new THREE.CircleGeometry(0.03 + R() * 0.05, 3, R() * 6).rotateX(-Math.PI / 2 + (R() - 0.5) * 0.5).translate(-4 + R() * 0.5, 0.02 + R() * 0.01, 6 + (R() - 0.5) * 0.7)); }
     // malas da fuga que não chegou a sair, casacos no cabide
+    lay(this, ['mala', 3.75, 0, 11.5, -1.2], ['mala', 4.3, 0.62, 11.35, -1.7, 1, 0.1], ['cesto', 4.5, 0, 9.35, 0.4], ['moldura', -4.86, 1.55, 11.2, Math.PI / 2, 1.5], ['moldura', -4.86, 1.7, 12.1, Math.PI / 2, 1.15], ['relogioParede', -4.8, 1.75, -1.7, Math.PI / 2], ['telefone', 4.8, 1.35, 12.9, -Math.PI / 2]);
+    lay(this, ['jarro', -4.55, 0.95, 6.55, 1], ['chaleira', -4.55, 0.95, 6.2, 0.7], ['livroAberto', -4.35, 0.92, 10.9, 1.4], ['candeeiroMesa', -4.4, 0.92, 10.2, 0.4], ['caderno', -4.3, 0.92, 10.55, 1.8], ['banco', -3.4, 0, 10.5, 0.5]);
+    lay(this, ['guitarra', -4.62, 0.05, 0.72 - 2.55, Math.PI / 2, 1, -0.2], ['castical', 4.2, UP + 0, -13.7, 0], ['ripas', 4.35, UP, -12.4, 0.2], ['garrafeira', 4.3, UP, -13.1, 0.5], ['livroA', -4.3, UP + 0.6, -12.95, 0.4], ['livroB', -4.3, UP + 0.65, -12.95, 1], ['caneca', -4.05, UP + 0.6, -11.9, 2], ['pano', -2.6, UP, -11.1, 0.5], ['panela', -4.5, UP, -15.2, 0.3], ['candeeiroMesa', -4.6, UP, -16.2, 0], ['livroAberto', -2.9, UP + 0.51, -17.6, 2], ['moldura', -4.86, UP + 1.5, -21.4, Math.PI / 2, 1.4], ['cesto', 4.4, UP, -21.4, 1]);
     for (const [x, z, w, h, d, r, c] of [[4.35, 11.6, 0.72, 0.46, 0.2, 1.5, '#5d3c22'], [4.3, 11.15, 0.58, 0.38, 0.18, 1.72, '#2f3b36'], [4.28, 11.35, 0.5, 0.16, 0.36, 0.3, '#6e5a3a']] as const) { const y = h < 0.2 ? 0.46 : 0; this.box(this.paint(c, 0.75), x, y, z, w, h, d, r); for (const e of [-0.32, 0.32]) this.box(this.paint('#2a1c10', 0.6), x + Math.cos(r) * e * w, y - 0.002, z - Math.sin(r) * e * w, 0.035, h + 0.006, d + 0.008, r); this.box(brass, x, y + h, z, 0.14, 0.03, 0.025, r); }
     this.block(4.35, 11.35, 0.5, 0.9);
     this.box('madeira', 4.84, 1.68, 10.2, 0.03, 0.1, 1.1, 0, '#5a3e27'); for (let i = 0; i < 4; i++) { const z = 9.8 + i * 0.27; this.bar(brass, [4.82, 1.72, z], [4.72, 1.76, z], 0.01); if (i !== 2) this.add(this.paint(['#4b555a', '#7a5f43', '', '#5c684c'][i], 0.95), coat(i).translate(4.73, 0, z)); }
     // sala de passagem: canapé, mesinha com rádio, livros
     this.solid(this.paint('#4c5a4c', 0.95), -4.42, 0.12, -0.6, 0.82, 0.32, 1.7); this.box(this.paint('#46544a', 0.95), -4.74, 0.3, -0.6, 0.2, 0.62, 1.7); for (const e of [-0.85, 0.85]) this.box(this.paint('#46544a', 0.95), -4.42, 0.12, -0.6 + e, 0.8, 0.5, 0.14); for (const e of [-0.4, 0.4]) this.add(this.paint('#566356', 0.95), new THREE.SphereGeometry(0.4, 18, 10).scale(0.9, 0.2, 0.98).translate(-4.36, 0.46, -0.6 + e));
-    table(this, -4.45, 0, 1.0, 0.5, 0.55, 0.5, 0, '#6b4a2e'); this.box(this.paint('#4d2f1a', 0.45), -4.45, 0.55, 1, 0.26, 0.22, 0.38, 0.1); this.cyl(brass, -4.31, 0.62, 1.1, 0.03, 0.02);
+    table(this, -4.45, 0, 1.0, 0.5, 0.55, 0.5, 0, '#6b4a2e'); if (have('telefonia')) lay(this, ['telefonia', -4.45, 0.55, 1, Math.PI / 2 + 0.1]); else { this.box(this.paint('#4d2f1a', 0.45), -4.45, 0.55, 1, 0.26, 0.22, 0.38, 0.1); this.cyl(brass, -4.31, 0.62, 1.1, 0.03, 0.02); }
     { const R = seeded(15); for (const [x, z, n] of [[-4.6, 1.7, 7], [4.55, 1.2, 9], [-4.6, 8.4, 6]]) for (let i = 0; i < n; i++) this.box(this.paint(['#5a2a22', '#2e3f4a', '#6d6243', '#39442f', '#7c7460'][Math.floor(R() * 5)], 0.85), x + (R() - 0.5) * 0.05, i * 0.036, z + (R() - 0.5) * 0.05, 0.17, 0.034, 0.24, (R() - 0.5) * 0.7); }
   }
   /** gaiola: prumos, travessas e cruz de Santo André, coberta por estuque que se parte */
@@ -115,8 +119,12 @@ export class Pombalino extends Place {
     table(this, 1.4, 0, 6, 1.7, 0.76, 1.1, 0.05, '#7d5836');
     this.box('pano', 1.4, 0.76, 6, 1.5, 0.015, 1, 0.05, '#d8d3c0');
     const china = this.paint('#e4e0d4', 0.25);
-    for (const [a, b] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) { this.cyl(china, 1.4 + a, 0.78, 6 + b, 0.13, 0.015, null, 18, 0.15); this.cyl(china, 1.4 + a * 0.55, 0.78, 6 + b * 0.6, 0.035, 0.12, null, 10); }
-    this.cyl('latao', 1.4, 0.78, 6, 0.09, 0.16, null, 14);
+    if (have('prato')) {
+      // jantar interrompido: a mesa ficou como estava
+      for (const [a, b, r] of [[-0.5, -0.3, 0], [0.5, -0.3, 0.2], [-0.5, 0.3, 3], [0.5, 0.3, 3.3]]) lay(this, ['prato', 1.4 + a, 0.776, 6 + b, r, 1.35], ['chavena', 1.4 + a * 0.62, 0.776, 6 + b * 0.75, r + a * 4]);
+      lay(this, ['jarro', 1.2, 0.776, 5.98, 0.6], ['pao', 1.52, 0.776, 6.13, 0.7], ['vinho', 1.05, 0.776, 6.16], ['castical', 1.78, 0.776, 6, 1], ['laranjas', 1.42, 0, 7.75, 0.2], ['palmier', 1.86, 0.79, 6.32, 0.4], ['chaves', 0.76, 0.776, 6.3, 0.8]);
+    } else for (const [a, b] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) { this.cyl(china, 1.4 + a, 0.78, 6 + b, 0.13, 0.015, null, 18, 0.15); this.cyl(china, 1.4 + a * 0.55, 0.78, 6 + b * 0.6, 0.035, 0.12, null, 10); }
+    if (!have('prato')) this.cyl('latao', 1.4, 0.78, 6, 0.09, 0.16, null, 14);
     chair(this, 0.2, 0, 6, Math.PI / 2 - 0.1); chair(this, 2.62, 0, 6.2, -Math.PI / 2 + 0.2); chair(this, 1.1, 0, 7.15, Math.PI + 0.25); chair(this, 1.9, 0, 4.5, 0.6, '#6d4a2e', true);
     this.lived();
     // televisão sem emissão

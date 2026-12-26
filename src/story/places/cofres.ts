@@ -1,5 +1,6 @@
 /** Cofres da Rua do Ouro, um banco inventado: portinholas numeradas, mármore, latão e a porta redonda. */
-import { desk } from './moveis';
+import { lay, stand } from './objetos';
+import { desk, chair } from './moveis';
 import * as THREE from 'three';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
@@ -80,6 +81,7 @@ export class Cofres extends Place {
     for (const s of [-1, 1]) { boxes(this, s * 8.6, 4.8, 0.7, 18, 60 + s); this.solid('marmore', s * 5.4, 0, -10, 0.9, 3.4, 0.9); this.solid('marmore', s * 5.4, 0, -5.4, 0.9, 3.4, 0.9); }
     // cubículo do notário, com candeeiro
     desk(this, -7, 0, -8, 2, 0.78, 1, Math.PI / 2, '#6a4527'); this.box(this.glow('#2f7a4a', 0.8), -7, 1.1, -8, 0.34, 0.12, 0.2); this.cyl('latao', -7, 0.78, -8, 0.03, 0.34);
+    lay(this, ['telefone', -8.9, 1.5, -6.4, Math.PI / 2], ['caderno', -6.75, 0.78, -7.6, 1.6], ['livroA', -7.2, 0.78, -8.7, 0.2], ['livroB', -7.19, 0.82, -8.7, 0.5], ['livroAberto', -6.8, 0.78, -8.35, 1.7], ['chaves', -6.6, 0.78, -7.25, 0.4], ['quadro', 8.4, 1.4, -12.6, -Math.PI / 2, 1.6], ['relogioParede', -8.92, 1.9, -9.6, Math.PI / 2]); stand(this, 'extintor', 8.4, -11.4, -Math.PI / 2, 0.3, 0.25); chair(this, -5.95, 0, -8, -Math.PI / 2 + 0.3);
     this.lamp(-6.6, 1.35, -8, '#ffd08a', 7, 8); this.lamp(0, 3, 4.8, '#ffe0b0', 9, 12); this.lamp(6, 2.9, 11, '#ffe0b0', 5, 9);
     const hot = this.lamp(0, 1.7, DOOR + 1, '#ff9a4a', 14, 9);
     this.clock(0, 3.02, DOOR + 0.3, 0, 0.27); wreck(this, -8.98 + 0.02, 1.9, -11.4, Math.PI / 2, 3, 2);

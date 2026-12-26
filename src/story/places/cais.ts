@@ -1,4 +1,5 @@
 /** Cais das Colunas em baixa-mar: degraus de lioz com limos, os dois pilares e a barreira da quarentena. */
+import { ground, heap, stand } from './objetos';
 import * as THREE from 'three';
 import { city, nightSky, rain } from '../city';
 import { shore } from './mare';
@@ -75,7 +76,7 @@ export class Cais extends Place {
     put(this, 'ramos', 'r1', -4.6, LAND, -3.2, 0.7, 1.4); put(this, 'ramos', 'r2', 5.4, LAND, -1.4, 2.4, 1.3);
     // o elétrico no lugar onde vai estar na praça
     tram(this, 17.2, LAND + 0.5, -128, 0.7 + Math.PI, false);
-    crate(this, -7.6, LAND, -3.4, 0.8, 0.5);
+    crate(this, -7.6, LAND, -3.4, 0.8, 0.5); ground(this, ['pneu', -7.3, 0.127, -2.3, 0.4, 1, Math.PI / 2], ['pneu', 7.1, 0, -6.2, 1.2, 1, -0.25], ['jerrican', -6.7, 0, -3.3, 1], ['cone', 3.2, 0, -8.4, 0], ['cone', -3.6, 0.17, -7.6, 1, 1, 1.5], ['mala', 5.2, 0.135, -4.4, 2, 1, 1.45], ['sacoPapel', 4.7, 0.085, -3.6, 1, 1, 1.5], ['triciclo', -4.2, 0.27, -9.6, 1, 1, 1.45]); stand(this, 'barreira', -10.6, -8.2, 0.4, 1.85, 0.5); stand(this, 'barreira', 10.4, -8.6, -0.3, 1.85, 0.5); heap(this, 12.6, -8.6, 0.1, 6, false);
     this.solid('madeira', 11, LAND, -4, 2.2, 0.45, 0.5, 1.2, '#8d6a42');
     this.tape([-7, LAND + 1, 3.8], [7, LAND + 1.1, 3.8]); this.tape([-8.6, LAND + 1, 4], [-12, LAND + 1.2, -8]);
     for (const x of [-7, 7]) this.cyl('ferro', x, LAND, 3.8, 0.05, 1.2, '#c9a21c');

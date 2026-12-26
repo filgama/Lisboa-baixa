@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { cap, lobe, shelf, veins } from './places/fungo';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mirrorWater } from '../ue5/render/water';
+import { Spread } from '../ue5/models/pecas';
 import { BUMP_GLSL, CAUSTIC_GLSL, clock } from '../ue5/render/shade';
 import { CityNav, type Seg } from '../game/cityNav';
 import type { EnemyArchetype, MissionInfo, WeaponId } from '../game/gameRules';
@@ -108,6 +109,8 @@ export abstract class Place implements Level {
   readonly root = new THREE.Group();
   /** o que fica fixo e o que anda: a cabina do elevador está parada e é a cidade que desce */
   readonly world = new THREE.Group();
+  /** objetos parados do SimReady */
+  readonly pecas: Spread;
   abstract spawn: Spot & { yaw: number };
   line: Line = 'agua';
   hero: Hero = 'tomas';
@@ -195,6 +198,7 @@ export abstract class Place implements Level {
     this.hero = p.hero;
     this.minute = minutes(p.hour);
     this.root.add(this.world);
+    this.pecas = new Spread(this.world, ctx.soft);
     this.objectiveBeacon = ctx.beacon(this.root);
     this.spawnPickup = ctx.spawnPickup(this);
   }
@@ -210,6 +214,7 @@ export abstract class Place implements Level {
   /** fecha a construção: junta a geometria e calcula os caminhos */
   finish(): this {
     this.flush();
+    this.pecas.build();
     this.rebuild();
     this.planes.forEach((o) => { o.position.y = this.water; });
     this.tideU.value.set(this.tideLine, this.water);
@@ -632,6 +637,7 @@ export abstract class Place implements Level {
       this.flash = Math.max(0, f - dt * (soft ? 0.8 : 2.4));
     }
     if ((this.pathT -= dt) <= 0) { this.pathT = 0.35; this.nav.retarget(v.player.x, v.player.z); }
+    this.pecas.update(v.player.x, v.player.z);
     for (const f of this.ticks) f(dt, time, v);
     for (const n of this.npcs) n.update(dt, time, (x, z) => this.floor(x, z));
     this.run(dt);
