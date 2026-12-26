@@ -1,7 +1,8 @@
 /** Telhados da Baixa: águas de telha, paredes corta-fogo e tábuas entre prédios, com a rua lá em baixo. */
 import * as THREE from 'three';
 import { braziers } from './lume';
-import { nightSky, rain } from '../city';
+import { nightSky, quarter, rain, type Box } from '../city';
+import { ridge, tiles } from './telha';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { crate } from './props';
@@ -23,16 +24,17 @@ export class Telhados extends Place {
     this.view = { arm: 2.3, height: 1.68, shoulder: 0.6, fov: 60, ceiling: 9 };
     for (const [i, [x, z, w, d, y]] of ROOFS.entries()) {
       // caleira de lajes a meio, águas de telha dos dois lados
-      this.box('fachada', x, STREET, z, w, y - STREET - 0.25, d, 0, ['#c9b27a', '#b8c0a8', '#c8a084'][i]);
       this.box('betao', x, y - 0.25, z, w + 0.5, 0.25, d + 0.4, 0, '#8a8478');
       this.roofKit(x, y, z, w, d, i);
       for (const s of [-1, 1]) {
-        const g = new THREE.PlaneGeometry(3.7, d, 1, 1).rotateX(-Math.PI / 2).rotateZ(-s * 0.36).translate(x + s * (w / 2 - 1.55), y + 0.64, z); this.add('telha', g, ROOF);
+        // água de telha até à cimalha, com murete e cumeeira do lado do terraço
+        const top = w / 2 - 3.25; tiles(this, x + s * top, y + 1.26, z, s > 0 ? 0 : Math.PI, 0.36, 3.86, d, i * 5 + s + 9); ridge(this, x + s * top, y + 1.28, z, Math.PI / 2, d, i + 3);
+        this.box('estuque', x + s * (top + 0.06), y, z, 0.16, 1.26, d, 0, '#a59a80'); this.box('lioz', x + s * (top + 0.03), y, z, 0.24, 0.12, d, 0, '#8d8776');
         this.seg(x + s * (w / 2 - 3.2), z - d / 2, x + s * (w / 2 - 3.2), z + d / 2);
       }
       // mansarda e chaminés
       const s = i % 2 ? 1 : -1, mx = x + s * (w / 2 - 1.8);
-      this.box('estuque', mx, y, z + 2, 1.9, 2.1, 1.8, 0, '#b3a88e', undefined, [y, y + 2.1]); this.box('telha', mx, y + 2.1, z + 2, 2.3, 0.14, 2.2, 0, ROOF); sash(this, mx - s * 0.955, y + 0.55, z + 2, -s * Math.PI / 2, 0.85, 1.15, { board: i === 1 ? 2 : 0 });
+      this.box('estuque', mx, y, z + 2, 1.9, 2.1, 1.8, 0, '#b3a88e', undefined, [y, y + 2.1]); for (const q of [-1, 1]) tiles(this, mx, y + 2.72, z + 2, q > 0 ? 0 : Math.PI, 0.5, 1.4, 2.3, i * 3 + q + 20, 0); ridge(this, mx, y + 2.74, z + 2, Math.PI / 2, 2.3, i); { const e = new THREE.Shape(); e.moveTo(-0.95, 0); e.lineTo(0.95, 0); e.lineTo(0, 0.55); this.add('estuque', new THREE.ExtrudeGeometry(e, { depth: 1.8, bevelEnabled: false }).translate(mx, y + 2.1, z + 1.1), '#b3a88e'); } sash(this, mx - s * 0.955, y + 0.55, z + 2, -s * Math.PI / 2, 0.85, 1.15, { board: i === 1 ? 2 : 0 });
       for (const k of [-3.6, -4.6]) { this.box('estuque', mx, y + 0.4, z + k, 0.6, 2.3, 0.5, 0, '#a89d84', undefined, [y, y + 2.7]); this.box('lioz', mx, y + 2.62, z + k, 0.72, 0.09, 0.62, 0, '#8d8776'); this.cyl('tijolo', mx, y + 2.7, z + k, 0.13, 0.35, null, 10); }
       // antena e depósito
       this.bar('ferro', [x - s * (w / 2 - 1.6), y + 0.6, z - 3], [x - s * (w / 2 - 1.6), y + 4.2, z - 3], 0.025, '#aab0ac'); for (let k = 0; k < 6; k++) this.bar('ferro', [x - s * (w / 2 - 1.6) - 0.7 + k * 0.08, y + 4 - k * 0.12, z - 3], [x - s * (w / 2 - 1.6) + 0.7 - k * 0.08, y + 4 - k * 0.12, z - 3], 0.012, '#aab0ac');
@@ -46,7 +48,7 @@ export class Telhados extends Place {
     linen(this, [-4.4, 2.35, -4.6], [2.9, 2.2, -5.2], [[0.1, 1.05, 1.35, '#8f8d80'], [0.29, 0.62, 0.8, '#566c74'], [0.45, 1.25, 1.5, '#a39d8a'], [0.68, 0.5, 0.95, '#6d3f31'], [0.86, 0.9, 1.2, '#7d7f74']]);
     for (const [x, z] of [[-4.4, -4.6], [2.9, -5.2]]) this.bar('ferro', [x, 0, z], [x, 2.5, z], 0.03, '#7c807a');
     this.gate('roupa', null);
-    this.solid('madeira', 1.4, 0.7, -14.4, 1, 1.3, 0.9, 0, '#8f9a88'); this.box('telha', 1.4, 2, -14.4, 1.3, 0.1, 1.2);
+    this.solid('madeira', 1.4, 0.7, -14.4, 1, 1.3, 0.9, 0, '#8f9a88'); for (const q of [-1, 1]) tiles(this, 1.4, 2.3, -14.4, q > 0 ? 0 : Math.PI, 0.42, 0.78, 1.2, q + 60, 0);
     for (const k of [0, 1]) { const g = new THREE.BoxGeometry(1.5, 0.05, 1).rotateX(-0.5).translate(-4.4, 1.9, -14 - k * 1.3); this.add(this.paint('#121c30', 0.12, 0.4), g); }
     // lume de quem subiu para fugir à água: abrigo de lona, caldeiro, garrafões, cadeira
     braziers(this, [[1.2, 0, -5.9], [3.3, 0.7, -19.2], [-3.4, 0, -36.6]], 40, 15);
@@ -96,22 +98,21 @@ export class Telhados extends Place {
   }
   /** rua em baixo e telhados até ao castelo e ao rio */
   private town(): void {
-    const R = seeded(21), tint = ['#c9b27a', '#b8c0a8', '#c8a084', '#bfb8a0', '#a8b4b8'];
-    this.box('calcada', 0, STREET - 0.3, -50, 12, 0.3, 190);
+    const R = seeded(21), near: Box[] = [], far: Box[] = [], tint = (): [number, number, number] => { const k = 0.8 + R() * 0.35; return [165 * k, 98 * k, 72 * k]; };
+    const up = (h: number): number[] => { const g = 4.2; return [g, (h - g) * 0.37, (h - g) * 0.33, (h - g) * 0.3]; };
+    this.box('calcada', 0, STREET - 0.3, -50, 12.4, 0.3, 190);
     this.box(this.paint('#1b1f1e', 0.35), 0, STREET - 0.02, -90, 7, 0.05, 110);
-    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) {
-      const z = -46 - i * 15.4, h = 13.4 + R() * 3.4, x = s * (6.2 + 7);
-      this.box('fachada', x, STREET, z, 14, h, 15, 0, tint[Math.floor(R() * 5)]);
-      for (const q of [-1, 1]) this.add('telha', new THREE.PlaneGeometry(7.8, 15.2).rotateX(-Math.PI / 2).rotateZ(-q * 0.42).translate(x + q * 3.6, STREET + h + 1.5, z), ROOF);
-    }
-    // malha pombalina: quarteirões iguais, ruas direitas, mais escuros ao longe
+    for (const s of [-1, 1]) for (let i = 0; i < 118; i++) this.box('lioz', s * 3.56, STREET - 0.05, -146 + i * 0.94, 0.24, 0.13, 0.92, 0, '#98907e');
+    // as três casas por onde se anda: o telhado delas é o chão do capítulo
+    for (const [x, z, w, d, y] of ROOFS) near.push({ x, z, w, d, y: STREET, floors: up(y - STREET - 0.25), bare: true });
+    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) near.push({ x: s * 13.2, z: -46 - i * 15.4, w: 14, d: 15.4, y: STREET, floors: up(13.4 + R() * 3), roof: tint() });
+    // malha pombalina: quarteirões iguais, ruas direitas; ao longe só as paredes
     this.box(this.paint('#101614', 0.6), 0, STREET - 0.4, 0, 460, 0.3, 420);
     for (let i = -8; i <= 8; i++) for (let k = -11; k <= 9; k++) {
-      const x = i * 25, z = k * 17 + 8, h = 12.5 + R() * 3.4; if (Math.abs(x) < 30 && (i === 0 || z < -36)) continue; if (z > 150) continue;
-      this.box('fachada', x, STREET, z, 17, h, 16.4, 0, tint[Math.floor(R() * 5)]);
-      for (const q of [-1, 1]) this.add('telha', new THREE.PlaneGeometry(9.6, 16.6).rotateX(-Math.PI / 2).rotateZ(-q * 0.42).translate(x + q * 4.3, STREET + h + 1.7, z), ROOF);
-      for (const q of [-1, 1]) this.box('estuque', x, STREET + h - 0.4, z + q * 8, 9, 2.6, 0.3, 0, '#8d8570');
+      const x = i * 25, z = k * 17 + 8, h = 12.5 + R() * 3.4; if ((Math.abs(x) < 30 && (i === 0 || z < -36)) || z > 150) continue;
+      (Math.abs(i) <= 3 && Math.abs(z + 25) < 75 ? near : far).push({ x, z, w: 17, d: 17, y: STREET, floors: up(h), roof: tint() });
     }
+    quarter(this, near, far, 45);
     // castelo, a nascente; o Tejo, a sul, acima da rua
     const hill = this.paint('#141c18', 1);
     this.add(hill, new THREE.SphereGeometry(95, 24, 12, 0, 6.3, 0, 1.2).scale(1, 0.5, 1).translate(230, STREET - 6, -60));

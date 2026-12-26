@@ -21,7 +21,21 @@ export function makeGround(G) {
 const EXT = 1360, X0 = -720, Z0 = -720;      // área coberta pelas máscaras
 const poly = (g, p, sc) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo']((p[i] - X0) * sc, (p[i + 1] - Z0) * sc); };
 
+/** a faixa de rodagem nunca encosta às casas: onde a rua é estreita sobra sempre passeio dos dois lados. Muda `data.roads` uma vez só */
+export function fitRoads(data) {
+  if (data.fitted) return; data.fitted = true;
+  const segs = []; for (const b of data.buildings) for (let i = 0, q = b.p; i < q.length; i += 2) segs.push([q[i], q[i + 1], q[(i + 2) % q.length], q[(i + 3) % q.length]]);
+  for (const r of data.roads) if (/footway|steps|path/.test(r.k)) r.w = 0;  // são passeio, não estrada
+  for (const r of data.roads) if (r.w > 4) {
+    const xs = r.p.filter((_, i) => !(i & 1)), zs = r.p.filter((_, i) => i & 1), x0 = Math.min(...xs) - 12, x1 = Math.max(...xs) + 12, z0 = Math.min(...zs) - 12, z1 = Math.max(...zs) + 12, close = segs.filter(s => Math.max(s[0], s[2]) > x0 && Math.min(s[0], s[2]) < x1 && Math.max(s[1], s[3]) > z0 && Math.min(s[1], s[3]) < z1);
+    const gaps = []; for (let i = 0; i < r.p.length - 2; i += 2) { const [ax, az, bx, bz] = r.p.slice(i, i + 4), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 6));
+      for (let k = 0; k < n; k++) { const x = ax + (bx - ax) * (k + .5) / n, z = az + (bz - az) * (k + .5) / n; let d = 1e9; for (const [px, pz, qx, qz] of close) { const ex = qx - px, ez = qz - pz, t = Math.min(1, Math.max(0, ((x - px) * ex + (z - pz) * ez) / (ex * ex + ez * ez || 1))); d = Math.min(d, Math.hypot(px + ex * t - x, pz + ez * t - z)); } gaps.push(d); } }
+    gaps.sort((a, b) => a - b); const g = gaps[Math.floor(gaps.length * .2)] ?? 9; r.w = Math.max(3.4, Math.min(r.w, (g - 1.55) * 2));
+  }
+}
+
 function masks(data) {
+  fitRoads(data);
   const N = Math.min(4096, 4096), s = N / EXT, [c, g] = canvas(N), [d, k] = canvas(2048), t = 2048 / EXT;
   g.fillStyle = '#00f'; g.fillRect(0, 0, N, N);                     // R asfalto, G relva, B água
   g.fillStyle = '#000'; poly(g, data.land, s); g.fill();

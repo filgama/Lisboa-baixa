@@ -4,7 +4,7 @@ import { rng } from '../baixa/util.js';
 import { drawn } from './textures';
 import type { Seg } from '../game/cityNav';
 import { buildCity } from '../baixa/facades.js';
-import { buildGround, buildSky, makeGround } from '../baixa/environment.js';
+import { buildGround, fitRoads, buildSky, makeGround } from '../baixa/environment.js';
 import { statue } from '../ue5/models/library';
 import { buildLandmarks } from '../baixa/landmarks.js';
 import { buildRain, weather } from '../baixa/decay.js';
@@ -46,10 +46,21 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
   if (o.ground !== false) segs.push(...kerbs(p, data, H, group, local, r));
   return { floor: (x, z) => H(...world(x, z)), segs, group, mats, local };
 }
+export interface Box { x: number; z: number; w: number; d: number; y: number; floors: number[]; bare?: boolean; roof?: [number, number, number]; /** lados com janelas: norte, este, sul, oeste */ open?: [number, number, number, number] }
+/** um bairro inventado, com as mesmas casas da cidade verdadeira; `far` só leva paredes simples */
+export function quarter(p: Place, near: Box[], far: Box[], reach = 60): void {
+  if (typeof document === 'undefined') return;
+  const make = (b: Box, id: number): any => { const [x0, x1, z0, z1] = [b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2], q = [x0, z0, x1, z0, x1, z1, x0, z1], s = b.open ?? [0, 0, 0, 0]; return { id: id * 131 + 7, core: 1, p: q, y: b.y, f: b.floors, bare: b.bare, r: b.roof ?? [150, 92, 70], w: [0, 1, 2, 3].map((i) => [q[i * 2], q[i * 2 + 1], q[(i * 2 + 2) % 8], q[(i * 2 + 3) % 8], s[i]]) }; };
+  const c = buildCity({ buildings: near.map(make), shops: [] } as any, p.world as any), done = new Set<THREE.Object3D>();
+  p.world.children.forEach((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !done.has(o)) weather(o as any); });
+  skyline(far.map((b, i) => make(b, i + 900)), p.world);
+  let last = 0; p.tick((_, t, v) => { if (last && t - last < 0.4) return; last = t; c.update(v.player.x, v.player.z, p.ctx.soft ? 26 : reach); });
+}
 /** a beira do passeio: lancil de lioz em pedras soltas umas das outras e pilaretes de ferro. Devolve os obstáculos */
 function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: THREE.Group, local: (x: number, z: number) => [number, number], r: number): Seg[] {
   const out: Seg[] = [], stones: THREE.Matrix4[] = [], posts: THREE.Matrix4[] = [], o = new THREE.Object3D(), R = rng(41), lines: Array<[number, number, number, number, number]> = [];
-  for (const q of data.roads) if (q.w > 2.4) for (let i = 0; i < q.p.length - 2; i += 2) lines.push([q.p[i], q.p[i + 1], q.p[i + 2], q.p[i + 3], q.w / 2]);
+  fitRoads(data);
+  for (const q of data.roads) if (q.w > 2.4 && q.k !== 'service') for (let i = 0; i < q.p.length - 2; i += 2) lines.push([q.p[i], q.p[i + 1], q.p[i + 2], q.p[i + 3], q.w / 2]);
   const inRoad = (x: number, z: number, but: number) => lines.some(([a, b, c, d, w], n) => { if (n === but) return false; const dx = c - a, dz = d - b, k = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * k, z - b - dz * k) < w - 0.05; });
   const inWall = (x: number, z: number) => { let c = false; for (const b of data.buildings) { const q = b.p; if (Math.abs(q[0] - x) > 120 || Math.abs(q[1] - z) > 120) continue; let k = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) k = !k; if (k) { c = true; break; } } return c; };
   lines.forEach(([ax, az, bx, bz, w], n) => {
@@ -70,7 +81,7 @@ function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: 
   const slab = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.13, -0.1], [0.13, -0.1], [0.13, 0.04], [0.105, 0.065], [-0.105, 0.065], [-0.13, 0.04]].map((q) => new THREE.Vector2(q[0], q[1]))), { depth: 0.996, bevelEnabled: false }).translate(0, 0, -0.498).rotateY(Math.PI / 2);
   const post = new THREE.LatheGeometry([[0.085, 0], [0.09, 0.05], [0.075, 0.09], [0.06, 0.13], [0.052, 0.2], [0.046, 0.62], [0.056, 0.64], [0.06, 0.67], [0.05, 0.7], [0.042, 0.73], [0.06, 0.78], [0.066, 0.83], [0.055, 0.88], [0.025, 0.915], [0, 0.92]].map((q) => new THREE.Vector2(q[0], q[1])), 10);
   // por quarteirões, para que só se desenhe o que se vê
-  for (const [geo, mat, list, cast] of [[slab, new THREE.MeshStandardMaterial({ color: '#b9b09c', roughness: 0.62 }), stones, false], [post, new THREE.MeshStandardMaterial({ color: '#1f2826', roughness: 0.5, metalness: 0.5 }), posts, true]] as const) {
+  for (const [geo, mat, list, cast] of [[slab, new THREE.MeshStandardMaterial({ color: '#8d8573', roughness: 0.62 }), stones, false], [post, new THREE.MeshStandardMaterial({ color: '#1f2826', roughness: 0.5, metalness: 0.5 }), posts, true]] as const) {
     const cells = new Map<string, THREE.Matrix4[]>(); for (const m of list) { const k = `${Math.floor(m.elements[12] / 45)},${Math.floor(m.elements[14] / 45)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(m); }
     for (const q of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, q.length); q.forEach((v, i) => m.setMatrixAt(i, v)); m.receiveShadow = true; m.castShadow = cast; m.computeBoundingSphere(); group.add(m); }
   }

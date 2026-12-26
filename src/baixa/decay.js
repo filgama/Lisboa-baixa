@@ -33,8 +33,8 @@ export function weather(root) {
         varying vec3 vGw;varying float vGu;float gH=0.,gR=0.;${BUMP_GLSL}
         float gh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
         float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}`)
-        .replace('#include <roughnessmap_fragment>', `{float u=vGw.x+vGw.z*1.13,y=vGw.y;
-        float big=gn(vec2(u*.16,y*.2))*.6+gn(vec2(u*.7,y*.6))*.4,run=gn(vec2(u*3.1,y*.16))*.65+gn(vec2(u*9.,y*.4))*.35,fine=gn(vec2(u*17.,y*17.));
+        .replace('#include <roughnessmap_fragment>', `{float u=vGw.x+vGw.z*1.13,y=vGw.y;bool flat_=abs(vGu)>.7;if(flat_){u=vGw.x;y=vGw.z;}
+        float big=gn(vec2(u*.16,y*.2))*.6+gn(vec2(u*.7,y*.6))*.4,run=flat_?gn(vec2(u*1.3,y*1.3))*.65+gn(vec2(u*4.,y*4.))*.35:gn(vec2(u*3.1,y*.16))*.65+gn(vec2(u*9.,y*.4))*.35,fine=gn(vec2(u*17.,y*17.));
         float d=smoothstep(.35,.85,big*.55+run*.5),lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
         vec3 c=mix(diffuseColor.rgb,vec3(lum),.08);c=mix(c,c*c*vec3(.95,.9,.8)*1.1,.35);c*=mix(1.08,.52,d)*(.88+.22*fine);
         float moss=smoothstep(.55,.8,big*.7+fine*.18+run*.2)*(.35+.65*smoothstep(.2,.9,vGu));c=mix(c,vec3(.075,.1,.045)*(.7+fine*.6),moss*.42);

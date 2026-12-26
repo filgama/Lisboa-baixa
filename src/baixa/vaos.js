@@ -48,6 +48,8 @@ function rod(B, x0, y0, z0, x1, y1, z1, r) {
 }
 /** arco de ferro no plano da grade: `f(a, r)` dá o ponto */
 function curl(B, f, a0, a1, r0, r1, n, t) { let p = f(a0, r0); for (let i = 1; i <= n; i++) { const k = i / n, q = f(a0 + (a1 - a0) * k, r0 + (r1 - r0) * k); rod(B, ...p, ...q, t); p = q; } }
+/** a mesma curva em fita, duas faces: as volutas são muitas e só se veem de frente */
+function ribbon(B, f, a0, a1, r0, r1, n, t) { const P = (k, s) => { const r = r0 + (r1 - r0) * k; return f(a0 + (a1 - a0) * k, r + s * t); }, c = G(1.1); for (let i = 0; i < n; i++) { const a = P(i / n, 1), b = P((i + 1) / n, 1), d = P((i + 1) / n, -1), e = P(i / n, -1); B.quad(a, b, d, e, c); B.quad(e, d, b, a, c); } }
 
 /** janela de duas folhas com pinázios */
 function casement(W, L, w, y0, y1, rows, z = REC) {
@@ -83,8 +85,8 @@ function balcony(S, I, hw, dep) {
   for (let i = 0; i <= n; i++) { const x = -X + X * 2 * i / n, e = i === 0 || i === n; rod(I, x, .0, z, x, e ? top : .74, z, e ? .014 : .0075); if (!e) rod(I, x, .84, z, x, top, z, .0075); }
   for (const s of [-1, 1]) for (let i = 1; i < 4; i++) rod(I, s * X, .07, z * i / 4, s * X, .74, z * i / 4, .0075);
   // anéis no friso e volutas ao centro de cada pano
-  for (let i = 0; i < n; i++) { const x = -X + X * 2 * (i + .5) / n; curl(I, (a, r) => [x + Math.cos(a) * r, .79 + Math.sin(a) * r, z], 0, 6.283, .044, .044, 6, .006); }
-  for (let i = 0; i < 4; i++) { const x = -X + X * 2 * (i + .5) / 4; for (const s of [-1, 1]) for (const u of [-1, 1]) curl(I, (a, r) => [x + s * (.055 + Math.cos(a) * r), .41 + u * (.13 + Math.sin(a) * r), z + .012], -1.57, 3.6, .078, .016, 8, .007); }
+  for (let i = 0; i < n; i++) { const x = -X + X * 2 * (i + .5) / n; ribbon(I, (a, r) => [x + Math.cos(a) * r, .79 + Math.sin(a) * r, z], 0, 6.283, .044, .044, 6, .006); }
+  for (let i = 0; i < 4; i++) { const x = -X + X * 2 * (i + .5) / 4; for (const s of [-1, 1]) for (const u of [-1, 1]) ribbon(I, (a, r) => [x + s * (.055 + Math.cos(a) * r), .41 + u * (.13 + Math.sin(a) * r), z + .012], -1.57, 3.6, .078, .016, 8, .007); }
 }
 function planks(B, w, y0, y1, seed) {
   const r = i => { const s = Math.sin(seed * 91.7 + i * 47.3) * 43758.5; return s - Math.floor(s); };
@@ -143,6 +145,9 @@ export function openings() {
   });
   for (const [k, y] of [['roller0', .02], ['roller1', .86], ['roller2', 1.7]]) make(k, (S, W, I) => roller(I, y));
   make('boards', (S, W) => planks(W, .62, 1, 2.7, 3)); make('boards2', (S, W) => planks(W, 1.2, .5, 2.4, 8));
+  make('dormer', (S, W, I, L) => {
+    const w = .4, y0 = .22, y1 = 1.24, z = .012; bev(S, -w - .13, -w, y0, y1, 0, .07, .012, 1, 'tb'); bev(S, w, w + .13, y0, y1, 0, .07, .012, 1, 'tb'); bev(S, -w - .16, w + .16, y1, y1 + .14, 0, .085, .012, 1.04); mould(S, -w - .16, w + .16, [[y0 - .12, 0], [y0 - .1, .06], [y0 - .03, .11], [y0, .1], [y0 + .01, 0]]);
+    casement(W, L, w, y0, y1, 2, z + .02); });
   // beirado: uma fiada de capas e bicas, 1 m
   make('eave', (S) => { for (let i = 0; i < 5; i++) for (const [r, o, y, g] of [[.062, .2, .045, 1], [.05, .1, 0, .55]]) { const x = -.5 + (i + (o > .15 ? .5 : 0)) * .2, N = 6; for (let k = 0; k < N; k++) { const a = Math.PI * k / N, b = Math.PI * (k + 1) / N, s = o > .15 ? 1 : -1, P = (t, z, m = 1) => [x + Math.cos(t) * r * m, y + s * Math.sin(t) * r * m * 1.05 + (z < 0 ? .16 : 0), z < 0 ? -.4 : .16 + o * .5]; s > 0 ? S.quad(P(a, 1), P(a, -1), P(b, -1), P(b, 1), G(g * (.8 + .3 * Math.sin((a + b) / 2)))) : S.quad(P(b, 1), P(b, -1), P(a, -1), P(a, 1), G(g * .7)); if (s > 0) S.quad(P(b, 1, .74), P(a, 1, .74), P(a, 1), P(b, 1), G(.9)); if (s > 0) S.quad([x, y, .15 + o * .5], [x, y, .15 + o * .5], P(b, 1, .74), P(a, 1, .74), G(.12)); } } });
   // tubo de queda: 1 m, repete-se em altura
