@@ -52,6 +52,7 @@ Os dados estão em `public/baixa.json` e são gerados por `tools/build_data.py`.
 
 ## Organização
 
+- [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md): como se constroem os edifícios, as ruas e os interiores.
 - [`docs/LUZ.md`](docs/LUZ.md): como a luz, o nevoeiro, a água e a pele são desenhados.
 - `src/story/`: `core.ts` (capítulos, gravação, maré), `place.ts` (base dos lugares e dos guiões), `director.ts` (cortes e gravação), `places/` (um ficheiro por lugar). `walk.test.ts` percorre a história inteira com as colisões verdadeiras.
 - `src/ue5/SurvivalHorrorSandbox.ts`: motor do jogo (câmara, combate, missão).

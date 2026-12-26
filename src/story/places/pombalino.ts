@@ -9,6 +9,8 @@ import { wreck } from './painel';
 import { casing, lantern, papers, pipe, sash, mouldings } from './vestir';
 
 const UP = 3.2;
+/** casaco pendurado: ombros caídos e pregas que abrem para a bainha */
+const coat = (n: number): THREE.BufferGeometry => { const g = new THREE.LatheGeometry([[0.015, 1.76], [0.05, 1.73], [0.07, 1.68], [0.17, 1.6], [0.185, 1.48], [0.15, 1.2], [0.17, 0.95], [0.2, 0.72 + n * 0.05]].reverse().map((q) => new THREE.Vector2(q[0], q[1])), 40), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), f = Math.max(0, 1.6 - y), k = 1 + Math.sin(Math.atan2(z, x) * 9 + n) * 0.13 * f; q.setXYZ(i, x * k * 0.5, y, z * k); } g.computeVertexNormals(); return g; };
 export class Pombalino extends Place {
   spawn = { x: 0, z: 13, yaw: Math.PI };
   private readonly walls: THREE.Group[] = [];
@@ -75,7 +77,6 @@ export class Pombalino extends Place {
     // malas da fuga que não chegou a sair, casacos no cabide
     for (const [x, z, w, h, d, r, c] of [[4.35, 11.6, 0.72, 0.46, 0.2, 1.5, '#5d3c22'], [4.3, 11.15, 0.58, 0.38, 0.18, 1.72, '#2f3b36'], [4.28, 11.35, 0.5, 0.16, 0.36, 0.3, '#6e5a3a']] as const) { const y = h < 0.2 ? 0.46 : 0; this.box(this.paint(c, 0.75), x, y, z, w, h, d, r); for (const e of [-0.32, 0.32]) this.box(this.paint('#2a1c10', 0.6), x + Math.cos(r) * e * w, y - 0.002, z - Math.sin(r) * e * w, 0.035, h + 0.006, d + 0.008, r); this.box(brass, x, y + h, z, 0.14, 0.03, 0.025, r); }
     this.block(4.35, 11.35, 0.5, 0.9);
-    const coat = (n: number): THREE.BufferGeometry => { const g = new THREE.LatheGeometry([[0.015, 1.76], [0.05, 1.73], [0.07, 1.68], [0.17, 1.6], [0.185, 1.48], [0.15, 1.2], [0.17, 0.95], [0.2, 0.72 + n * 0.05]].reverse().map((q) => new THREE.Vector2(q[0], q[1])), 40), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), f = Math.max(0, 1.6 - y), k = 1 + Math.sin(Math.atan2(z, x) * 9 + n) * 0.13 * f; q.setXYZ(i, x * k * 0.5, y, z * k); } g.computeVertexNormals(); return g; };
     this.box('madeira', 4.84, 1.68, 10.2, 0.03, 0.1, 1.1, 0, '#5a3e27'); for (let i = 0; i < 4; i++) { const z = 9.8 + i * 0.27; this.bar(brass, [4.82, 1.72, z], [4.72, 1.76, z], 0.01); if (i !== 2) this.add(this.paint(['#4b555a', '#7a5f43', '', '#5c684c'][i], 0.95), coat(i).translate(4.73, 0, z)); }
     // sala de passagem: canapé, mesinha com rádio, livros
     this.solid(this.paint('#4c5a4c', 0.95), -4.42, 0.12, -0.6, 0.82, 0.32, 1.7); this.box(this.paint('#46544a', 0.95), -4.74, 0.3, -0.6, 0.2, 0.62, 1.7); for (const e of [-0.85, 0.85]) this.box(this.paint('#46544a', 0.95), -4.42, 0.12, -0.6 + e, 0.8, 0.5, 0.14); for (const e of [-0.4, 0.4]) this.add(this.paint('#566356', 0.95), new THREE.SphereGeometry(0.4, 18, 10).scale(0.9, 0.2, 0.98).translate(-4.36, 0.46, -0.6 + e));
@@ -155,7 +156,7 @@ export class Pombalino extends Place {
     };
     frame(2.5, 1.72, 0.42, 0.56, 0.05, 1); frame(3.25, 1.66, 0.34, 0.46, -0.12, 2); frame(-3.7, 1.75, 0.5, 0.66, -0.03, 3);
     for (const s of [0, 0.22, 0.44, 0.66]) this.add('latao', new THREE.TorusGeometry(0.035, 0.007, 6, 12, 4).rotateY(Math.PI / 2).translate(-1.9 + s, 1.62, 8.78)); this.box('madeira', -1.57, 1.62, 8.74, 0.9, 0.1, 0.03, 0, '#4d3521');
-    this.box('pano', -1.9, 0.82, 8.83, 0.34, 0.8, 0.12, 0.05, '#3c4038'); this.box('pano', -1.46, 0.95, 8.82, 0.26, 0.66, 0.09, -0.08, '#5a3a2c');
+    this.add(this.paint('#59604f', 0.95), coat(1).rotateY(Math.PI / 2).translate(-1.9, -0.12, 8.84)); this.add(this.paint('#74503e', 0.95), coat(3).rotateY(Math.PI / 2).translate(-1.46, -0.12, 8.84));
     this.clock(-2.7, 2.2, 8.72, 0, 0.2); this.clock(1.9, UP + 2.1, -14.26, 0, 0.2);
   }
   floor(_x: number, z: number): number { return z > -3 ? 0 : z < -8.4 ? UP : (UP * (-3 - z)) / 5.4; }
