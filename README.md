@@ -4,6 +4,8 @@ Jogo de sobrevivência na terceira pessoa passado na Baixa de Lisboa. As ruas s�
 
 O jogo abre na história **Preia-Mar**: uma noite, das 22:17 às 04:17, em 12 capítulos e 12 lugares da Baixa, com a maré a subir. Joga-se com Tomás e com Inês e tem dois finais.
 
+**Jogar no navegador:** <https://filgama.github.io/Lisboa-baixa/> · **Só passear pela cidade:** <https://filgama.github.io/Lisboa-baixa/passeio.html>
+
 O repositório junta quatro coisas:
 
 | O quê | Onde |
