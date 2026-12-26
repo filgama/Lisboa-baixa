@@ -64,7 +64,7 @@ export function tapeTexture(): THREE.Texture {
 /** armas às costas: posição e rotação no peito */
 const PACK: Partial<Record<WeaponId, { at: [number, number, number]; r: [number, number, number] }>> = {
   flamethrower: { at: [0.3, -0.4, -0.2], r: [-1.52, 1.35, 0] }, // encostado ao flanco esquerdo da mochila
-  axe: { at: [-0.13, -0.03, -0.29], r: [Math.PI, Math.PI / 2, 0.1] }, // lâmina para baixo: não tapa a vista
+  axe: { at: [-0.09, 0.05, -0.29], r: [Math.PI, Math.PI / 2, 0.24] }, // lâmina para baixo: não tapa a vista
   shotgun: { at: [0.215, 0.04, -0.23], r: [1.5, 0, -0.05] },
 };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -237,7 +237,7 @@ export class SurvivorRig {
     w.add(sec);
     this.bones[B.foreL].add(w);
     if (this.who !== 'tomas') return;
-    w.add(wetSleeve());
+    w.add((this.sleeve = wetSleeve())); this.sleeve.visible = false;
     const yellow = new THREE.MeshStandardMaterial({ map: tapeTexture(), roughness: 0.6, side: THREE.DoubleSide });
     for (const [x, len, r] of [[0.02, 0.34, 0.12], [-0.03, 0.24, -0.2]]) {
       const g = new THREE.PlaneGeometry(0.035, len, 1, 8).rotateY(Math.PI).translate(0, -len / 2, 0), p = g.attributes.position;
@@ -279,6 +279,8 @@ export class SurvivorRig {
   private twist = 0;
   private readonly rise = [0, 0];
   private sink = 0;
+  /** só existe no plano do relógio */
+  private sleeve: THREE.Mesh | null = null;
   private readonly hipM = new THREE.Matrix4();
   private readonly hipQ = new THREE.Quaternion();
   /**
@@ -325,6 +327,8 @@ export class SurvivorRig {
       }
       const back = Math.sign(this.way.x * fx + this.way.z * fz) || 1;
       if (back < 0) th *= 0.45;
+      // de lado, o pé passa rente ao chão e o joelho não sobe
+      const across = Math.abs(this.way.x); up *= 1 - 0.5 * across; if (u0 >= S) th *= 1 - 0.4 * across;
       th *= w; up *= w; along *= w;
       // parado: um pé um pouco à frente; agachado: joelho de trás em baixo
       const still = (i ? -1 : 1) * (0.045 + 0.12 * low) * (1 - w * 0.75); if (i) th += low * 0.6 * (1 - w * 0.6);
@@ -360,8 +364,8 @@ export class SurvivorRig {
     const breath = Math.sin(this.air) * (1 + this.tired * 1.6), t9 = p.time, cold = (p.cold ?? 0) * (0.6 + 0.4 * Math.sin(t9 * 0.8)), shiver = Math.sin(t9 * 47) * Math.sin(t9 * 5.3) * cold;
     const gaze = (Math.sin(t9 * 0.31) * 0.6 + Math.sin(t9 * 0.83 + 1) * 0.4) ** 3 * this.idle;
     this.crouch += ((p.crouching ? 1 : 0) - this.crouch) * k(10);
-    this.lean += ((p.sprinting ? 0.26 : p.moving ? 0.07 : 0.02) - this.lean) * k(8);
-    this.stride += ((p.moving ? (p.sprinting ? 0.86 : p.crouching ? 0.34 : 0.5) : 0) - this.stride) * k(10);
+    this.lean += ((p.sprinting ? 0.4 : p.moving ? 0.07 : 0.02) - this.lean) * k(8);
+    this.stride += ((p.moving ? (p.sprinting ? 1 : p.crouching ? 0.34 : 0.5) : 0) - this.stride) * k(10);
     this.fall += ((p.dead ? 1 : 0) - this.fall) * k(5);
 
     // pernas
@@ -381,7 +385,7 @@ export class SurvivorRig {
     }
 
     // mão da arma
-    const bobY = Math.abs(Math.cos(ph)) * this.stride * 0.03 - drop - this.lean * 0.12, bobX = Math.sin(ph) * this.stride * 0.03, fz = this.lean * 0.45 + this.crouch * 0.12;
+    const pump = Math.sin(ph) * THREE.MathUtils.smoothstep(this.lean, 0.12, 0.36), bobY = (0.5 + 0.5 * Math.cos(2 * ph)) * this.stride * 0.03 - drop - this.lean * 0.12, bobX = Math.sin(ph) * this.stride * 0.03, fz = this.lean * 0.45 + this.crouch * 0.12;
     const T = this.t2, rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0;
     let rx = -pit, ry = 0, rz = 0;
     if (melee) {
@@ -395,6 +399,8 @@ export class SurvivorRig {
     else if (p.aiming) T.set(-0.1, 1.38 + pit * 0.24, 0.17);
     else { T.set(-0.18, 1.14, 0.14); rx = 0.42 - pit * 0.4; ry = 0.42; }
     T.y += bobY + rl * -0.05; T.x += bobX; T.z += fz - p.recoil * 0.45;
+    // a correr, os braços bombeiam ao contrário das pernas
+    if (!melee) { T.z -= pump * (long ? 0.05 : 0.15); T.y += Math.max(0, -pump) ** 2 * 0.12; T.x += Math.max(0, -pump) ** 2 * 0.05; }
     rx -= p.recoil * 1.5; rz += rl * 0.5; rx -= rl * 0.25;
     const f = melee ? 60 : 15;
     this.wR.lerp(T, k(f));
@@ -405,6 +411,7 @@ export class SurvivorRig {
     if (m) this.muzzle.position.set(...MUZZLE[shown as WeaponId]).applyQuaternion(m.quaternion).add(m.position);
 
     // mão esquerda: horas, apoio, lanterna ou caída
+    if (this.sleeve) this.sleeve.visible = (p.wrist ?? 0) > 0.01;
     if ((p.wrist ?? 0) > 0.01) {
       this.torch.visible = false;
       this.wL.lerp(T.set(0.02, 1.3 + bobY + breath * 0.004, 0.34), k(9));
@@ -424,7 +431,7 @@ export class SurvivorRig {
       // à altura do peito e afastada do corpo; sobe à linha dos olhos só para apontar
       T.set(0.13 + bobX * 1.4, 1.235 + bobY * 1.2 + breath * 0.006 + pit * 0.26 - rl * 0.1, 0.33 + fz);
       if (p.aiming) T.set(0.075, 1.47 + bobY * 0.8 + pit * 0.3 - rl * 0.22, 0.38 + fz);
-      T.x += shiver * 0.004; T.y += shiver * 0.005;
+      T.z += pump * 0.05; T.x += shiver * 0.004; T.y += shiver * 0.005;
       this.wL.lerp(T, k(14));
       this.look.setFromEuler(this.e.set(-pit, 0, 0));
       this.qL.slerp(this.q1.copy(this.look).multiply(RZ_TORCH), k(14));

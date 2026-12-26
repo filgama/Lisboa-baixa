@@ -72,7 +72,7 @@ export class Metro extends Place {
     this.clock(-3, 4.6, 14, 0, 0.42, true); this.clock(-3, 4.6, 13.95, Math.PI, 0.42, true);
     this.sea(-3, -7, 9, 56, { mirror: true, colour: '#0f1a17' });
     this.sea(5.2, -7, 7, 56, { colour: '#13201d', opacity: 0.94 });
-    const L = [this.lamp(-3, 4.8, 12, '#d8ece2', 26, 22), this.lamp(-3, 4.8, -14, '#d8ece2', 22, 22), this.lamp(-3, TOP + 2.4, 41, '#c8dcd4', 12, 13)], base = L.map((l) => l.intensity);
+    const L = [this.lamp(-3, 4.8, 12, '#d8ece2', 26, 22), this.lamp(-3, 4.8, -14, '#d8ece2', 22, 22), this.lamp(-3, TOP + 1.7, 41.6, '#c8dcd4', 9, 13)], base = L.map((l) => l.intensity);
     this.hemi('#9ab0a8', '#1a221f', 0.42);
     const hemi = this.root.children[this.root.children.length - 1] as THREE.HemisphereLight;
     // as luzes apagam-se em fila, de cima para baixo
@@ -94,6 +94,27 @@ export class Metro extends Place {
     this.decal(drawn(1024, 96, (g, w, h) => { g.fillStyle = '#12171a'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f7a4c'; g.beginPath(); g.arc(60, 48, 26, 0, 7); g.fill(); g.fillStyle = '#2a5fa0'; g.beginPath(); g.arc(128, 48, 26, 0, 7); g.fill(); g.fillStyle = '#e9e6da'; g.font = '600 44px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('BAIXA-CHIADO', 180, 51); g.font = '400 30px Arial, sans-serif'; g.fillText('Cais   Linhas Verde e Azul  ↓', 560, 51); }), -3, Y + 2.68, 39.17, 5.4, 0.48, 0, 0.28);
     // luminárias corridas, com tubos mortos
     for (const x of [-5.4, -0.6]) for (const z of [39.4, 42.4, 45.4]) { const on = !(x < -3 && z > 41); this.box(steel, x, Y + 3.19, z, 0.34, 0.08, 1.7); this.box(this.glow(on ? '#dcebe2' : '#2a2f2c', on ? 1.5 : 0), x, Y + 3.165, z, 0.2, 0.03, 1.55); }
+    // paredes: cartazes em caixa de luz, um deles ainda aceso, e o diagrama da rede
+    const ad = (seed: number, title: string, sub: string, a: string, b: string) => drawn(384, 576, (g, w, h) => {
+      const R = seeded(seed), q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, w, h);
+      // colinas e casario em planos, à maneira dos cartazes antigos
+      for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(${20 + k * 8},${26 + k * 6},${30},${0.28 + k * 0.17})`; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 24) { const y = 250 + k * 62 - Math.sin(x * 0.012 + k * 1.7) * 44; g.lineTo(x, y); if (k > 0) { g.lineTo(x, y - 14 - R() * 26); g.lineTo(x + 12, y - 26 - R() * 22); g.lineTo(x + 24, y - 12); } } g.lineTo(w, h); g.fill(); }
+      g.fillStyle = '#efe6cf'; g.font = '700 46px Georgia, serif'; g.textAlign = 'center'; title.split('|').forEach((t, i) => g.fillText(t, w / 2, 74 + i * 50)); g.font = '400 21px Georgia, serif'; g.fillText(sub, w / 2, h - 34);
+      for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(26,24,18,${R() * 0.14})`; g.fillRect(R() * w, R() * h, 2 + R() * 9, 20 + R() * 170); }
+      g.fillStyle = 'rgba(196,190,172,.9)'; g.beginPath(); g.moveTo(w, h); g.lineTo(w - 70 - R() * 90, h); g.lineTo(w - 40, h - 60); g.lineTo(w, h - 130 - R() * 70); g.fill();
+    });
+    const frames: Array<[number, number, number, string, string, string, string, number]> = [[-7.31, 41, 1, 'O TEJO|É DE TODOS', 'Travessias todos os dias', '#c98a4a', '#5a4a3a', 0], [-7.31, 43, 1, 'FADO|EM ALFAMA', 'Entrada livre às quintas', '#7a2f2a', '#241a1c', 0], [1.31, 40.4, -1, 'LISBOA|À NOITE', 'Museus abertos até às duas', '#3a6a78', '#1a2c34', 0.9]];
+    for (const [i, [x, z, s, t, u, a, b, on]] of frames.entries()) {
+      for (const e of [-1, 1]) { this.box(steel, x + s * 0.03, Y + 0.72, z + e * 0.63, 0.08, 1.86, 0.06); this.box(steel, x + s * 0.03, Y + (e < 0 ? 0.7 : 2.54), z, 0.08, 0.05, 1.3); }
+      this.decal(ad(i + 3, t, u, a, b), x + s * 0.045, Y + 1.63, z, 1.2, 1.8, (s * Math.PI) / 2, on);
+      if (on) this.lamp(x + s * 0.7, Y + 1.6, z, '#9fd0dc', 5, 5);
+    }
+    // teto falso caído: placas no chão, cabos à mostra e um buraco escuro
+    { const R = seeded(31), slab = this.paint('#a9aca4', 0.9); this.box(this.paint('#0a0c0c', 1), -4.7, Y + 3.285, 41.2, 1.9, 0.02, 1.5);
+      for (let i = 0; i < 9; i++) { const g = new THREE.BoxGeometry(0.58 * (0.4 + R() * 0.6), 0.025, 0.58 * (0.4 + R() * 0.6)).rotateX((R() - 0.5) * 0.5).rotateY(R() * 3).translate(-4.6 + (R() - 0.5) * 2.2, Y + 0.03 + R() * 0.05, 41.8 + (R() - 0.5) * 1.6); this.add(slab, g); }
+      for (let i = 0; i < 5; i++) { const x = -5.4 + i * 0.34, z = 40.8 + R() * 0.9, l = 0.5 + R() * 1; this.add(this.rubber, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[x, Y + 3.3, z], [x + (R() - 0.5) * 0.3, Y + 3.2 - l * 0.6, z + 0.1], [x + (R() - 0.5) * 0.5, Y + 3.2 - l, z + (R() - 0.5) * 0.4]].map((q) => new THREE.Vector3(...(q as [number, number, number])))), 16, 0.011, 6)); } }
+    // o fungo já desceu pela escada
+    this.growth(1.1, Y + 2.6, 45, 0.7, 26, 9); this.growth(-7.1, Y + 0.3, 39.3, 0.6, 22, 12);
     // rodapé, bancada de vigilante e lixo
     for (const x of [-7.33, 1.33]) this.box('marmore', x, Y, 42.5, 0.05, 0.16, 9, 0, '#4d524e');
     this.solid(steel, -6.75, Y, 44.6, 0.8, 1.05, 1.7); this.box(this.paint('#1b2c2c', 0.08, 0.2), -6.75, Y + 1.05, 44.6, 0.76, 0.85, 1.66); this.box(steel, -6.75, Y + 1.9, 44.6, 0.86, 0.08, 1.76);

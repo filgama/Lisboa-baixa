@@ -29,7 +29,7 @@ export class Torre extends Place {
     const ring = (r: number) => { for (let i = 0; i < 72; i++) { const a = (i / 72) * 6.2832, b = ((i + 1) / 72) * 6.2832; this.seg(Math.sin(a) * r, Math.cos(a) * r, Math.sin(b) * r, Math.cos(b) * r); } };
     ring(R0 + 0.1); ring(R1 - 0.1);
     this.jam(0, 1.05); this.jam(1, 2.2);
-    if (c.data) { const q = new THREE.Group(); q.position.y = -7.6; this.world.add(q); city(this, -206.3, -124, c.soft ? 80 : 120, { parent: q, follow: false, reach: 0 }); }
+    if (c.data) { const q = new THREE.Group(); q.position.y = -7.6; this.world.add(q); city(this, -206.3, -124, c.soft ? 80 : 230, { parent: q, follow: false, reach: 0 }); }
     this.sea(0, 0, 1500, 1500, { colour: '#2f4a47', opacity: 0.95 });
     const boat = new THREE.Group(); boat.add(launch(this)); boat.rotation.y = Math.PI / 2; this.float(boat, 0.6, 13.2, 0.1, 0.25);
     this.lamp(2, TOP + 3.6, 5, '#ffc27a', 9, 13);

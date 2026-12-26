@@ -21,7 +21,7 @@ function wheel(r: number, teeth: number, t: number): THREE.BufferGeometry {
   return mergeGeometries([gear(r, teeth, t), new THREE.TorusGeometry(r * 0.83, t * 0.24, 8, 48).translate(0, 0, t / 2), new THREE.CylinderGeometry(r * 0.2, r * 0.23, t * 2.2, 24).rotateX(Math.PI / 2), new THREE.CylinderGeometry(r * 0.07, r * 0.07, t * 4.5, 14).rotateX(Math.PI / 2)].map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 export class Relogio extends Place {
-  spawn = { x: -4.2, z: 5.2, yaw: Math.PI * 0.85 };
+  spawn = { x: -4.2, z: 3.5, yaw: Math.PI * 0.88 };
   private going = 0;
   private wound = 0;
   private readonly weights: THREE.Mesh[] = [];

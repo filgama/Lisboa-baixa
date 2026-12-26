@@ -62,7 +62,7 @@ export class Terreiro extends Place {
     this.box('latao', 0, 0, 0, 0.05, 0.02, 0.2, 0, null, this.key); this.add('latao', new THREE.TorusGeometry(0.06, 0.014, 6, 14).rotateX(Math.PI / 2).translate(0, 0.01, -0.14), null, this.key);
     this.key.position.set(dx - 4.4, y(dx - 4.4, dz - 26) + 0.85, dz - 26);
     this.world.add(this.key);
-    const flash = nightSky(this, { k: 1.2 });
+    const flash = nightSky(this, { k: 1.5, top: '#131f27', hor: '#34474f' });
     rain(this);
     this.hemi('#6b8c94', '#2a322e', 1.5);
     this.sea(0, -18, 150, 150, { mirror: true, colour: '#0d1715' });

@@ -138,7 +138,7 @@ const DEFS: Record<Surface, Def> = {
   marmore: { m: 1.8, rough: 0.2, bump: 0.3, paint(g, h, n, R) {
     fill(g, '#5d6157', n); fill(h, '#808080', n);
     stain(g, n, R, 60, 30, 150, (r) => `rgba(${90 + r * 80},${96 + r * 74},${80 + r * 70},.22)`);
-    for (let i = 0; i < 30; i++) { let x = R() * n, y = R() * n; g.strokeStyle = `rgba(222,220,200,${0.12 + R() * 0.35})`; g.lineWidth = 0.6 + R() * 2; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 12; k++) { x += R() * 40 - 8; y += (R() - 0.4) * 34; g.lineTo(x, y); } g.stroke(); }
+    for (let i = 0; i < 34; i++) { let x = R() * n, y = R() * n; g.strokeStyle = i % 4 ? `rgba(28,30,24,${0.08 + R() * 0.2})` : `rgba(196,192,170,${0.05 + R() * 0.11})`; g.lineWidth = 0.6 + R() * 2.6; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 12; k++) { x += R() * 40 - 8; y += (R() - 0.4) * 34; g.lineTo(x, y); } g.stroke(); }
     for (const c of [g, h]) { c.fillStyle = 'rgba(8,8,6,.75)'; c.fillRect(0, 0, n, 2); c.fillRect(0, 0, 2, n); }
   } },
   latao: { m: 1.2, rough: 0.32, metal: 0.9, bump: 0.6, paint(g, h, n, R) { fill(g, '#b08a45', n); fill(h, '#808080', n); stain(g, n, R, 90, 6, 60, (r) => `rgba(${40 + r * 60},${44 + r * 30},20,${0.08 + r * 0.25})`); for (let i = 0; i < 300; i++) { g.strokeStyle = `rgba(255,230,160,${R() * 0.12})`; g.beginPath(); const y = R() * n; g.moveTo(0, y); g.lineTo(n, y); g.stroke(); } grain(g, n, R, 2000, 0.1); } },

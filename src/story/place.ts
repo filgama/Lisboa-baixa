@@ -413,7 +413,7 @@ export abstract class Place implements Level {
   tape(a: V3, b: V3): void {
     const n = 12, l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.PlaneGeometry(1, 0.075, n, 1), p = g.attributes.position, uv = g.attributes.uv, sag = l * 0.05, seed = a[0] * 3 + a[2];
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * l * 0.9);
-    const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tapeMap(), roughness: 0.55, side: THREE.DoubleSide }));
+    const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tapeMap(), color: '#a8a8a8', roughness: 0.95, side: THREE.DoubleSide }));
     o.frustumCulled = false;
     const set = (t: number) => { for (let i = 0; i < p.count; i++) { const k = (i % (n + 1)) / n, w = Math.sin(k * Math.PI); p.setXYZ(i, a[0] + (b[0] - a[0]) * k + Math.sin(t * 2.1 + k * 9 + seed) * 0.05 * w, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k) + (i > n ? -0.0375 : 0.0375), a[2] + (b[2] - a[2]) * k + Math.cos(t * 1.7 + k * 7 + seed) * 0.05 * w); } p.needsUpdate = true; };
     set(0);
