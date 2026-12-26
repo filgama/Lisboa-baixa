@@ -1,5 +1,6 @@
 /** Galerias Romanas: abóbadas baixas de silhar com água pela cintura e uma única luz, a de Inês. */
 import * as THREE from 'three';
+import { cap, lobe, shelf } from './fungo';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { candle } from './props';
@@ -52,8 +53,10 @@ export class Galerias extends Place {
     // ninho preso aos arcos como um lustre
     this.nest.position.set(0, 1.95, -9); this.world.add(this.nest);
     const R = seeded(5);
-    for (let i = 0; i < 46; i++) { const a = R() * 6.28, r = R() * 0.95, y = -R() * 0.75 * (1 - r * 0.5); this.add('fungo', new THREE.IcosahedronGeometry(0.12 + R() * 0.2, 1).translate(Math.cos(a) * r, y + 0.4, Math.sin(a) * r), R() < 0.4 ? '#ffb25e' : null, this.nest); }
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28; this.bar('fungo', [Math.cos(a) * 0.5, 0.4, Math.sin(a) * 0.5], [Math.cos(a) * 1.6, 0.9 - Math.abs(Math.cos(a)) * 0.7, Math.sin(a) * 2.8], 0.035, '#8a5a34', false, this.nest); }
+    for (let i = 0; i < 13; i++) { const a = R() * 6.28, r = R() * 0.62, y = -R() * 0.5 * (1 - r * 0.5); this.add('fungo', lobe(R, 0.24 + R() * 0.2).translate(Math.cos(a) * r, y + 0.35, Math.sin(a) * r), null, this.nest); }
+    for (let i = 0; i < 26; i++) { const a = R() * 6.28, h = R(); this.add('fungo', shelf(R, 0.2 + R() * 0.24).rotateX((R() - 0.5) * 0.3).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * (0.72 - h * 0.35), 0.5 - h * 0.7, Math.sin(a) * (0.72 - h * 0.35)), null, this.nest); }
+    for (let i = 0; i < 22; i++) { const a = R() * 6.28, r = R() * 0.55; this.add('fungo', cap(R, 0.05 + R() * 0.06).rotateX(Math.PI + (R() - 0.5) * 0.6).translate(Math.cos(a) * r, -0.28 + r * 0.4, Math.sin(a) * r), null, this.nest); }
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28; const c = Math.cos(a), q = Math.sin(a), w = () => (R() - 0.5) * 0.3; this.add('fungo', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[c * 0.4, 0.3, q * 0.4], [c * 0.8 + w(), 0.5 + w(), q * 1.1 + w()], [c * 1.25 + w(), 0.62 - Math.abs(c) * 0.3 + w(), q * 1.9 + w()], [c * 1.62, 0.92 - Math.abs(c) * 0.7, q * 2.8]].map((p) => new THREE.Vector3(...(p as [number, number, number])))), 18, 0.022 + R() * 0.03, 6), '#a8764a', this.nest); }
     const heart = this.lamp(0, -0.1, 0, '#ff8a2c', 7, 9, this.nest);
     this.tick((_, t) => { const k = 1 + Math.sin(t * 1.6) * 0.045; this.nest.scale.set(k, 1, k); heart.intensity = 5 + Math.sin(t * 1.6) * 3; });
     // esporos: no reflexo caem para cima

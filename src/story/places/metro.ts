@@ -123,7 +123,7 @@ export class Metro extends Place {
       for (let i = 0; i < 16; i++) { const g = tile(R).rotateX((R() - 0.5) * 0.34).rotateY(R() * 3).translate(-4.6 + (R() - 0.5) * 2.2, Y + 0.03 + R() * 0.05, 41.8 + (R() - 0.5) * 1.6); this.add(slab, g); }
       for (let i = 0; i < 5; i++) { const x = -5.4 + i * 0.34, z = 40.8 + R() * 0.9, l = 0.5 + R() * 1; this.add(this.rubber, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[x, Y + 3.3, z], [x + (R() - 0.5) * 0.3, Y + 3.2 - l * 0.6, z + 0.1], [x + (R() - 0.5) * 0.5, Y + 3.2 - l, z + (R() - 0.5) * 0.4]].map((q) => new THREE.Vector3(...(q as [number, number, number])))), 16, 0.011, 6)); } }
     // o fungo já desceu pela escada
-    this.growth(1.1, Y + 2.6, 45, 0.7, 26, 9); this.growth(-7.1, Y + 0.3, 39.3, 0.6, 22, 12);
+    this.growth(1.33, Y + 2.3, 45.4, 0.7, 30, 9, [-1, 0]); this.growth(-7.33, Y + 0.7, 39.6, 0.6, 26, 12, [1, 0]); this.growth(1.2, Y, 46.6, 0.5, 18, 3);
     // rodapé, bancada de vigilante e lixo
     for (const x of [-7.33, 1.33]) this.box('marmore', x, Y, 42.5, 0.05, 0.16, 9, 0, '#4d524e');
     this.solid(steel, -6.75, Y, 44.6, 0.8, 1.05, 1.7); this.box(this.paint('#1b2c2c', 0.08, 0.2), -6.75, Y + 1.05, 44.6, 0.76, 0.85, 1.66); this.box(steel, -6.75, Y + 1.9, 44.6, 0.86, 0.08, 1.76);

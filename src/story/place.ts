@@ -1,5 +1,6 @@
 /** Um lugar da história: cenário, colisões, água, luz, personagens e guião. Corre também sem ecrã, nos testes. */
 import * as THREE from 'three';
+import { cap, lobe, shelf, veins } from './places/fungo';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mirrorWater } from '../ue5/render/water';
 import { BUMP_GLSL, CAUSTIC_GLSL, clock } from '../ue5/render/shade';
@@ -275,7 +276,7 @@ export abstract class Place implements Level {
     const named = typeof s === 'string', mat = named ? this.mat(s) : s, key = `${named ? s : mat.uuid}|${parent.uuid}|${cast}`;
     let b = this.batches.get(key);
     if (!b) this.batches.set(key, (b = { mat, p: [], n: [], u: [], c: [], w: [], parent, cast }));
-    const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal, uv = q.attributes.uv, m = named ? surfaceDef(s).m || 1 : 1, c = tint ? new THREE.Color(tint) : WHITE, e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), f = new THREE.Vector3();
+    const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal, uv = q.attributes.uv, own = q.attributes.color, m = named ? surfaceDef(s).m || 1 : 1, c = tint ? new THREE.Color(tint) : WHITE, e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), f = new THREE.Vector3();
     for (let i = 0; i < p.count; i += 3) {
       f.crossVectors(e1.set(p.getX(i + 1) - p.getX(i), p.getY(i + 1) - p.getY(i), p.getZ(i + 1) - p.getZ(i)), e2.set(p.getX(i + 2) - p.getX(i), p.getY(i + 2) - p.getY(i), p.getZ(i + 2) - p.getZ(i))).normalize();
       const ax = Math.abs(f.x), ay = Math.abs(f.y), az = Math.abs(f.z);
@@ -288,7 +289,7 @@ export abstract class Place implements Level {
         if (keepUv && uv) b.u.push(uv.getX(k), uv.getY(k));
         else if (ay > 0.75 && ay >= ax && ay >= az) b.u.push(x / m, z / m);
         else b.u.push((x * tx + z * tz) / m, y / m);
-        b.c.push(c.r, c.g, c.b);
+        if (own) b.c.push(c.r * own.getX(k), c.g * own.getY(k), c.b * own.getZ(k)); else b.c.push(c.r, c.g, c.b);
         if (named) { if (wall) b.w.push(10 - (y - wall[0]), 10 - (wall[1] - y)); else b.w.push(0, 0); }
       }
     }
@@ -424,10 +425,23 @@ export abstract class Place implements Level {
     this.tick((_, t) => set(t));
   }
   /** fungo que cresce sobre superfícies: cachos e fios */
-  growth(x: number, y: number, z: number, r: number, n = 18, seed = 1): void {
-    const R = seeded(Math.round(seed * 97 + x * 13 + z * 7));
-    for (let i = 0; i < n; i++) { const a = R() * 6.283, e = R() * 1.57, q = r * (0.3 + R() * 0.7), s = r * (0.1 + R() * 0.24), g = R() < 0.4 ? new THREE.CylinderGeometry(s, s * 0.35, s * 0.3, 9) : new THREE.IcosahedronGeometry(s, 1); this.add('fungo', g.rotateX(R() * 2 - 1).rotateZ(R() * 2 - 1).translate(x + Math.cos(a) * Math.cos(e) * q, y + Math.sin(e) * q * 0.8, z + Math.sin(a) * Math.cos(e) * q), R() < 0.3 ? '#ffb25e' : R() < 0.5 ? '#9a6a48' : null); }
-    for (let i = 0; i < n / 2; i++) { const a = R() * 6.283, l = r * (0.8 + R()); this.bar('fungo', [x, y + 0.05, z], [x + Math.cos(a) * l, y + R() * 0.12, z + Math.sin(a) * l], 0.018 + R() * 0.02, '#8a5a34'); }
+  growth(x: number, y: number, z: number, r: number, n = 18, seed = 1, wall: [number, number] | null = null): void {
+    const M = new THREE.Matrix4().makeTranslation(x, y, z);
+    // numa parede o cacho cresce deitado: o `cima` local passa a ser a normal
+    if (wall) M.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(wall[0], 0, wall[1]))));
+    const put = (g: THREE.BufferGeometry, t: string | null = null) => this.add('fungo', g.applyMatrix4(M), t);
+    const R = seeded(Math.round(seed * 97 + x * 13 + z * 7)), big = Math.max(1, Math.round(n / 7));
+    if (wall) {
+      // políporos em andares: cada leque sai na horizontal, os maiores em baixo
+      const yaw = Math.atan2(wall[0], wall[1]), N = Math.round(n * 1.1);
+      for (let i = 0; i < N; i++) { const h = (i + R() * 0.8) / N, w = r * 0.75 * Math.sin(Math.min(1, h * 1.15 + 0.12) * Math.PI) + r * 0.1, o = (R() * 2 - 1) * w, s = r * (0.2 + R() * 0.26) * (1.15 - h * 0.55); this.add('fungo', shelf(R, s).rotateX((R() - 0.4) * 0.22).rotateZ((R() - 0.5) * 0.3).rotateY(yaw).translate(x - wall[0] * 0.02 + wall[1] * o, y - r * 0.75 + h * r * 1.5, z - wall[1] * 0.02 - wall[0] * o)); }
+      for (let i = 0; i < n / 2; i++) { const a = R() * 6.283, q = r * (0.6 + R() * 0.5); put(cap(R, r * (0.05 + R() * 0.06)).translate(Math.cos(a) * q, -0.01, Math.sin(a) * q)); }
+    } else {
+    for (let i = 0; i < big; i++) { const a = (i / big) * 6.283 + R(), q = r * 0.38 * R(), s = r * (0.26 + R() * 0.2); put(lobe(R, s, 3).translate(Math.cos(a) * q, s * 0.35, Math.sin(a) * q)); }
+    for (let i = 0; i < n * 0.6; i++) { const a = R() * 6.283, h = R(), q = r * (0.42 - h * 0.18), s = r * (0.22 + R() * 0.28) * (1 - h * 0.4); put(shelf(R, s).rotateX((R() - 0.5) * 0.3).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * q, h * r * 0.62, Math.sin(a) * q)); }
+    for (let i = 0; i < n * 0.7; i++) { const a = R() * 6.283, q = r * (0.55 + R() * 0.55); put(cap(R, r * (0.06 + R() * 0.1)).translate(Math.cos(a) * q, -0.01, Math.sin(a) * q)); }
+    }
+    if (r >= 0.5) for (const g of veins(R, 5, r * 1.9, 0.012 + r * 0.02, (u, v) => new THREE.Vector3(u, 0.012 + 0.008 * Math.sin(u * 9 + v * 7), v))) put(g, '#b98a5c');
   }
   /** raiz que segue uma linha */
   root3(pts: V3[], r: number): void { const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))); this.add('fungo', new THREE.TubeGeometry(c, pts.length * 5, r, 6), '#9b6a3e'); }
