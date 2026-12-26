@@ -93,7 +93,7 @@ export class Cais extends Place {
     this.hemi('#6f8a94', '#1a211f', 0.85);
     this.lamp(-9.4, LAND + 3.4, 1.4, '#ffb05a', 46, 24); this.glare(-9.4, LAND + 3.3, 1.2, '#ffb05a', 3.4, 0.6);
     // a claridade fria da praça, por trás de tudo
-    this.glare(1, LAND + 1.6, -40, '#8fb4c4', 40, 0.3); this.shaft([5, LAND, -58], [-12, 58, -86], 1.5, 11, '#a8c8d8', 0.15);
+    this.glare(5, LAND + 1, -58, '#8fb4c4', 34, 0.34); this.shaft([5, LAND, -58], [-12, 58, -86], 1.5, 11, '#a8c8d8', 0.15);
     this.lightning([-0.7, 0.75, 0.9], 3.6, 7, flash);
     this.tick((dt, t) => {
       if (this.loose > 0) { this.loose += dt; const v = Math.min(5.5, this.loose * 1.3); this.boat.position.z += dt * v; this.boat.position.x -= dt * v * 0.12; this.boat.rotation.y = Math.min(this.boat.rotation.y + dt * 0.9, Math.PI * 2 - 0.12); this.boat.visible = this.boat.position.z < 95; }
