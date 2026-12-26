@@ -60,8 +60,17 @@ function wallTextures() {
       box(-1.22, 0, 2.44, 2.95, fr, '#000');
       const gr = g.createLinearGradient(0, Y - 2.8 * sy, 0, Y); gr.addColorStop(0, '#8d7a58'); gr.addColorStop(.55, '#51483a'); gr.addColorStop(1, '#24211d');
       box(-1.12, .38, 1.28, 2.05, gr, '#0f0'); box(.26, .06, .86, 2.37, gr, '#0f0'); box(-1.12, 2.5, 2.24, .36, '#4d4436', '#0f0');
-      for (let i = 0; i < 9; i++) box(-1.08 + R() * 1.05, .4, .06 + R() * .14, .2 + R() * .9, pick(['#c9b28a', '#a4453a', '#e8e0cf', '#47606b', '#87924f'], R()));
-      for (let i = 0; i < 4; i++) box(-1 + i * .3, 2.2, .1, .08, '#fff3cf');
+      // cada montra com o seu ofício: bustos de alfaiate, frascos de farmácia, chapéus, livros
+      const at = (x, y) => [X + (1.5 + x) * sx, Y - y * sy], el = (x, y, a, b, c) => { const [u, v] = at(x, y); g.fillStyle = c; g.beginPath(); g.ellipse(u, v, a * sx, b * sy, 0, 0, 7); g.fill(); };
+      box(-1.1, .38, 1.24, .1, '#3a2c1e'); for (const y of bay === 1 || bay === 3 ? [.98, 1.5] : [1.62]) { box(-1.1, y, 1.24, .035, '#5b452d'); box(-1.1, y - .05, 1.24, .05, 'rgba(0,0,0,.4)'); }
+      if (bay === 0) for (const [x, c] of [[-.84, '#7d6a50'], [-.4, '#39434a'], [-.02, '#6d3530']]) { box(x - .015, .48, .03, .3, '#241c14'); el(x, 1.02, .15, .27, c); el(x, 1.2, .17, .1, c); el(x, 1.34, .045, .07, '#a08a66'); el(x + .06, 1, .05, .24, 'rgba(0,0,0,.28)'); }
+      if (bay === 1) for (const y of [.48, 1.02, 1.54]) for (let i = 0; i < 8; i++) { const x = -1.02 + i * .145 + R() * .02, h = .18 + R() * .16, c = pick(['#5d6b46', '#6b4426', '#b9b09a', '#3c5058', '#8a7a4a'], R()); box(x - .038, y, .076, h, c); box(x - .015, y + h, .03, .06, c); box(x - .034, y + h * .25, .068, h * .36, '#cfc5a8'); }
+      if (bay === 2) { for (const [x, y, c] of [[-.82, .5, '#2c2a28'], [-.36, .5, '#6b5a44'], [.02, .5, '#3b4640'], [-.6, 1.66, '#594133'], [-.14, 1.66, '#23262a']]) { box(x - .012, y, .024, .28, '#7a6240'); el(x, y + .29, .17, .035, c); el(x, y + .36, .1, .085, c); el(x, y + .33, .1, .018, '#15120e'); } }
+      if (bay === 3) for (const y of [.48, 1.02, 1.54]) { let x = -1.06; while (x < .06) { const w = .035 + R() * .04, h = .24 + R() * .14, c = pick(['#5c2b24', '#2e3f38', '#7b6a4a', '#33404c', '#8f8468', '#43301f'], R()); if (R() < .86) { box(x, y, w * .9, h, c); box(x, y + h * .72, w * .9, .012, 'rgba(210,180,110,.7)'); } x += w; } }
+      // vidro sujo, fita em cruz e um aviso colado
+      for (let i = 0; i < 9; i++) box(-1.12 + R() * 1.1, .38, .03 + R() * .12, .3 + R() * 1.7, 'rgba(150,140,115,.05)');
+      box(.42, 1.35, .36, .46, '#c9c0a4'); box(.47, 1.68, .26, .05, '#7d2a20'); for (let i = 0; i < 4; i++) box(.47, 1.57 - i * .055, .2 + R() * .07, .02, '#55503f');
+      box(-1.22, 2.42, 2.44, .07, 'rgba(0,0,0,.35)');
     }
     if (row === ROWS.balcony) { stone(-.82, 0, 1.64, 2.98); glass(-.62, .03, 1.24, 2.74, 2, 4); }
     if (row === ROWS.sill || row === ROWS.tile) { stone(-.82, .72, 1.64, 2.26); glass(-.62, .92, 1.24, 1.86, 2, 3); }

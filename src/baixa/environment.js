@@ -63,13 +63,13 @@ export function buildGround(data, H, scene, wet = null) {
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const o = j * nx + i; I.push(o, o + nx, o + 1, o + 1, o + nx, o + nx + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
   const mat = new THREE.MeshStandardMaterial({ roughness: .9 });
-  const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: kept.cob ??= cobbles() }, noi: { value: kept.noise ??= noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null } };
+  const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: kept.cob ??= cobbles() }, noi: { value: kept.noise ??= noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null }, uFlip: { value: -1 } };
   mat.addEventListener('dispose', () => { mA.dispose(); mB.dispose(); });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW;uniform sampler2D mA,mB,cob,noi;uniform float uPud,uT,uRip;uniform samplerCube uCube;float wetR;float gPud;${BUMP_GLSL}
+      varying vec3 vW;uniform sampler2D mA,mB,cob,noi;uniform float uPud,uT,uRip;uniform samplerCube uCube;uniform float uFlip;float wetR;float gPud;${BUMP_GLSL}
       float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       // anéis da chuva: gradiente de ondas circulares em células
       vec2 rip(vec2 p,float t){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?1.7:2.9)+float(k)*7.3,i=floor(q),f=fract(q)-.5;float r=hs(i),a=fract(t*(.7+.5*r)+r*9.);vec2 o=f-(vec2(hs(i+3.1),hs(i+5.7))-.5)*.5;float d=length(o);g+=o/(d+.001)*sin((d-a*.5)*62.)*smoothstep(.09,.0,abs(d-a*.5))*(1.-a);}return g;}`)
@@ -112,11 +112,11 @@ export function buildGround(data, H, scene, wet = null) {
       vec2 wq=vW.xz+(texture2D(noi,vW.xz/19.+uT*.004).rg-.5)*6.;w+=vec2(sin(wq.x*3.1+wq.y*1.7+uT*1.3),cos(wq.y*2.7-wq.x*1.9+uT*1.1))*.011*smoothstep(38.,4.,length(vViewPosition));
       normal=normalize(mix(normal,normalize((viewMatrix*vec4(w.x,1.,w.y,0.)).xyz),gPud));}`)
       .replace('#include <opaque_fragment>', `if(uPud>.001){vec3 nw=inverseTransformDirection(normal,viewMatrix),vd=inverseTransformDirection(normalize(-vViewPosition),viewMatrix),rr=reflect(vd,normalize(mix(vec3(0.,1.,0.),nw,.75)));rr.y=abs(rr.y);
-        float fr=.05+.95*pow(1.-max(dot(-vd,nw),0.),4.);vec3 mir=textureCube(uCube,vec3(-rr.x,rr.yz)).rgb;outgoingLight=mix(outgoingLight,mir,clamp(fr*(gPud*.92+(1.-gPud)*.16),0.,.95));}
+        float fr=.05+.95*pow(1.-max(dot(-vd,nw),0.),4.);vec3 mir=textureCube(uCube,vec3(uFlip*rr.x,rr.yz)).rgb;outgoingLight=mix(outgoingLight,mir,clamp(fr*(gPud*.92+(1.-gPud)*.26),0.,.95));}
       #include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=wetR;');
   };
-  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; scene.add(m); m.userData.wet = U;
 
   // muro do cais e carris
   const q = new Batch(), wall = new THREE.Color('#a89f8c'), steel = new THREE.Color('#8b9094'), L = data.land;
@@ -243,12 +243,26 @@ export function tramModel() {
   const g = new THREE.Group(), M = o => new THREE.MeshStandardMaterial(o), y = M({ color: '#f2b61c', roughness: .35 }), w = M({ color: '#f4eedd', roughness: .4 }), d = M({ color: '#23211f', roughness: .6 }), gl = M({ color: '#39464a', roughness: .08, metalness: .3, emissive: '#ffc37a', emissiveIntensity: 0 });
   const add = (mat, ...l) => { const m = new THREE.Mesh(merge(l), mat); m.castShadow = true; m.receiveShadow = true; g.add(m); };
   const hullS = (W, L, r) => { const s = new THREE.Shape(); s.moveTo(-W, -L + r); s.quadraticCurveTo(-W, -L, 0, -L - .25); s.quadraticCurveTo(W, -L, W, -L + r); s.lineTo(W, L - r); s.quadraticCurveTo(W, L, 0, L + .25); s.quadraticCurveTo(-W, L, -W, L - r); return s; };
-  const ex = (W, L, h, y0) => new THREE.ExtrudeGeometry(hullS(W, L, .9), { depth: h, bevelEnabled: false, curveSegments: 8 }).rotateX(-Math.PI / 2).translate(0, y0, 0);
+  const ex = (W, L, h, y0) => new THREE.ExtrudeGeometry(hullS(W, L, .9), { depth: h, bevelEnabled: false, curveSegments: 18 }).rotateX(-Math.PI / 2).translate(0, y0, 0);
   add(d, ex(1.02, 3.6, .3, .32), ...[-.55, .55].flatMap(x => [-1.4, 1.4].map(z => new THREE.CylinderGeometry(.34, .34, .12, 16).rotateZ(Math.PI / 2).translate(x, .34, z))), boxAt(0, 3.55, 0, .08, .5, .08), new THREE.CylinderGeometry(.025, .025, 3.6, 6).rotateX(-1.15).translate(0, 4.3, -1.6));
   add(y, ex(1.14, 4, 1.0, .6)); add(gl, ex(1.07, 3.93, .85, 1.6)); add(w, ex(1.16, 4.02, .12, 1.55), ex(1.16, 4.02, .42, 2.45), ex(1.02, 3.8, .16, 2.87), ex(.7, 3.2, .16, 3.03));
   add(w, ...[-1.09, 1.09].flatMap(x => [-3, -2.1, -1.2, -.3, .6, 1.5, 2.4, 3.1].map(z => boxAt(x, 2.02, z, .08, .9, .12))), ...[-3.98, 3.98].flatMap(z => [-.42, .42].map(x => boxAt(x, 2.02, z, .09, .9, .1))));
   const [c, k] = canvas(256, 64); k.fillStyle = '#111'; k.fillRect(0, 0, 256, 64); k.fillStyle = '#ffd98a'; k.font = '600 34px Figtree, sans-serif'; k.textAlign = 'center'; k.fillText('28E  Graça', 128, 44);
   const t = texture(c), s = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#fff', emissiveIntensity: .7 });
   for (const r of [0, Math.PI]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1, .26), s); p.position.set(0, 2.66, r ? -4.3 : 4.3); p.rotation.y = r; g.add(p); const hl = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#ffe2ad', emissiveIntensity: 1.2 })); hl.position.set(0, 1.1, r ? -4.24 : 4.24); g.add(hl); }
+  // o que o olho procura num elétrico: filete, almofadas, ventiladores, limpa-vias, estribos, pegas e para-choques
+  const k2 = M({ color: '#1a1816', roughness: .5 }), wd = M({ color: '#5a3a22', roughness: .6 }), br = M({ color: '#a98544', roughness: .35, metalness: .4 }), red = M({ color: '#7a1d14', roughness: .3 });
+  add(k2, ex(1.147, 4.007, .018, 1.5), ex(1.147, 4.007, .012, .84), ex(1.146, 4.006, .03, .6));
+  add(wd, ...[-1.085, 1.085].flatMap(x => [-2.55, -1.65, -.75, .15, 1.05, 1.95, 2.75].flatMap(z => [boxAt(x, 2.05, z, .05, .035, .78), boxAt(x, 2.42, z, .06, .05, .8), boxAt(x, 1.64, z, .06, .05, .8)])));
+  add(k2, ...[-.62, .62].flatMap(x => [-2.4, -1.6, -.8, 0, .8, 1.6, 2.4].map(z => boxAt(x, 3.12, z, .2, .1, .5))));                                   // lanternim
+  add(d, ...[-1, 1].flatMap(s => [...Array.from({ length: 9 }, (_, i) => boxAt(-.8 + i * .2, .2, s * (4.18 - Math.abs(i - 4) * .03), .045, .3, .05)), boxAt(0, .36, s * 4.16, 1.8, .06, .07), boxAt(0, .07, s * 4.16, 1.8, .05, .07)]));   // limpa-vias
+  add(d, ...[-1, 1].flatMap(s => [-3.35, 3.35].flatMap(z => [boxAt(s * 1.16, .34, z, .26, .045, .8), boxAt(s * 1.12, .5, z, .03, .34, .04)])));                                                     // estribos
+  add(br, ...[-1, 1].flatMap(s => [-3.72, -2.96, 2.96, 3.72].map(z => new THREE.CylinderGeometry(.016, .016, 1.1, 8).translate(s * 1.17, 1.6, z))), ...[-1, 1].map(s => new THREE.TorusGeometry(.17, .03, 8, 28).translate(0, 1.1, s * 4.255)));
+  add(d, ...[-1, 1].flatMap(s => [new THREE.CylinderGeometry(.05, .07, .26, 12).rotateX(Math.PI / 2).translate(0, .5, s * 4.34), boxAt(0, .56, s * 4.28, .9, .1, .1)]));
+  add(red, ...[-1, 1].flatMap(s => [-.72, .72].map(x => new THREE.CylinderGeometry(.055, .055, .05, 14).rotateX(Math.PI / 2).translate(x, .92, s * 4.12))));
+  add(k2, ...[-1, 1].flatMap(s => [0, 1, 2, 3, 4].flatMap(i => [boxAt(s * 1.145, .7 + i * .05, -1.7, .012, .018, .7), boxAt(s * 1.145, .7 + i * .05, 1.7, .012, .018, .7)])), ...[-1, 1].map(s => new THREE.CylinderGeometry(.012, .012, .6, 6).rotateZ(.5).translate(.2, 1.95, s * 4.2)));
+  add(d, ex(.95, 3.4, .05, .92 + 2.26), boxAt(0, 3.3, 1.9, .5, .16, .9), ...[-1, 1].map(s => new THREE.CylinderGeometry(.018, .018, 6, 6).rotateX(Math.PI / 2).translate(s * .82, 3.13, 0)));
+  // interior: bancos de palhinha e varões
+  add(wd, ...[-.68, .68].flatMap(x => [-2.4, -1.5, -.6, .3, 1.2, 2.1].flatMap(z => [boxAt(x, 1.62, z, .7, .06, .42), boxAt(x, 1.86, z - .2, .7, .46, .05)])));
   g.userData.light = gl; return g;
 }

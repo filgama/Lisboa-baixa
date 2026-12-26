@@ -14,7 +14,7 @@ const C = Math.cos(GRID), S = Math.sin(GRID);
 export interface City { floor(x: number, z: number): number; segs: Seg[]; group: THREE.Group; local(x: number, z: number): [number, number] }
 
 /** `cx, cz` passa a ser a origem; -z aponta para o Rossio e +z para o rio */
-export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number } = {}): City {
+export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number; puddles?: number } = {}): City {
   const data = p.ctx.data, H = makeGround(data.grid) as (x: number, z: number) => number;
   const world = (x: number, z: number): [number, number] => [cx + x * C + z * S, cz - x * S + z * C];
   const local = (x: number, z: number): [number, number] => { const dx = x - cx, dz = z - cz; return [dx * C - dz * S, dx * S + dz * C]; };
@@ -34,7 +34,8 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
     walls = c.colliders as Seg[];
     if (o.landmarks) buildLandmarks(cut, H, group as any, walls, statue);
     group.children.slice().forEach((m) => weather(m as any));
-    if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
+    if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: o.puddles ?? 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
+    if (o.ground !== false && p.ctx.renderer && !p.ctx.soft) mirrorOnce(p);
     let last = 0;
     p.tick((_, t, v) => { rainTime.value = t; if (t - last < 0.3 && last) return; last = t; const w = o.follow === false ? [cx, cz] : world(v.player.x, v.player.z); c.update(w[0], w[1], o.reach ?? (p.ctx.soft ? 26 : 55)); });
   }
@@ -51,6 +52,24 @@ function skyCube(): THREE.CubeTexture {
   sky6.colorSpace = THREE.SRGBColorSpace;
   sky6.needsUpdate = true;
   return sky6;
+}
+/** as poças refletem as fachadas verdadeiras: uma fotografia à volta do jogador, repetida de longe a longe */
+function mirrorOnce(p: Place): void {
+  const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(0.4, 160, rt), last = new THREE.Vector3(9e9, 0, 0), at = new THREE.Vector3();
+  let mesh: THREE.Mesh | null = null, busy = false; p.root.traverse((o) => { if (o.userData.wet) mesh = o as THREE.Mesh; });
+  if (!mesh) return;
+  const m = mesh as THREE.Mesh; let frames = 0;
+  p.tick((_, __, v) => { at.set(v.player.x, v.player.y, v.player.z); });
+  p.root.add(cam);
+  m.onBeforeRender = (r, scene) => {
+    if (busy || ++frames < 2 || last.distanceTo(at) < 34) return;
+    busy = true; last.copy(at); cam.position.set(at.x, at.y + 2.6, at.z - 5);
+    const hid: THREE.Object3D[] = []; scene.traverse((o) => { if (o.visible && ((o as THREE.SkinnedMesh).isSkinnedMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Mesh).renderOrder >= 20)) { o.visible = false; hid.push(o); } });
+    const shadows = r.shadowMap.autoUpdate, tone = r.toneMapping; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping;
+    cam.update(r, scene as THREE.Scene);
+    r.shadowMap.autoUpdate = shadows; r.toneMapping = tone; hid.forEach((o) => { o.visible = true; });
+    const u = m.userData.wet as Record<string, { value: unknown }>; u.uCube.value = rt.texture; u.uFlip.value = 1; busy = false;
+  };
 }
 const rainTime = { value: 0 };
 

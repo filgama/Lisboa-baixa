@@ -91,7 +91,9 @@ export class Cais extends Place {
     const flash = nightSky(this, { k: 1.25 });
     rain(this, 3600);
     this.hemi('#6f8a94', '#1a211f', 0.85);
-    this.lamp(-9.4, LAND + 3.4, 1.4, '#ffb05a', 12, 15);
+    this.lamp(-9.4, LAND + 3.4, 1.4, '#ffb05a', 46, 24); this.glare(-9.4, LAND + 3.3, 1.2, '#ffb05a', 3.4, 0.6);
+    // a claridade fria da praça, por trás de tudo
+    this.glare(1, LAND + 1.6, -40, '#8fb4c4', 40, 0.3); this.shaft([5, LAND, -58], [-12, 58, -86], 1.5, 11, '#a8c8d8', 0.15);
     this.lightning([-0.7, 0.75, 0.9], 3.6, 7, flash);
     this.tick((dt, t) => {
       if (this.loose > 0) { this.loose += dt; const v = Math.min(5.5, this.loose * 1.3); this.boat.position.z += dt * v; this.boat.position.x -= dt * v * 0.12; this.boat.rotation.y = Math.min(this.boat.rotation.y + dt * 0.9, Math.PI * 2 - 0.12); this.boat.visible = this.boat.position.z < 95; }
@@ -127,10 +129,13 @@ export class Cais extends Place {
     this.plate = 'A ÁGUA — 22:17';
     this.hurry = false;
     yield* this.pause(2);
-    this.plate = null; this.veil = 'none'; this.frozen = false;
+    this.plate = null; this.veil = 'none';
     this.loose = 0.01;
     this.strike(1);
     storyAudio.outboard(9);
+    // rente à água: a coluna inteira, os degraus a sair do rio e, lá em cima, a claridade da praça
+    yield* this.film({ from: [6.9, 0.75, 23.4], to: [5.5, 1.05, 21.9], look: [-3.4, 4.3, 6], lookTo: [-3.9, 4.6, 6], time: 5, fov: 50 }, { from: [5.5, 1.05, 21.9], to: this.host.eye?.().from ?? [0, 2, 20], look: [-3.9, 4.6, 6], lookTo: this.host.eye?.().look ?? [0, 2, 0], time: 1.6, fov: 50, fovTo: this.host.eye?.().fov ?? 60 });
+    this.frozen = false;
     let surf = 0.35; this.tick((dt) => { if ((surf -= dt) < 0) { surf = 2.6 + Math.random() * 2; storyAudio.wave(this.player.z > 6 ? 1 : 0.4); } });
     // a primeira vez que a lanterna sobe, vê-se a hora
     let up = false; const T0 = this.time;

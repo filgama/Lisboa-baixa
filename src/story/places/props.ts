@@ -5,6 +5,7 @@ import type { Place, V3 } from '../place';
 import { seeded } from '../place';
 import { propMesh, prop, type PropId } from '../../ue5/models/library';
 import { tramModel } from '../../baixa/environment.js';
+import { weather } from '../../baixa/decay.js';
 
 export function crate(p: Place, x: number, y: number, z: number, s = 0.7, ry = 0, solid = true): void {
   p.box('madeira', x, y, z, s, s, s, ry, '#b08a5c');
@@ -119,9 +120,19 @@ export function moss(p: Place, at: V3[], size: number, seed = 3, parent?: THREE.
 /** raiz grossa que levanta a calçada */
 export const root = (p: Place, pts: V3[], r: number, seed = 5): void => barkRoot(p, pts, r, seed);
 /** pedras da calçada arrancadas */
+const sett = (R: () => number, s: number): THREE.BufferGeometry => {
+  const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), q = g.attributes.position, seen = new Map<string, number[]>(), a = 0.75 + R() * 0.5, b = 0.6 + R() * 0.4;
+  for (let i = 0; i < q.count; i++) {
+    const v = [q.getX(i), q.getY(i), q.getZ(i)], k = v.join(), l = Math.hypot(...v) || 1;
+    // cantos gastos e faces lascadas; os vértices iguais mexem juntos
+    const j = seen.get(k) ?? v.map((e) => e * (1 - 0.34 * Math.max(0, l - 0.5)) + (R() - 0.5) * 0.17); seen.set(k, j);
+    q.setXYZ(i, j[0] * s * a, j[1] * s * b, j[2] * s);
+  }
+  g.computeVertexNormals(); return g;
+};
 export function cobbles(p: Place, x: number, y: number, z: number, r: number, n: number): void {
   const R = seeded(Math.round(x * 13 + z * 7));
-  for (let i = 0; i < n; i++) { const a = R() * 6.283, d = Math.sqrt(R()) * r, s = 0.09 + R() * 0.09; p.add('lioz', new THREE.BoxGeometry(s, s * 0.8, s).rotateX(R() * 2).rotateY(R() * 3).translate(x + Math.cos(a) * d, y + s * 0.3, z + Math.sin(a) * d), R() < 0.3 ? '#5c5a55' : '#cfc7b5'); }
+  for (let i = 0; i < n; i++) { const a = R() * 6.283, d = R() * r, s = 0.07 + R() * 0.075; p.add('lioz', sett(R, s).rotateX(R() * 2).rotateY(R() * 3).translate(x + Math.cos(a) * d, y + s * 0.18, z + Math.sin(a) * d), R() < 0.3 ? '#5c5a55' : '#cfc7b5'); }
 }
 /** o 28 descarrilado: sujo, sem luz, com ferro retorcido à frente */
 export function tram(p: Place, x: number, y: number, z: number, yaw: number, solid = true): THREE.Group {
@@ -131,7 +142,7 @@ export function tram(p: Place, x: number, y: number, z: number, yaw: number, sol
   if (typeof document !== 'undefined') {
     const t = tramModel() as THREE.Group;
     t.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m?.color) return; m.color.multiplyScalar(m.color.r > 0.8 && m.color.b < 0.4 ? 0.62 : 0.5); m.roughness = Math.min(0.9, m.roughness + 0.25); m.emissiveIntensity = 0; });
-    g.add(t);
+    weather(t as never); g.add(t);
     hera(p, 1.18, 0.7, 0.4, Math.PI / 2, 6, 1.6, 34, 11, g); hera(p, -1.18, 0.7, -0.6, -Math.PI / 2, 5, 1.2, 20, 12, g);
     for (let i = 0; i < 5; i++) p.bar('ferro', [-0.8 + i * 0.35, 0.5, 4.1], [-1 + i * 0.5, 0.9 + (i % 3) * 0.35, 4.8 + (i % 2) * 0.4], 0.025, '#7a4a2c', false, g);
   }

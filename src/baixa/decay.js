@@ -132,6 +132,13 @@ function paintMaterial() {
   return m;
 }
 
+/** um veículo abandonado, solto: carro, carrinha ou autocarro */
+export function vehicle(kind, colour) {
+  const g = new THREE.Group(), G = carBody(kind), one = [0], put = () => {};
+  instanced(g, G.body, paintMaterial(), one, (v, i, q) => q.setColorAt(i, new THREE.Color(colour)), true);
+  instanced(g, G.glass, new THREE.MeshStandardMaterial({ color: '#1b2326', roughness: .1, metalness: .2 }), one, put); instanced(g, G.dark, new THREE.MeshStandardMaterial({ color: '#141414', roughness: .85 }), one, put, true); instanced(g, G.lights, new THREE.MeshStandardMaterial({ color: '#8f7a64', roughness: .25 }), one, put);
+  return g;
+}
 /**
  * Escolhe onde ficam os veículos e devolve também os seus colisores.
  * @param clear distância à parede mais próxima
