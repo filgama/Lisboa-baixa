@@ -460,7 +460,7 @@ export class SurvivalHorrorSandbox {
     }
     if (!refineStep(24) && !late) return true;
     if (!w.ready && !late) return true;
-    this.draw();
+    this.post?.rescan(); this.draw();
     if (++w.drawn < 3 && !late) return true;
     this.warming = null as typeof this.warming; this.lastTickMs = performance.now(); this.governor?.hold();
     return false;

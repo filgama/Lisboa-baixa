@@ -220,6 +220,8 @@ export class PostFx {
     u.uShadow.value.copy(l.shadow.matrix);
   }
   /** os candeeiros mais próximos ganham halo */
+  /** cena nova, luzes novas */
+  rescan(): void { this.scan = 0; }
   private nearLamps(scene: THREE.Scene, camera: THREE.Camera): void {
     if (this.scan-- <= 0) { this.scan = 30; this.lamps = []; scene.traverseVisible((o) => { if ((o as THREE.PointLight).isPointLight) this.lamps.push(o as THREE.PointLight); }); }
     const u = this.air.uniforms, c = this.v.setFromMatrixPosition(camera.matrixWorld).clone();

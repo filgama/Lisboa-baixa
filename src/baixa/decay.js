@@ -74,7 +74,7 @@ export function buildRain(scene, n = 5200, dry = null) {
       float len=L<.5?.34:L<1.5?.42+.2*position.x:1.5,wd=L<.5?.0032:L<1.5?.0016+d*.00042:.007+d*.0004;
       a=L<.5?smoothstep(2.4,1.4,d)*smoothstep(.45,.9,d)*.34:L<1.5?smoothstep(12.,5.,d)*smoothstep(1.2,2.6,d):smoothstep(31.,20.,d)*smoothstep(9.,15.,d)*.5;
       // mais fino do que um píxel, o risco saía tracejado: alarga-se e fica mais transparente na mesma conta
-      float mn=.8*px*d;if(wd<mn){a*=max(wd/mn,.35);wd=mn;}
+      float mn=.8*px*d;if(wd<mn){a*=max(wd/mn,.15);wd=mn;}
       if(all(greaterThan(w,lo))&&all(lessThan(w,hi)))a=0.;
       vec3 side=normalize(cross(dir,w-c));w+=-dir*len*e.x+side*wd*e.y;q2=e.xy;
       gl_Position=a<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}`,
