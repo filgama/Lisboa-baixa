@@ -112,7 +112,7 @@ const sacs = (S: Sculpture, pts: Array<[V3, V3]>, r: number, seed: number, fine:
   for (const [f, t] of pts) { const q = S.stick(f, t); S.sac(q.p, q.n, r * (0.45 + R() * 0.75), q.bone, core, rim, fine); }
 };
 
-type Grow = (S: Sculpture, f: BodyFile, J: Joints, fine: number) => void;
+type Grow = (S: Sculpture, f: BodyFile, J: Joints, fine: number, v: number) => void;
 /** juntas para as peças da cara: base do crânio medida a partir do topo da cabeça */
 function faceJoints(f: BodyFile, g = 1): Joints {
   const J = f.meta.J.map((p) => [...p] as V3), { top, z } = f.meta.face;
@@ -120,17 +120,31 @@ function faceJoints(f: BodyFile, g = 1): Joints {
   return J;
 }
 
-const lurker: Grow = (S, f, J, fine) => {
+/** quatro feitios: coroa de fungo de um lado; crânio nu com o fungo no ombro; cara tomada; costas em cogumelo */
+const lurker: Grow = (S, f, J, fine, v) => {
   const F = faceJoints(f), h = F[B.head], top = f.meta.face.top;
   maw(S, f, { y: 0.172, w: 0.036, h: 0.022, long: 0.013, n: 11, seed: 4 });
   // meia coroa de fungo do lado esquerdo da cabeça
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; v === 0 && i < 9; i++) {
     const a = -0.5 + i * 0.44, q = S.stick([0.05 + Math.sin(a) * 0.2, top + 0.02 + 0.03 * Math.cos(i), h[2] + Math.cos(a) * 0.2], [0.02, top - 0.07, h[2]]);
     S.petal({ at: add(q.p, q.n, -0.006), dir: add(q.n, [0.35, 0.35, 0]), up: [0, 1, 0.1], len: 0.06 + (i % 3) * 0.016, spread: 1.9, curl: 0.05, ruffle: 0.16, inner: SHELF_IN, outer: PETAL_OUT, bone: B.head, seed: 60 + i, fine });
   }
-  tendrils(S, scatter(12, 8, [-0.16, top - 0.02, -0.14], [0.03, top + 0.12, 0.1], () => [0, top - 0.07, h[2]]), 0.075, 3, SHELF_OUT);
-  shelves(S, scatter(9, 21, [0.02, 1.26, -0.5], [0.22, 1.45, -0.4], (p) => [p[0] * 0.6, p[1], 0]), 0.085, 12, fine);
+  if (v === 0) {
+    tendrils(S, scatter(12, 8, [-0.16, top - 0.02, -0.14], [0.03, top + 0.12, 0.1], () => [0, top - 0.07, h[2]]), 0.075, 3, SHELF_OUT);
+    shelves(S, scatter(9, 21, [0.02, 1.26, -0.5], [0.22, 1.45, -0.4], (p) => [p[0] * 0.6, p[1], 0]), 0.085, 12, fine);
+  } else if (v === 1) {
+    const sh = mir(J[B.armL]);
+    shelves(S, scatter(16, 25, [sh[0] - 0.12, sh[1] - 0.06, -0.24], [sh[0] + 0.12, sh[1] + 0.22, 0.2], () => sh), 0.1, 17, fine, { thick: 0.2 });
+    sacs(S, scatter(9, 26, [-0.12, top - 0.1, -0.2], [-0.04, top + 0.04, 0.1], () => [0, top - 0.08, h[2]]), 0.02, 18, fine);
+  } else if (v === 2) {
+    shelves(S, scatter(11, 27, [-0.02, top - 0.12, 0.3], [0.1, top + 0.02, 0.34], (p) => [p[0] * 0.4, p[1], h[2]]), 0.05, 19, fine, { lift: -0.4, spread: 2 });
+    tendrils(S, scatter(16, 28, [-0.05, top - 0.2, 0.25], [0.14, top - 0.05, 0.3], (p) => [p[0] * 0.4, p[1], h[2]]), 0.055, 20, rgb('#9c4a40'));
+  } else {
+    shelves(S, scatter(30, 29, [-0.24, 1.0, -0.5], [0.24, 1.5, -0.45], (p) => [p[0] * 0.8, p[1], 0]), 0.11, 23, fine, { thick: 0.24, lift: -0.2 });
+    tendrils(S, scatter(9, 30, [-0.1, top, -0.12], [0.1, top + 0.1, 0.02], () => [0, top - 0.08, h[2]]), 0.05, 24, SHELF_OUT);
+  }
   for (const m of [1, -1]) {
+    if (v === 1 && m > 0 || v === 2) continue;
     const M = m > 0 ? (p: V3) => p : mir, sh = M(J[B.armL]), el = M(J[B.foreL]), wr = M(J[B.handL]);
     spikesOn(S, scatter(5, 31 + m, [sh[0] - 0.09, sh[1] + 0.15, -0.2], [sh[0] + 0.09, sh[1] + 0.25, 0.1], () => sh), 0.07, 0.011, 7 + m);
     spikesOn(S, around(el, wr, 4, 40 + m, 0.15, 0.7, 2.2, 0.4), 0.055, 0.009, 40 + m, 0.2);
@@ -239,15 +253,17 @@ const SPEC: Record<EnemyArchetype, Spec> = {
   brute: { grow: bloater, r: 0.21, front: 0.03, body: { w: 0.92, h: 1.45, d: 0.72 } },
   chimera: { grow: chimera, r: 0.23, front: 0.08, body: { w: 1.05, h: 1.5, d: 0.8 } },
 };
-const cache = new Map<EnemyArchetype, CreatureModel>();
+const cache = new Map<string, CreatureModel>();
+/** quantos feitios há de cada um */
+export const VARIANTS: Partial<Record<EnemyArchetype, number>> = { runner: 4 };
 /** cada modelo é montado uma só vez; precisa de `loadLibrary()` feito */
-export function creatureModel(a: EnemyArchetype, soft: boolean): CreatureModel {
-  let m = cache.get(a);
+export function creatureModel(a: EnemyArchetype, soft: boolean, variant = 0): CreatureModel {
+  let m = cache.get(a + variant);
   if (!m) {
-    const f = bodyFile(a), s = SPEC[a], J = f.meta.J, make = (part: 'hi' | 'lo', fine: number) => { const S = new Sculpture([], f.parts[part]); s.grow(S, f, J, fine); return S.geometry(); };
+    const f = bodyFile(a), s = SPEC[a], J = f.meta.J, make = (part: 'hi' | 'lo', fine: number) => { const S = new Sculpture([], f.parts[part]); s.grow(S, f, J, fine, variant); return S.geometry(); };
     const lo = make('lo', 0.5), { top, z } = f.meta.face;
     m = { lo, hi: soft ? lo : make('hi', 1), J, head: { at: [0, top - 0.12, z + s.front], r: s.r }, body: s.body };
-    cache.set(a, m);
+    cache.set(a + variant, m);
   }
   return m;
 }

@@ -1,5 +1,6 @@
 /** Peças que aparecem em mais do que um lugar. */
 import * as THREE from 'three';
+import { barkRoot } from './mare';
 import type { Place, V3 } from '../place';
 import { seeded } from '../place';
 import { propMesh, prop, type PropId } from '../../ue5/models/library';
@@ -116,12 +117,7 @@ export function moss(p: Place, at: V3[], size: number, seed = 3, parent?: THREE.
   many(p, 'hera', 'viva', at.map(([x, y, z]) => [x, y - size * 0.5, z, 1.3 + R() * 0.5, R() * 6.28, R() * 6.28, size * 1.9]), parent);
 }
 /** raiz grossa que levanta a calçada */
-export function root(p: Place, pts: V3[], r: number, seed = 5): void {
-  const c = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), n = Math.max(10, Math.round(c.getLength() * 2)), g = new THREE.TubeGeometry(c, n, r, 9), a = g.attributes.position, R = seeded(seed), w = Array.from({ length: n + 1 }, (_, i) => (0.25 + Math.sin((Math.min(1, (i / n) * 1.25)) * Math.PI) ** 0.6) * (0.85 + R() * 0.3)), o = new THREE.Vector3();
-  for (let i = 0; i <= n; i++) { c.getPointAt(i / n, o); for (let k = 0; k <= 9; k++) { const j = i * 10 + k, f = w[i] * (1 + Math.sin(k * 2.1 + i * 0.4) * 0.14); a.setXYZ(j, o.x + (a.getX(j) - o.x) * f, o.y + (a.getY(j) - o.y) * f, o.z + (a.getZ(j) - o.z) * f); } }
-  g.computeVertexNormals();
-  p.add('lodo', g, '#a08763');
-}
+export const root = (p: Place, pts: V3[], r: number, seed = 5): void => barkRoot(p, pts, r, seed);
 /** pedras da calçada arrancadas */
 export function cobbles(p: Place, x: number, y: number, z: number, r: number, n: number): void {
   const R = seeded(Math.round(x * 13 + z * 7));

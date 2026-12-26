@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { bodyFile, type BodyId } from '../models/library';
 import { B, type Joints } from './biped';
+import { refine } from './refine';
 import { Sculpture, lerp3, rgb, type V3 } from './sculpt';
 
 
@@ -79,7 +80,11 @@ function buildInes(soft: boolean): THREE.BufferGeometry {
 
 /** Tomás: vem inteiro de `tools/models/hero.py` */
 function build(soft: boolean): THREE.BufferGeometry {
-  return open('tomas', soft).S.geometry();
+  const g = open('tomas', soft).S.geometry();
+  if (soft) return g;
+  // as mãos e os antebraços enchem o ecrã no plano do relógio
+  const near = new Set<number>([B.handL, B.foreL]);
+  return refine(g, (bone) => near.has(bone), 1);
 }
 /** almofada: caixa de cantos moles */
 function pillow(w: number, h: number, d: number): THREE.BufferGeometry {

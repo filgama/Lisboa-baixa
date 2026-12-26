@@ -14,6 +14,10 @@ export interface OrganicUniforms {
   uWet: { value: number };
   /** luz de recorte só para o herói: lê-se contra o escuro sem alumiar o cenário */
   uHero: { value: number };
+  /** variação de cada infetado: tinta da roupa, tom da pele e quanto a roupa está rasgada */
+  uDye: { value: THREE.Color };
+  uTone: { value: THREE.Color };
+  uTear: { value: number };
 }
 
 /** cor e relevo de um modelo com texturas próprias (superfície 6) */
@@ -47,11 +51,14 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
     uBurn: { value: 0 },
     uWet: { value: wet },
     uHero: { value: 0 },
+    uDye: { value: new THREE.Color(1, 1, 1) },
+    uTone: { value: new THREE.Color(1, 1, 1) },
+    uTear: { value: 0 },
   };
   const tex = detail();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   mat.userData.u = u;
-  mat.customProgramCacheKey = () => 'organic-v8';
+  mat.customProgramCacheKey = () => 'organic-v9';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { tSkin: { value: tex.skin }, tFungus: { value: tex.fungus }, tCloth: { value: tex.cloth }, tBody: { value: maps.albedo }, tBodyN: { value: maps.normal } });
     s.vertexShader = s.vertexShader
@@ -63,7 +70,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         `#include <common>
         varying vec2 vSurf;varying vec3 vBP;varying vec3 vBN;varying vec2 vBU;
         uniform sampler2D tBody,tBodyN;vec3 gBody;float gOwn;
-        uniform sampler2D tSkin,tFungus,tCloth;uniform float uFlash,uTele,uBurn,uWet,uHero;uniform vec3 uTeleColor;
+        uniform sampler2D tSkin,tFungus,tCloth;uniform float uFlash,uTele,uBurn,uWet,uHero,uTear;uniform vec3 uTeleColor,uDye,uTone;
         float gLum;float gMat;vec3 gHairT;
         vec3 tri(sampler2D t,vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=(w.x+w.y+w.z);return texture2D(t,p.zy).rgb*w.x+texture2D(t,p.xz).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}
         float is(float m){return clamp(1.-abs(gMat-m)*3.,0.,1.);}
@@ -83,7 +90,8 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         gOwn=max(max(is(6.),is(7.)),is(8.));
         vec4 own=texture2D(tBody,vBU);dt=mix(dt,own.rgb,gOwn);
         if(is(8.)>.5&&own.a<.42)discard;
-        if(is(7.)>.5){float cut=(vSurf.y-.5)*.25+(dot(tri(tCloth,vBP*9.,bn),vec3(.33))-.3)*.05;if(cut>0.)discard;dt*=mix(.45,1.,smoothstep(0.,-.012,cut));}
+        if(is(7.)>.5){float cut=(vSurf.y-.5)*.25+(dot(tri(tCloth,vBP*9.,bn),vec3(.33))-.3)*.05+uTear;if(cut>0.)discard;dt*=uDye;dt*=mix(.45,1.,smoothstep(0.,-.012,cut));}
+        dt*=mix(vec3(1.),uTone,is(6.));
         gLum=mix(dot(dt,vec3(.33)),.5,gOwn);
         diffuseColor.rgb*=dt;
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.13+vec3(.012,.01,.008),uBurn);`

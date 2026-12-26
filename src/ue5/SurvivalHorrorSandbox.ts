@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { controls, PAD, shape } from '../game/controls';
 import type { SandboxLiveState, Ue5SceneParams } from './types';
 import { DEFAULT_UE5_PARAMS, LUT_PRESET_META, ev100ToExposure } from './ue5Calculations';
 import { createSandboxTextures, type SandboxTextureBundle } from './sandboxTextures';
@@ -770,9 +771,9 @@ export class SurvivalHorrorSandbox {
     // Audio & muzzle FX
     if (weaponId === 'pistol') {
       gameAudio.play('pistol_shot');
-      this.muzzleFlashTimer = 0.055;
+      this.muzzleFlashTimer = 0.075;
       this.muzzleFlashMesh.scale.set(0.8, 0.8, 0.9);
-      this.muzzleLight.intensity = 9;
+      this.muzzleLight.intensity = 13;
     } else if (weaponId === 'shotgun') {
       gameAudio.play('shotgun_shot');
       this.muzzleFlashTimer = 0.085;
@@ -1202,11 +1203,11 @@ export class SurvivalHorrorSandbox {
 
       const moveForward =
         (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
-        (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) + this.stick.y;
+        (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) + this.stick.y + this.pad.y;
       const moveStrafe =
-        (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0) + this.stick.x;
+        (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0) + this.stick.x + this.pad.x;
       const wantsSprint =
-        (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.stick.y > 0.92) &&
+        (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.stick.y > 0.92 || this.pad.run) &&
         moveForward > 0 &&
         !this.crouching &&
         !this.aiming &&
@@ -1232,6 +1233,7 @@ export class SurvivalHorrorSandbox {
         const rZ = fX;
         this._v1.set(fX * moveForward + rX * moveStrafe, 0, fZ * moveForward + rZ * moveStrafe);
         if (this._v1.lengthSq() > 0.0001) {
+          const gait = Math.min(1, this._v1.length()); // com o analógico anda-se devagar
           this._v1.normalize();
           const speed = (this.sprinting
             ? this.level.pace.sprint
@@ -1240,7 +1242,7 @@ export class SurvivalHorrorSandbox {
               : this.aiming
                 ? 2.1
                 : this.level.pace.walk) * (stage ? wadeNow.speed : 1);
-          this._v1.multiplyScalar(speed);
+          this._v1.multiplyScalar(speed * (this.sprinting ? 1 : Math.max(0.3, gait)));
         }
       }
       // o corpo tem peso: ganha e perde velocidade em dois ou três passos
@@ -1368,7 +1370,7 @@ export class SurvivalHorrorSandbox {
       aiming: this.aiming || this.fireCooldownTimer > 0.02 && !WEAPON_SPECS[this.activeWeapon].isMelee && !this.sprinting,
       weapon: this.activeWeapon, melee: this.meleeSwingTimer > 0 ? this.meleeWeapon : null, meleeT: 1 - this.meleeSwingTimer / MELEE_TIME[this.meleeWeapon],
       recoil: this.recoilKick, reload: this.reloadDuration > 0 ? 1 - this.reloadTimer / this.reloadDuration : 0,
-      pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime, wrist: stage?.wrist,
+      pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime, wrist: stage?.wrist, hurt: this.damageFlash, cold: Math.min(1, Math.max(0, this.depth - 0.25) * 1.6),
     }, dt);
     if (this.muzzleFlashTimer > 0) {
       this.rig.muzzle.getWorldPosition(this.muzzleFlashMesh.position);
@@ -1581,6 +1583,7 @@ export class SurvivalHorrorSandbox {
         return;
       }
 
+      this.readPad(rawDt);
       this.stepSimulation(rawDt);
       this.draw();
       if (!this.isSoftwareGl && FORCED === null) this.easeQuality(rawDt);
@@ -1692,8 +1695,7 @@ export class SurvivalHorrorSandbox {
       const dx = e.movementX || 0;
       const dy = e.movementY || 0;
       const k = this.camera.fov / 54;
-      this.desiredCamYaw -= dx * 0.0026 * k;
-      this.desiredCamPitch = THREE.MathUtils.clamp(this.desiredCamPitch - dy * 0.0022 * k, -0.52, 0.45);
+      this.look(-dx * 0.0026 * k * controls.sens, -dy * 0.0022 * k * controls.sens);
       return;
     }
 
@@ -1713,8 +1715,7 @@ export class SurvivalHorrorSandbox {
     }
 
     const k = this.camera.fov / 54;
-    this.desiredCamYaw -= dx * 0.0048 * k;
-    this.desiredCamPitch = THREE.MathUtils.clamp(this.desiredCamPitch - dy * 0.0038 * k, -0.52, 0.45);
+    this.look(-dx * 0.0048 * k * controls.sens, -dy * 0.0038 * k * controls.sens);
   };
 
   private handlePointerUp = (e: PointerEvent): void => {
@@ -1836,6 +1837,60 @@ export class SurvivalHorrorSandbox {
     }
   };
 
+  private look(yaw: number, pitch: number): void {
+    this.desiredCamYaw += yaw;
+    this.desiredCamPitch = THREE.MathUtils.clamp(this.desiredCamPitch + (controls.invertY ? -pitch : pitch), -0.52, 0.45);
+  }
+  private readonly pad = { x: 0, y: 0, run: false, was: new Set<number>(), menuT: 0 };
+  /** comando de consola: lido a cada fotograma, porque o browser não avisa */
+  private readPad(dt: number): void {
+    const g = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((q) => q?.connected && q.mapping === 'standard') : null, p = this.pad;
+    if (!g) { p.x = p.y = 0; p.run = false; return; }
+    const now = new Set<number>(); g.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.35) now.add(i); });
+    const hit = (i: number) => now.has(i) && !p.was.has(i), up = (i: number) => !now.has(i) && p.was.has(i), key = (code: string) => { this.handleKeyDown(new KeyboardEvent('keydown', { code })); this.keys.delete(code); };
+    if (this.phase !== 'playing') {
+      p.x = p.y = 0;
+      // menus: cruzeta ou analógico para escolher, A para confirmar
+      const dir = hit(PAD.DOWN) || hit(PAD.RIGHT) ? 1 : hit(PAD.UP) || hit(PAD.LEFT) ? -1 : 0, s = Math.abs(g.axes[1]) > 0.6 ? Math.sign(g.axes[1]) : 0;
+      p.menuT = Math.max(0, p.menuT - dt);
+      const step = dir || (s && p.menuT <= 0 ? s : 0);
+      if (step) {
+        p.menuT = 0.26;
+        const all = [...document.querySelectorAll<HTMLElement>('main button, main a, main input')].filter((o) => o.offsetParent !== null), i = all.indexOf(document.activeElement as HTMLElement);
+        all[i < 0 ? 0 : (i + step + all.length) % all.length]?.focus();
+      }
+      if (hit(PAD.A)) { const o = document.activeElement as HTMLElement | null, c = o && o !== document.body && document.contains(o) ? o : document.querySelector<HTMLElement>('[data-start]'); c?.click(); }
+      if (hit(PAD.START)) { if (this.phase === 'paused') this.setPhase('playing'); else document.querySelector<HTMLElement>('[data-start]')?.click(); }
+      if (hit(PAD.B) && this.phase === 'paused') this.setPhase('playing');
+      p.was = now;
+      return;
+    }
+    [p.x, p.y] = shape(g.axes[0] ?? 0, -(g.axes[1] ?? 0));
+    if (hit(PAD.L3)) p.run = true;
+    if (p.y < 0.35) p.run = false;
+    const [lx, ly] = shape(g.axes[2] ?? 0, g.axes[3] ?? 0);
+    if (lx || ly) {
+      // junto a um alvo a vista abranda
+      let near = 1;
+      for (const m of this.monsterSystem.monsters) { if (m.dead || m.state === 'ko' || !m.root.visible) continue; const a = Math.atan2(m.x - this.playerPos.x, m.z - this.playerPos.z) - this.desiredCamYaw, d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (d < 0.09) near = 0.55; }
+      const k = controls.padSens * near * (this.camera.fov / 54) * dt;
+      this.look(-lx * 2.9 * k, -ly * 1.7 * k);
+    }
+    if (hit(PAD.LT) || up(PAD.LT)) { this.aiming = now.has(PAD.LT); this.emitHudSnapshot(true); }
+    if (hit(PAD.RT)) this.setFire(true); else if (up(PAD.RT)) this.setFire(false);
+    if (hit(PAD.A)) key('KeyE');
+    if (hit(PAD.B)) key('KeyC');
+    if (hit(PAD.X)) key('KeyR');
+    if (hit(PAD.Y) || hit(PAD.RIGHT)) this.equipWeapon(cycleWeapon(this.activeWeapon, this.owned, 1));
+    if (hit(PAD.LEFT)) this.equipWeapon(cycleWeapon(this.activeWeapon, this.owned, -1));
+    if (hit(PAD.LB)) key('KeyF');
+    if (hit(PAD.RB)) key('KeyV');
+    if (hit(PAD.UP)) key('KeyH');
+    if (hit(PAD.DOWN)) key('KeyT');
+    if (hit(PAD.R3)) key('KeyQ');
+    if (hit(PAD.START)) this.setPhase('paused');
+    p.was = now;
+  }
   /** comandos de toque */
   public setStick(x: number, y: number): void {
     this.stick.x = x;

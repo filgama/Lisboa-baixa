@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import type { EnemyArchetype } from '../../game/gameRules';
 import type { Level } from '../../game/levels/types';
 import { gameAudio } from '../../game/gameAudio';
-import { B, makeSkeleton } from '../creatures/biped';
+import { cling, type Hold, B, makeSkeleton } from '../creatures/biped';
 import { bodyMaps } from '../models/library';
-import { creatureModel, type CreatureModel } from '../creatures/infected';
+import { creatureModel, VARIANTS, type CreatureModel } from '../creatures/infected';
 import { organicMaterial, organicU, type OrganicUniforms } from '../creatures/material';
 import type { Flames } from './flames';
 
@@ -62,6 +62,11 @@ export interface MonsterEntity {
   seed: number;
   /** quando existe, o guião da história move o infetado e devolve quanto anda */
   script?: ((m: MonsterEntity, dt: number) => number) | null;
+  /** agarrado a uma grade */
+  hold?: Hold | null;
+  /** solavanco de um tiro: força, de que lado e se foi na cabeça */
+  flinch: number; flinchSide: number; flinchHead: boolean;
+  fall: number;
 }
 
 interface SporeProjectile {
@@ -108,6 +113,8 @@ const CULL = 90;
 const KO_TIME = 0.75;
 const CORPSE_TIME = 9;
 
+const DYES = ['#ffffff', '#6a7fa8', '#a8584a', '#8f8a5a', '#d8cfb8', '#4d5f55', '#9a7f9c'], TONES = ['#ffffff', '#e6d9cf', '#cfd6cc', '#f2cdbb', '#b9a99c'];
+
 export class MonsterSystem {
   public monsters: MonsterEntity[] = [];
   public hitboxes: THREE.Object3D[] = [];
@@ -119,6 +126,7 @@ export class MonsterSystem {
   private particleCursor = 0;
   private readonly _dummy = new THREE.Object3D();
   private readonly _color = new THREE.Color();
+  private spawned = 0;
   private readonly hidden = new THREE.MeshBasicMaterial({ visible: false });
 
   constructor(private readonly scene: THREE.Scene, public level: Level, private readonly flames: Flames, private readonly isSoftwareGl: boolean) {
@@ -207,9 +215,13 @@ export class MonsterSystem {
   }
 
   public spawnMonster(id: string, archetype: EnemyArchetype, x: number, z: number, startAlerted = false): MonsterEntity {
-    const spec = STATS[archetype], model = creatureModel(archetype, this.isSoftwareGl);
+    const spec = STATS[archetype], look = this.spawned++, model = creatureModel(archetype, this.isSoftwareGl, look % (VARIANTS[archetype] ?? 1));
     const root = new THREE.Group(), { bones, skeleton } = makeSkeleton(model.J), material = organicMaterial(archetype === 'brute' || archetype === 'spitter' ? 0.6 : 0.4, bodyMaps(archetype));
     material.color.setScalar(0.72);
+    { // cada um com a sua roupa, o seu tom e os seus rasgões
+      const u = organicU(material), d = DYES[(look * 5) % DYES.length];
+      if (archetype === 'runner' || archetype === 'clicker') { u.uDye.value.set(d); u.uTone.value.set(TONES[(look * 3) % TONES.length]); u.uTear.value = [0, 0.028, 0.012, 0.045, 0.02][look % 5]; }
+    }
     const mesh = new THREE.SkinnedMesh(model.lo, material);
     mesh.add(bones[0]);
     mesh.bind(skeleton);
@@ -231,10 +243,11 @@ export class MonsterSystem {
       patrolAnchorX: x, patrolAnchorZ: z, patrolAngle: Math.random() * 6.28, clickSoundTimer: 1.5 + Math.random() * 2.5,
       steerTimer: 0, dirX: 0, dirZ: 0, sees: false, burstTimer: 4, burst: 0, burning: 0, burnTick: 0, screamed: false,
       alerted: startAlerted, dead: false, hasAttackToken: false, strafeSign: Math.random() > 0.5 ? 1 : -1,
-      attackPose: 0, screamPose: 0, moveBlend: 0, seed: Math.random() * 100,
+      flinch: 0, flinchSide: 1, flinchHead: false, fall: 0, attackPose: 0, screamPose: 0, moveBlend: 0, seed: Math.random() * 100,
     };
     m.u.uTeleColor.value.set(archetype === 'spitter' ? '#b6ff3a' : '#ff5a1f');
-    root.scale.setScalar(archetype === 'chimera' ? 1.12 : 0.97 + Math.random() * 0.07);
+    const size = archetype === 'chimera' ? 1.12 : archetype === 'runner' ? 0.92 + ((look * 7) % 5) * 0.035 : 0.97 + Math.random() * 0.07;
+    root.scale.set(size * (archetype === 'runner' ? 0.94 + ((look * 3) % 4) * 0.05 : 1), size, size);
     root.position.set(x, m.y, z);
     bodyHitbox.userData = { monster: m, part: 'body' };
     headHitbox.userData = { monster: m, part: 'head' };
@@ -295,7 +308,10 @@ export class MonsterSystem {
     const color = m.archetype === 'spitter' ? '#7d9c2a' : isHeadshot ? '#c98a2e' : '#7d1414';
     if (fire) m.burning = 3;
     else {
-      m.hitFlashTimer = 0.085;
+      m.hitFlashTimer = 0.05;
+      m.flinch = Math.min(1.3, 0.75 + damage * 0.012); m.flinchHead = isHeadshot;
+      m.flinchSide = (hitPoint.x - m.x) * Math.cos(m.yaw) - (hitPoint.z - m.z) * Math.sin(m.yaw) >= 0 ? 1 : -1;
+      if (m.hold) this.spawnBurstParticles(hitPoint.x - dirX * 0.3, hitPoint.y, hitPoint.z - dirZ * 0.3, 7, '#ffdca0', 4.4);
       this.spawnBurstParticles(hitPoint.x, hitPoint.y, hitPoint.z, isHeadshot ? 18 : 10, color, isHeadshot ? 4.2 : 2.8);
     }
     if (m.hp <= 0) {
@@ -396,7 +412,7 @@ export class MonsterSystem {
       if (m.dead) continue;
       const spec = STATS[m.archetype];
       m.hitFlashTimer = Math.max(0, m.hitFlashTimer - realDt);
-      m.u.uFlash.value = m.hitFlashTimer > 0 ? 1 : 0;
+      m.u.uFlash.value = m.hitFlashTimer > 0 ? 0.22 : 0;
       if (m.burning > 0) {
         m.burning -= simDt;
         m.u.uBurn.value = Math.min(1, m.u.uBurn.value + simDt * 0.35);
@@ -410,6 +426,8 @@ export class MonsterSystem {
 
       if (m.state === 'ko') {
         m.koTimer += realDt;
+        // larga a grade e cai
+        if (m.hold) { m.fall += realDt * 9.8; if (m.koTimer > 0.16) m.y -= m.fall * realDt; }
         if (m.koTimer > CORPSE_TIME) { m.dead = true; this.remove(m); continue; }
         this.pose(m, realDt, 0);
         m.root.position.set(m.x, (m.script ? m.y : this.level.height(m.x, m.z)) - Math.max(0, m.koTimer - CORPSE_TIME + 2) * 0.3, m.z);
@@ -550,7 +568,7 @@ export class MonsterSystem {
     m.attackPose += (wind - m.attackPose) * e(wind ? 13 : 5);
     m.screamPose += (scr - m.screamPose) * e(9);
     m.moveBlend += (moving - m.moveBlend) * e(8);
-    m.u.uTele.value = m.state === 'windup' ? 1.6 + Math.sin(T * 40) * 0.5 : m.screamPose * 0.5;
+    m.u.uTele.value = m.state === 'windup' ? 0.16 : m.screamPose * 0.12;
     const s = m.moveBlend * (a === 'runner' ? 0.78 : big ? 0.42 : 0.5), ph = m.walkPhase, up = Math.max(0, -m.attackPose), hit = Math.max(0, m.attackPose), twitch = (Math.sin(T * 7.3) * Math.sin(T * 2.1)) ** 3;
     const crouch = a === 'runner' ? 0.42 : a === 'chimera' ? 0.3 : 0.16, L = J[B.legL][1] - J[B.footL][1];
     for (const [leg, shin, foot, sg] of [[B.legL, B.shinL, B.footL, 1], [B.legR, B.shinR, B.footR, -1]]) {
@@ -574,6 +592,14 @@ export class MonsterSystem {
       b[fore].rotation.set(-reach * (0.35 + chase * 0.5) - up * 0.55 + hit * 0.25 - m.screamPose * 0.5 + twitch * 0.2, 0, 0);
     }
     for (const [arm, fore, sg] of [[B.arm2L, B.fore2L, 1], [B.arm2R, B.fore2R, -1]]) { b[arm].rotation.set(-0.7 - Math.sin(T * 2.6 + sg) * 0.25 - up * 0.7, 0, sg * 0.25); b[fore].rotation.x = -0.6 + Math.sin(T * 3.7 + sg * 2) * 0.35; }
+    // o tiro sente-se: a cabeça salta para trás, ou o ombro atingido roda e o tronco dobra
+    const F = (m.flinch *= Math.exp(-7.5 * dt)) * (big ? 0.35 : 1);
+    if (m.hold && m.state !== 'ko') cling(b, J, m.hold, m.y, T, F * (m.flinchHead ? 0.5 : 1));
+    if (F > 0.01) {
+      b[B.chest].rotation.x -= F * (m.flinchHead ? 0.25 : 0.42); b[B.chest].rotation.y -= m.flinchSide * F * (m.flinchHead ? 0.1 : 0.55); b[B.spine].rotation.y -= m.flinchSide * F * 0.25;
+      b[B.head].rotation.x -= F * (m.flinchHead ? 0.95 : -0.35); b[B.head].rotation.z += m.flinchSide * F * 0.3; b[B.jaw].rotation.x += F * 0.4;
+      if (!m.hold) { b[B.hips].position.z -= F * 0.1; b[m.flinchSide > 0 ? B.armL : B.armR].rotation.x += F * 0.9; }
+    }
     if (m.state === 'ko') {
       const t = Math.min(1, m.koTimer / KO_TIME), f = t * t * (3 - 2 * t), side = m.strafeSign;
       m.u.uTele.value = 0;

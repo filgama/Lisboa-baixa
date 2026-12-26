@@ -49,18 +49,29 @@ export function weather(root) {
 }
 
 /** gotas em ciclo à volta da câmara, animadas na placa gráfica */
-export function buildRain(scene, n = 5200) {
-  const R = rng(3), p = new Float32Array(n * 6), e = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) { const x = R(), y = R(), z = R(); p.set([x, y, z, x, y, z], i * 6); e.set([0, 1], i * 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
-  const U = { c: { value: new THREE.Vector3() }, t: { value: 0 }, o: { value: .3 } };
-  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({
-    uniforms: U, transparent: true, depthWrite: false,
-    vertexShader: `attribute float e;uniform vec3 c;uniform float t;varying float a;
-      void main(){vec3 S=vec3(26.,15.,26.);vec3 q=position*S;q.y-=t*(15.+position.x*5.);q.x+=t*1.6;
-      vec3 w=mod(q-c+S*.5,S)-S*.5+c;w+=vec3(-.035,.36,0.)*e;float d=distance(w,c);a=smoothstep(13.,5.,d)*smoothstep(.5,1.6,d);
-      gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-    fragmentShader: 'uniform float o;varying float a;void main(){gl_FragColor=vec4(.42,.54,.64,a*o*.55);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+/** chuva em três profundidades: riscos desfocados junto à câmara, a chuva propriamente dita e cortinas ao longe. `dry` = [min, max] de uma caixa onde não chove */
+export function buildRain(scene, n = 5200, dry = null) {
+  const R = rng(3), p = new Float32Array(n * 12), e = new Float32Array(n * 12), ix = new Uint32Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const x = R(), y = R(), z = R(), k = i / n, L = k < .035 ? 0 : k < .62 ? 1 : 2;
+    for (let v = 0; v < 4; v++) { p.set([x, y, z], (i * 4 + v) * 3); e.set([v >> 1, (v & 1) * 2 - 1, L], (i * 4 + v) * 3); }
+    ix.set([0, 1, 2, 2, 1, 3].map(v => v + i * 4), i * 6);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+  const U = { c: { value: new THREE.Vector3() }, t: { value: 0 }, o: { value: .3 }, lo: { value: new THREE.Vector3(...(dry ? dry[0] : [9e9, 9e9, 9e9])) }, hi: { value: new THREE.Vector3(...(dry ? dry[1] : [9e9, 9e9, 9e9])) } };
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 e;uniform vec3 c,lo,hi;uniform float t;varying float a;varying vec2 q2;
+      void main(){float L=e.z;vec3 S=L<.5?vec3(5.,5.,5.):L<1.5?vec3(24.,15.,24.):vec3(64.,26.,64.);
+      float v=17.+position.x*5.,gust=sin(t*.37+position.z*3.)*.5+sin(t*.91)*.35;vec3 dir=normalize(vec3(1.7+gust,-v,.5*gust));
+      vec3 q=position*S+dir*v*t;q.x+=sin(t*1.3+position.z*40.)*.04;
+      vec3 w=mod(q-c+S*.5,S)-S*.5+c;float d=distance(w,c);
+      float len=L<.5?.34:L<1.5?.42+.2*position.x:1.5,wd=L<.5?.0032:L<1.5?.0016+d*.00042:.010+d*.0006;
+      a=L<.5?smoothstep(2.4,1.4,d)*smoothstep(.45,.9,d)*.34:L<1.5?smoothstep(12.,5.,d)*smoothstep(1.2,2.6,d):smoothstep(31.,20.,d)*smoothstep(9.,15.,d)*.5;
+      if(all(greaterThan(w,lo))&&all(lessThan(w,hi)))a=0.;
+      vec3 side=normalize(cross(dir,w-c));w+=-dir*len*e.x+side*wd*e.y;q2=e.xy;
+      gl_Position=a<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}`,
+    fragmentShader: 'uniform float o;varying float a;varying vec2 q2;void main(){float f=(1.-q2.y*q2.y)*smoothstep(0.,.25,q2.x)*smoothstep(1.,.35,q2.x);gl_FragColor=vec4(.44,.55,.64,a*o*f*1.25);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
   })); m.frustumCulled = false; scene.add(m);
   return (time, cam) => { U.t.value = time; U.c.value.copy(cam); };
 }

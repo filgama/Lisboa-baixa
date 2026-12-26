@@ -150,6 +150,7 @@ export class Elevador extends Place {
   private want = 0;
   private flicker = 0;
   private out = false;
+  private dent = 0;
   /** quem subiu antes deste instante larga a grade e cai */
   private shed = -1;
   private surge = 0;
@@ -169,6 +170,8 @@ export class Elevador extends Place {
     this.lampLight = this.cab.children.find((o) => (o as THREE.PointLight).isPointLight) as THREE.PointLight;
     this.bulb = this.cab.getObjectByName('lampada') as THREE.Mesh;
     this.grate = gate(this, this.cab, 2.2, true);
+    // a grade cede para dentro a cada puxão
+    this.tick((dt, t) => { this.dent *= Math.exp(-6 * dt); if (!this.grate) return; this.grate.position.z = 2.2 - Math.sin(t * 46) * 0.035 * this.dent; this.grate.rotation.x = Math.sin(t * 39) * 0.02 * this.dent; });
     this.beams();
     this.drips();
     this.sign('ASCENSOR DE SANTA JUSTA\nLISBOA · 1902 · LOTAÇÃO 25', 0, 2.55, 2.13, 1.5, 0.24, Math.PI, '#8c6d36', '#241a0c', 0.08).removeFromParent();
@@ -189,7 +192,7 @@ export class Elevador extends Place {
     const base = -0.2;
     if (c.data) { const q = new THREE.Group(); q.position.set(0, base - 7.5, -3.6); this.world.add(q); city(this, -206.3, -124, c.soft ? 80 : 130, { parent: q, follow: false, reach: c.soft ? 0 : 40 }); }
     const flash = nightSky(this);
-    rain(this, 2600);
+    rain(this, 3200, [[-1.86, -0.3, -2.25], [1.86, 2.85, 2.2]]);
     this.hemi('#6b8088', '#26221a', 0.75);
     this.lightning([0.7, 0.6, 0.5], 3.4, 7, flash);
     // paredes da cabina e do patamar
@@ -230,7 +233,7 @@ export class Elevador extends Place {
   /** pingos que caem do teto e da lâmpada */
   private drips(): void {
     if (typeof document === 'undefined') return;
-    const m = new THREE.MeshBasicMaterial({ color: '#c8d6d2', transparent: true, opacity: 0.5 }), n = 14, mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.05, 0.004), m, n), o = new THREE.Object3D(), d = Array.from({ length: n }, (_, i) => ({ x: i < 4 ? (Math.random() - 0.5) * 0.2 : (Math.random() - 0.5) * 3.2, z: i < 4 ? 0.25 : (Math.random() - 0.5) * 4, y: Math.random() * 2.6, v: 0 }));
+    const m = new THREE.MeshBasicMaterial({ color: '#c8d6d2', transparent: true, opacity: 0.32 }), n = 5, mesh = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0022, 0.016, 3, 6), m, n), o = new THREE.Object3D(), d = Array.from({ length: n }, (_, i) => ({ x: [0.12, 0.05, -1.5, 1.42, 0.8][i], z: [0.95, 1.02, -0.9, 1.7, 2][i], y: Math.random() * 2.6, v: 0 }));
     mesh.frustumCulled = false; this.cab.add(mesh);
     this.tick((dt) => { d.forEach((q, i) => { q.v += dt * 9.8; q.y -= q.v * dt; if (q.y < 0) { q.y = 2.68 + Math.random() * 2; q.v = 0; } o.position.set(q.x, Math.min(2.68, q.y), q.z); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); mesh.instanceMatrix.needsUpdate = true; });
   }
@@ -240,17 +243,22 @@ export class Elevador extends Place {
 
   /** sombra que trepa pela torre, por fora da grade */
   private climber(x: number, z: number, from: number, speed: number): Foe {
+    // os que chegam à grade colam-se a ela; os outros sobem pelas vigas
+    const near = Math.abs(x) < 1.8, stop = near ? 0.05 + Math.abs(Math.sin(x * 9 + from)) * 0.5 : 9, side = x > 0 ? 1 : -1;
+    if (near) z = 2.58;
     const f = this.host.spawn(`trepa${x}${this.time}`, 'runner', x, z, true);
     let y = from, bite = 0; const born = this.time;
+    f.hold = { z: z - 2.22, reach: 0, side };
     f.hp = 40;
     f.script = (m: Foe & { sees?: boolean }, dt) => {
       m.sees = true;
       if (this.shed >= born) { y -= dt * 11; m.y = y; m.hp = Math.min(m.hp, 1); if (y < -45) { m.hp = 0; m.dead = true; } return 0; }
-      const stop = Math.abs(x) < 1.8 ? 0 : 9;
       y = Math.min(stop, y + (speed + (Math.abs(this.want - this.lift) > 0.01 ? -0.3 : 0)) * dt);
-      m.x = x; m.z = z; m.y = y; m.yaw = Math.atan2(-x * 0.2, -z);
-      if (stop === 0 && y >= -0.05) {
-        if ((bite += dt) > 1.7) { bite = 0; this.flicker = 0.5; storyAudio.clank(0.8); this.host.shake(0.3); if (Math.hypot(this.player.x - x, this.player.z - z) < 1.5) this.host.hurt(9); }
+      m.x = x; m.z = z; m.y = y; m.yaw = Math.PI;
+      if (y >= 8.98) { m.hp = 0; m.dead = true; if (m.root) m.root.visible = false; return 0; }
+      if (near && y >= stop - 0.02) {
+        m.hold!.reach = Math.min(1, m.hold!.reach + dt * 1.6);
+        if ((bite += dt) > 1.7) { bite = 0; this.flicker = 0.5; storyAudio.clank(0.8); this.host.shake(0.3); this.dent = 1; this.host.sparks(x, 1.5 + y, 2.2, 14, '#ffcf8a', 2.6); if (Math.hypot(this.player.x - x, this.player.z - z) < 1.5) this.host.hurt(9); }
         return 0.4;
       }
       return 1;
@@ -262,11 +270,13 @@ export class Elevador extends Place {
     const x = side * 2.14, f = this.host.spawn(`janela${side}${z}${this.time}`, 'runner', x, z, true);
     let y = from, bite = 0;
     f.hp = 60;
+    f.hold = { z: 0.34, reach: 0, side: z > this.player.z ? side : -side };
     f.script = (m: Foe & { sees?: boolean }, dt) => {
       m.sees = true;
       y = Math.min(0.12, y + speed * dt);
       m.x = x; m.z = z; m.y = y; m.yaw = -side * Math.PI / 2;
       if (y < 0.12) return 1;
+      m.hold!.reach = Math.min(1, m.hold!.reach + dt * 1.6);
       if ((bite += dt) > 2.4) { bite = 0; storyAudio.glass(0.7); storyAudio.clank(0.5); this.host.shake(0.25); this.host.sparks(side * 1.78, 1.6, z, 10, '#cfe2e2', 2); if (Math.abs(this.player.x - side * 1.8) < 1.9 && Math.abs(this.player.z - z) < 1.3) this.host.hurt(6); }
       return 0.4;
     };
@@ -299,7 +309,13 @@ export class Elevador extends Place {
     // a lâmpada chia sempre que o cabo estremece
     let shiver = 1.2, live = true;
     this.tick((dt) => { if (!live || (shiver -= dt) > 0) return; shiver = this.out ? 5 + Math.random() * 4 : 2.2 + Math.random() * 2; storyAudio.strand(); this.host.shake(0.16); if (!this.out) { this.flicker = 0.7; storyAudio.sizzle(0.5); } });
-    yield 13;
+    // alguém passa pelas vigas, do lado de fora, a caminho do telhado
+    yield 2.4;
+    storyAudio.scrape(); this.climber(2.35, 3.3, -3.4, 3.6);
+    yield 1.5;
+    storyAudio.creak(0.7); storyAudio.clank(0.5); this.host.shake(0.28); this.flicker = 0.8; storyAudio.sizzle(0.7);
+    this.climber(-2.3, 3.4, -3.4, 4.2);
+    yield 2.6;
     // o gerador falha um segundo
     this.want = this.lift; storyAudio.motor(false); storyAudio.clank(1.7); storyAudio.creak(1.3);
     this.host.shake(0.95); this.out = true; this.dread = 0.35;
@@ -338,7 +354,8 @@ export class Elevador extends Place {
     live = false;
     // rasga a fresta e atira-se para dentro, e nesse instante tudo volta
     let k = 0;
-    last.script = (m, dt) => { k = Math.min(1, k + dt * 2.6); m.x = side * (2.14 - k * 1.15); m.y = 0.12 + Math.sin(k * Math.PI) * 0.5; m.z = z; m.yaw = -side * Math.PI / 2; return 2; };
+    last.hold = null;
+    last.script = (m, dt) => { k = Math.min(1, k + dt * 2.6); m.x = side * (2.14 - k * 1.15); m.y = 0.12 + Math.sin(k * Math.PI) * 0.5; m.z = z; m.state = 'windup'; m.yaw = -side * Math.PI / 2; return 2; };
     storyAudio.shout(true); storyAudio.glass(1.4);
     yield 0.24;
     this.out = false; this.flicker = 0; this.surge = 1; this.strike(1); this.bolt();
@@ -377,7 +394,13 @@ export class Elevador extends Place {
       yield* this.lever('Forçar o manípulo');
       this.want = 20;
       this.climber(0.2, 2.75, -9, 1.7);
-      yield 13;
+      // alguém passa pelas vigas, do lado de fora, a caminho do telhado
+    yield 2.4;
+    storyAudio.scrape(); this.climber(2.35, 3.3, -3.4, 3.6);
+    yield 1.5;
+    storyAudio.creak(0.7); storyAudio.clank(0.5); this.host.shake(0.28); this.flicker = 0.8; storyAudio.sizzle(0.7);
+    this.climber(-2.3, 3.4, -3.4, 4.2);
+    yield 2.6;
       this.flicker = 2;
       this.cut('grade');
       return;

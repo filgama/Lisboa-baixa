@@ -1,6 +1,7 @@
 /** Cais das Colunas em baixa-mar: degraus de lioz com limos, os dois pilares e a barreira da quarentena. */
 import * as THREE from 'three';
 import { city, nightSky, rain } from '../city';
+import { shore } from './mare';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { bags, cobbles, crate, hera, launch, put, root, tram } from './props';
@@ -43,7 +44,17 @@ export class Cais extends Place {
     this.seg(-8.4, 21, 8.4, 21);
     // cracas e algas até à linha da preia-mar
     const R = seeded(8);
-    for (let i = 0; i < 260; i++) { const z = 7 + R() * 12, x = (R() - 0.5) * 16.4, y = this.floor(x, z); if (y > 2.6) continue; if (R() < 0.55) this.add('lodo', new THREE.SphereGeometry(0.03 + R() * 0.05, 5, 4).scale(1, 0.6, 1).translate(x, y + 0.01, z), '#c9c4ae'); else { const h = 0.1 + R() * 0.3; this.add('lodo', new THREE.PlaneGeometry(0.05, h, 1, 3).rotateX(-1.2 + R() * 0.5).rotateY(R() * 6).translate(x, y + 0.04, z), '#7fa04a'); } }
+{ const list: Record<'craca' | 'mexilhao' | 'sargaco', Array<[number, number, number, number, number, number]>> = { craca: [], mexilhao: [], sargaco: [] };
+      for (let i = 0; i < 420; i++) {
+        // crescem no espelho e na quina dos degraus, e cada uma à sua altura da maré
+        const z = 5.6 + R() * 13, x = (R() - 0.5) * 16.4, edge = R() < 0.62, k = Math.floor((z - 5) / 0.7), zz = edge ? 5 + (k + 1) * 0.7 - 0.02 : z, y = this.floor(x, edge ? zz - 0.05 : z); if (y > 2.5) continue;
+        const kind = y > 1.4 ? 'craca' : R() < 0.5 ? 'mexilhao' : R() < 0.8 ? 'craca' : 'sargaco';
+        list[kind].push([x, edge ? y - R() * 0.14 : y, zz + (edge ? 0.02 : 0), edge ? Math.PI / 2 : 0, edge ? 0 : R() * 6.28, (kind === 'sargaco' ? 0.3 : 0.5) + R() * (kind === 'sargaco' ? 0.35 : 0.7)]);
+      }
+      for (let i = 0; i < 20; i++) list.sargaco.push([(R() - 0.5) * 16, this.floor(0, 11.6 + R() * 0.6) + 0.02, 11.4 + R() * 0.9, 0, R() * 6.28, 0.35 + R() * 0.5]); // o que a última vaga deixou
+      for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const a = R() * 6.28, h = R() * 1.5; list[h > 0.9 ? 'craca' : 'mexilhao'].push([s * 6.2 + Math.sin(a) * 0.55, this.floor(6.2, 13.6) + 0.75 + h, 13.6 + Math.cos(a) * 0.55, Math.PI / 2, a, 0.6 + R() * 0.5]); }
+      for (const k of ['craca', 'mexilhao', 'sargaco'] as const) shore(this, k, list[k]);
+    }
     // argolas
     for (const s of [-1, 1]) { this.add('ferro', new THREE.TorusGeometry(0.2, 0.035, 8, 20).rotateY(Math.PI / 2).translate(s * 8.36, 2.7, 9.6), '#8a6a4a'); this.add('ferro', new THREE.SphereGeometry(0.07, 8, 6).translate(s * 8.38, 2.9, 9.6), '#8a6a4a'); }
     // barreira da quarentena: o rio já levou o meio, e pela brecha vê-se a praça
@@ -89,7 +100,9 @@ export class Cais extends Place {
   }
   private swell = 0;
   /** a vazante puxa pelos tornozelos, de volta ao rio */
-  current(x: number, z: number): [number, number] { return z > 12 ? [Math.sin(this.time * 0.5 + x) * 0.12, 0.34 + Math.sin(this.time * 0.72) * 0.2] : [0, 0]; }
+  current(x: number, z: number): [number, number] { const far = Math.max(0, Math.min(1, (18.4 - z) / 0.7)); return z > 12 && !this.talking ? [Math.sin(this.time * 0.5 + x) * 0.05, (0.26 + Math.sin(this.time * 0.72) * 0.2) * far] : [0, 0]; }
+  /** atrás do jogador só há rio: a câmara pode recuar sobre a água */
+  cameraRoom(x: number, z: number, tx: number, tz: number): number { return tz > 14 && z > 12 && Math.abs(tx) < 7.6 ? 1 : super.cameraRoom(x, z, tx, tz); }
   private ferry(): void {
     const g = new THREE.Group(), white = this.paint('#c9ccc0', 0.6), or = this.paint('#a8481c', 0.6), h = new THREE.Shape();
     h.moveTo(-13, 0); h.quadraticCurveTo(-15.5, 1.5, -15.5, 3.2); h.lineTo(15.5, 3.2); h.quadraticCurveTo(15.5, 1.5, 13, 0); h.closePath();

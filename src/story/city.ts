@@ -67,13 +67,37 @@ export function nightSky(p: Place, o: { top?: string; hor?: string; k?: number }
   p.tick((_, t) => { sky.U.t.value = t * 3; });
   return set;
 }
-export function rain(p: Place, n = 4200): void {
+export function rain(p: Place, n = 4200, dry: [[number, number, number], [number, number, number]] | null = null): void {
   p.sky = true;
   if (typeof document === 'undefined') return;
-  const f = buildRain(p.root as any, p.ctx.soft ? Math.round(n / 4) : n);
+  const f = buildRain(p.root as any, p.ctx.soft ? Math.round(n / 4) : n, dry as any);
   const drops = p.root.children[p.root.children.length - 1];
   // debaixo de telha não chove
   p.tick((_, t, v) => { f(t, v.camera.position); drops.visible = !p.indoors(v.player.x, v.player.z); });
+  if (!dry && !p.ctx.soft) splashes(p, drops);
+}
+
+/** a chuva a bater: coroas de água no chão, à volta do jogador */
+function splashes(p: Place, drops: THREE.Object3D, n = 90): void {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineCap = 'round';
+  for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.34, r = 24 + (i % 2) * 14; g.lineWidth = 2.4 - (i % 2); g.beginPath(); g.moveTo(32 + Math.cos(a) * 7, 60 + Math.sin(a) * 7); g.lineTo(32 + Math.cos(a) * r * 0.8, 60 + Math.sin(a) * r); g.stroke(); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(32 + Math.cos(a) * r * 0.85, 60 + Math.sin(a) * (r + 5), 1.6, 0, 7); g.fill(); }
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#6d8290', transparent: true, opacity: 0.5, depthWrite: false }), n), o = new THREE.Object3D(), d = Array.from({ length: n }, (_, i) => ({ t: i / n, x: 0, y: -99, z: 0, s: 1 }));
+  m.frustumCulled = false; p.root.add(m);
+  p.tick((dt, _t, v) => {
+    if (!(m.visible = drops.visible)) return;
+    const yaw = Math.atan2(v.camera.position.x - v.player.x, v.camera.position.z - v.player.z);
+    d.forEach((q, i) => {
+      if ((q.t += dt / 0.17) >= 1) {
+        const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 9; q.t = 0;
+        q.x = v.player.x - Math.sin(yaw) * 5 + Math.sin(a) * r; q.z = v.player.z - Math.cos(yaw) * 5 + Math.cos(a) * r; q.s = 0.035 + Math.random() * 0.045;
+        q.y = p.indoors(q.x, q.z) ? -99 : Math.max(p.height(q.x, q.z), p.water ?? -99) + 0.005;
+      }
+      const k = Math.sin(Math.min(1, q.t) * Math.PI) ** 0.6;
+      o.position.set(q.x, q.y, q.z); o.rotation.y = yaw; o.scale.set(q.s * (0.6 + q.t * 0.9), q.s * k, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  });
 }
 
 /** abre buracos nas fachadas: nada da cidade se desenha dentro destas caixas */

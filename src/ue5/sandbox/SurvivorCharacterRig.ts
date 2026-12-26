@@ -5,6 +5,7 @@ import type { WeaponId } from '../../game/gameRules';
 import { B, makeSkeleton, solveArm } from '../creatures/biped';
 import { organicMaterial, organicU } from '../creatures/material';
 import { HEROES, survivorGeometry, type Hero, type HeroId } from '../creatures/survivor';
+import { DIAL, watchDial } from '../../story/dial';
 import { bodyMaps, gunMaps, prop, propMesh } from '../models/library';
 import { MUZZLE, SUPPORT, weaponGeometry } from '../creatures/weapons';
 
@@ -39,6 +40,10 @@ export interface SurvivorPose {
   time: number;
   /** 0..1: ergue o pulso esquerdo para ver as horas */
   wrist?: number;
+  /** 0..1: acabou de levar uma pancada */
+  hurt?: number;
+  /** 0..1: água fria pelas pernas acima */
+  cold?: number;
 }
 
 let tape: THREE.CanvasTexture | null = null;
@@ -58,8 +63,8 @@ export function tapeTexture(): THREE.Texture {
 
 /** armas às costas: posição e rotação no peito */
 const PACK: Partial<Record<WeaponId, { at: [number, number, number]; r: [number, number, number] }>> = {
-  flamethrower: { at: [0.13, -0.36, -0.385], r: [-1.5, 0, 0.1] },
-  axe: { at: [-0.13, -0.03, -0.37], r: [Math.PI, Math.PI / 2, 0.42] }, // lâmina para baixo: não tapa a vista
+  flamethrower: { at: [0.3, -0.4, -0.2], r: [-1.52, 1.35, 0] }, // encostado ao flanco esquerdo da mochila
+  axe: { at: [-0.13, -0.03, -0.29], r: [Math.PI, Math.PI / 2, 0.1] }, // lâmina para baixo: não tapa a vista
   shotgun: { at: [0.215, 0.04, -0.23], r: [1.5, 0, -0.05] },
 };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -93,6 +98,7 @@ export class SurvivorRig {
   private readonly qL = new THREE.Quaternion();
   private crouch = 0;
   private lean = 0;
+  private tired = 0; private air = 0; private idle = 0; private jolt = 0;
   private stride = 0;
   private fall = 0;
   private readonly t1 = V(0, 0, 0);
@@ -156,7 +162,7 @@ export class SurvivorRig {
     for (const [id, q] of Object.entries(PACK) as Array<[WeaponId, NonNullable<(typeof PACK)[WeaponId]>]>) {
       if (who !== 'tomas') break;
       const m = new THREE.Mesh(weaponGeometry(id), this.held.get(id)!.material);
-      m.position.set(...q.at); m.rotation.set(...q.r); m.castShadow = !soft; m.visible = false;
+      m.position.set(...q.at); m.rotation.set(...q.r, id === 'flamethrower' ? 'YXZ' : 'XYZ'); m.castShadow = !soft; m.visible = false;
       bones[B.chest].add(m);
       this.pack.set(id, m);
       if (id === 'flamethrower') { this.nozzle.position.set(...MUZZLE.flamethrower); m.add(this.nozzle); }
@@ -195,7 +201,7 @@ export class SurvivorRig {
     }
     const d = new THREE.BufferGeometry();
     d.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); d.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); d.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    this.burn.add(new THREE.Mesh(d, new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.42, bumpMap: map, bumpScale: 1.4, color: '#b9a8a0', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+    this.burn.add(new THREE.Mesh(d, new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.42, bumpMap: map, bumpScale: 2.2, color: '#86706a', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
   }
   /** mostra na mochila o que não está nas mãos */
   carry(list: Iterable<WeaponId>, active: WeaponId | null): void { const on = new Set(list); for (const [id, m] of this.pack) m.visible = on.has(id) && id !== active; }
@@ -211,13 +217,15 @@ export class SurvivorRig {
     const own = prop('relogio', 'caixa');
     if (own) {
       const m = own.mat.clone(); m.emissiveMap = m.map; m.emissive.set('#8fb39a'); m.emissiveIntensity = 0.3; m.transparent = false;
-      const add = (part: string, z: number, mat: THREE.Material) => { const o = propMesh('relogio', part, mat)!; o.position.z = z; w.add(o); return o; }, lume = new THREE.MeshStandardMaterial({ color: '#efe8d2', emissive: '#cfe8b8', emissiveIntensity: 0.6 });
+      const add = (part: string, z: number, mat: THREE.Material) => { const o = propMesh('relogio', part, mat)!; o.position.z = z; w.add(o); return o; }, ink = new THREE.MeshStandardMaterial({ color: DIAL.ink, roughness: 0.35 });
       const body = add('caixa', 0.002, m) as THREE.Mesh, g = body.geometry.clone(), P = g.attributes.position, I = g.index!, keep: number[] = [];
       // o vidro do modelo vem opaco e tapava o mostrador
       for (let t = 0; t < I.count; t += 3) { const q = [I.getX(t), I.getX(t + 1), I.getX(t + 2)]; if (!q.every((k) => P.getZ(k) > 0.0043 && Math.hypot(P.getX(k), P.getY(k)) < 0.0185)) keep.push(...q); }
       g.setIndex(keep); body.geometry = g;
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0168, 32), new THREE.MeshStandardMaterial({ color: '#dfe9ea', transparent: true, opacity: 0.1, roughness: 0.05, depthWrite: false })); lens.position.z = 0.0086; w.add(lens);
-      this.watchHands.push(add('hora', 0.0036, lume), add('minuto', 0.004, lume));
+      const map = watchDial(), face = new THREE.Mesh(new THREE.CircleGeometry(0.0172, 48), new THREE.MeshStandardMaterial({ map, roughness: 0.45, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.07 })); face.position.z = 0.0042; w.add(face);
+      this.watchHands.push(add('hora', 0.0044, ink), add('minuto', 0.0048, ink));
+      this.watchHands[0].scale.set(1.5, 1, 1); this.watchHands[1].scale.set(1.5, 1, 1);
     } else {
       const face = new THREE.Mesh(new THREE.CircleGeometry(0.0185, 24), new THREE.MeshStandardMaterial({ color: '#e9e2cf', roughness: 0.4 }));
       face.position.z = 0.0062;
@@ -235,14 +243,14 @@ export class SurvivorRig {
       for (let i = 0; i < p.count; i++) p.setZ(i, -Math.sin(p.getY(i) * 22) * 0.012 + p.getY(i) * 0.12);
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, yellow);
-      m.position.set(x, 0.06, -0.4);
+      m.position.set(x, 0.06, -0.345);
       m.rotation.z = r;
       this.tape.add(m);
     }
     this.bones[B.chest].add(this.tape);
     // rádio de curto alcance, preso ao peito
     const radio = propMesh('radio');
-    if (radio) { radio.position.set(0.125, 0.02, 0.125); radio.rotation.set(-0.12, 0.25, 0.05); radio.scale.setScalar(0.8); this.bones[B.chest].add(radio); this.radio = radio; }
+    if (radio) { radio.position.set(0.125, 0.02, 0.104); radio.rotation.set(-0.12, 0.25, 0.05); radio.scale.setScalar(0.8); this.bones[B.chest].add(radio); this.radio = radio; }
   }
 
   radio: THREE.Object3D | null = null;
@@ -343,7 +351,13 @@ export class SurvivorRig {
   }
 
   pose(p: SurvivorPose, dt: number): void {
-    const b = this.bones, k = (r: number) => 1 - Math.exp(-r * dt), breath = Math.sin(p.time * 1.7);
+    const b = this.bones, k = (r: number) => 1 - Math.exp(-r * dt);
+    // fôlego: quem corre fica a arfar uns segundos; quem está parado olha em volta e muda o peso de perna
+    this.tired += ((p.sprinting ? 1 : 0) - this.tired) * (1 - Math.exp(-dt / (p.sprinting ? 2.4 : 5)));
+    this.air += dt * (1.6 + this.tired * 3.4); this.idle += ((p.moving || p.aiming || p.crouching || p.inspect || p.melee || (p.wrist ?? 0) > 0 ? 0 : 1) - this.idle) * k(1.6);
+    this.jolt = Math.max(this.jolt * Math.exp(-7 * dt), p.hurt ?? 0);
+    const breath = Math.sin(this.air) * (1 + this.tired * 1.6), t9 = p.time, cold = (p.cold ?? 0) * (0.6 + 0.4 * Math.sin(t9 * 0.8)), shiver = Math.sin(t9 * 47) * Math.sin(t9 * 5.3) * cold;
+    const gaze = (Math.sin(t9 * 0.31) * 0.6 + Math.sin(t9 * 0.83 + 1) * 0.4) ** 3 * this.idle;
     this.crouch += ((p.crouching ? 1 : 0) - this.crouch) * k(10);
     this.lean += ((p.sprinting ? 0.26 : p.moving ? 0.07 : 0.02) - this.lean) * k(8);
     this.stride += ((p.moving ? (p.sprinting ? 0.86 : p.crouching ? 0.34 : 0.5) : 0) - this.stride) * k(10);
@@ -352,10 +366,10 @@ export class SurvivorRig {
     // pernas
     const L = this.hero.J[B.legL][1] - this.hero.J[B.footL][1], drop = this.legs(p, dt, L), ph = this.phase * Math.PI * 2 + Math.PI / 2, twist = this.twist;
     const pit = THREE.MathUtils.clamp(p.pitch, -0.55, 0.5), up = p.inspect ? 0 : pit;
-    b[B.spine].rotation.set(this.lean * 0.6 + this.crouch * 0.3 - up * 0.18, -Math.sin(ph) * this.stride * 0.1 - twist * 0.45, -b[B.hips].rotation.z * 0.6);
-    b[B.chest].rotation.set(this.lean * 0.4 + this.crouch * 0.14 - up * 0.18 + breath * 0.008, -Math.sin(ph) * this.stride * 0.13 - twist * 0.55, -b[B.hips].rotation.z * 0.4);
-    b[B.neck].rotation.x = -this.lean * 0.45 - this.crouch * 0.22 - up * 0.2;
-    b[B.head].rotation.set(-this.lean * 0.4 - this.crouch * 0.2 - up * 0.4, p.inspect ? 0 : -0.06, 0);
+    b[B.spine].rotation.set(this.lean * 0.6 + this.crouch * 0.3 - up * 0.18, -Math.sin(ph) * this.stride * 0.1 - twist * 0.45 + this.jolt * 0.2, -b[B.hips].rotation.z * 0.6 + Math.sin(t9 * 0.42) * 0.022 * this.idle);
+    b[B.chest].rotation.set(this.lean * 0.4 + this.crouch * 0.14 - up * 0.18 + breath * 0.016 - this.jolt * 0.32 + shiver * 0.012, gaze * 0.12 + this.jolt * 0.3 - Math.sin(ph) * this.stride * 0.13 - twist * 0.55, -b[B.hips].rotation.z * 0.4);
+    b[B.neck].rotation.set(-this.lean * 0.45 - this.crouch * 0.22 - up * 0.2 - breath * 0.006, gaze * 0.35, 0);
+    b[B.head].rotation.set(-this.lean * 0.4 - this.crouch * 0.2 - up * 0.4 + this.jolt * 0.35 + shiver * 0.01 + Math.sin(t9 * 0.57) * 0.05 * this.idle, p.inspect ? 0 : -0.06 + gaze * 0.75, Math.sin(t9 * 0.37) * 0.04 * this.idle);
 
     const melee = p.melee, shown = p.inspect || p.unarmed ? null : melee ?? p.weapon, long = !p.inspect && !p.unarmed && !melee && LONG[p.weapon];
     for (const [id, m] of this.held) m.visible = id === shown;
@@ -406,8 +420,10 @@ export class SurvivorRig {
       this.reach(true, this.wL, this.qL, V(0.5, -1, -0.2));
       this.flashlightHead.position.set(-0.123, 1.38 - drop, 0.24 + fz);
     } else if (p.flashlight) {
-      T.set(p.aiming ? 0.05 : -0.1, 1.47 + bobY * 0.8 + pit * 0.3 - rl * 0.22, 0.38 + fz);
-      if (p.aiming) T.x = 0.075;
+      // à altura do peito e afastada do corpo; sobe à linha dos olhos só para apontar
+      T.set(0.13 + bobX * 1.4, 1.235 + bobY * 1.2 + breath * 0.006 + pit * 0.26 - rl * 0.1, 0.33 + fz);
+      if (p.aiming) T.set(0.075, 1.47 + bobY * 0.8 + pit * 0.3 - rl * 0.22, 0.38 + fz);
+      T.x += shiver * 0.004; T.y += shiver * 0.005;
       this.wL.lerp(T, k(14));
       this.look.setFromEuler(this.e.set(-pit, 0, 0));
       this.qL.slerp(this.q1.copy(this.look).multiply(RZ_TORCH), k(14));

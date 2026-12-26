@@ -24,6 +24,8 @@ export interface Foe {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   script?: ((m: any, dt: number) => number) | null;
   root?: THREE.Object3D;
+  /** agarrado a uma grade: distância a ela, quanto um braço entra e qual */
+  hold?: { z: number; reach: number; side: number } | null;
 }
 export interface Host {
   spawn(id: string, a: EnemyArchetype, x: number, z: number, alert: boolean): Foe;
@@ -340,6 +342,25 @@ export abstract class Place implements Level {
   }
   glow(colour: string, k = 1): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: k, roughness: 0.4 }); }
   paint(colour: string, rough = 0.7, metal = 0): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, roughness: rough, metalness: metal, side: THREE.DoubleSide }); }
+  /** halo de uma luz na chuva: um clarão que encara a câmara */
+  glare(x: number, y: number, z: number, colour: string, size: number, opacity = 0.6, parent: THREE.Object3D = this.world): THREE.Sprite | null {
+    const t = glareMap(); if (!t) return null;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: colour, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.position.set(x, y, z); s.scale.setScalar(size); parent.add(s);
+    return s;
+  }
+  /** feixe visível no ar molhado, de `a` para `b` */
+  shaft(a: V3, b: V3, r0: number, r1: number, colour: string, opacity = 0.1): THREE.Mesh | null {
+    if (typeof document === 'undefined') return null;
+    const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), l = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, l, 40, 12, true).translate(0, l / 2, 0), new THREE.ShaderMaterial({
+      uniforms: { c: { value: new THREE.Color(colour) }, o: { value: opacity }, t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying float k;varying vec3 n,v,w;void main(){k=uv.y;vec4 q=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-q.xyz;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*q;}',
+      fragmentShader: 'uniform vec3 c;uniform float o,t;varying float k;varying vec3 n,v,w;void main(){float e=abs(dot(normalize(n),normalize(v)));float m=.8+.2*sin(w.x*.9+t*.5+sin(w.y*1.3-t*.8)*1.4)*sin(w.z*.7-t*.3);gl_FragColor=vec4(c*o*pow(e,1.8)*pow(1.-k,1.5)*smoothstep(0.,.03,k)*m,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    }));
+    m.position.copy(A); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.renderOrder = 20; this.world.add(m);
+    this.tick((_, t) => { (m.material as THREE.ShaderMaterial).uniforms.t.value = t; });
+    return m;
+  }
   lamp(x: number, y: number, z: number, colour: string, power: number, dist = 12, parent: THREE.Object3D = this.world): THREE.PointLight { const p = new THREE.PointLight(colour, power, dist, 1.7); p.position.set(x, y, z); parent.add(p); return p; }
   hemi(top: string, low: string, k: number): THREE.HemisphereLight { const h = new THREE.HemisphereLight(top, low, k * 2.1); this.root.add(h); return h; }
   mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = this.world): THREE.Mesh { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !this.ctx.soft; parent.add(o); return o; }
@@ -630,8 +651,8 @@ export function chalkTexture(k: Mark): THREE.Texture | null {
     g.lineCap = 'round';
     // três passagens de giz, desencontradas
     for (let p = 0; p < 3; p++) {
-      g.strokeStyle = `rgba(248,246,236,${0.85 - p * 0.15})`; g.lineWidth = 15 - p * 4;
-      const j = () => (R() - 0.5) * 7;
+      g.strokeStyle = `rgba(248,246,236,${0.85 - p * 0.15})`; g.lineWidth = 17 - p * 5;
+      const j = () => (R() - 0.5) * 15;
       g.beginPath();
       if (k === 'circulo') g.arc(128 + j(), 128 + j(), 84 + j(), 0.2, 6.6);
       else if (k === 'onda') for (const y of [92, 140, 188]) { g.moveTo(30, y + j()); g.bezierCurveTo(70, y - 46, 100, y + 46, 132, y + j()); g.bezierCurveTo(164, y - 46, 194, y + 46, 228, y + j()); }
@@ -639,11 +660,22 @@ export function chalkTexture(k: Mark): THREE.Texture | null {
       else { g.moveTo(34, 128 + j()); g.lineTo(108, 128 + j()); g.moveTo(140, 110 + j()); g.lineTo(152, 146 + j()); g.moveTo(166, 128 + j()); g.lineTo(222, 128 + j()); g.moveTo(182, 84 + j()); g.lineTo(222, 128); g.lineTo(182, 172 + j()); }
       g.stroke();
     }
+    // a chuva já o fez escorrer
+    const im = g.getImageData(0, 0, 256, 256).data;
+    for (let i = 0; i < 46; i++) { const x = 20 + R() * 216, y = 40 + R() * 170; if (im[(Math.round(y) * 256 + Math.round(x)) * 4 + 3] < 90) continue; const l = 14 + R() * R() * 90, q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, 'rgba(240,238,228,.5)'); q.addColorStop(1, 'rgba(240,238,228,0)'); g.strokeStyle = q; g.lineWidth = 1.5 + R() * 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (R() - 0.5) * 5, y + l / 2, x + (R() - 0.5) * 4, y + l); g.stroke(); }
     g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.6})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 2); }
+    // o giz só pega no grão da pedra
+    for (let i = 0; i < 5200; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.75})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 2.4); }
+    for (let i = 0; i < 16; i++) { g.strokeStyle = `rgba(0,0,0,${0.2 + R() * 0.4})`; g.lineWidth = 1 + R() * 2.5; g.beginPath(); const y = R() * 256; g.moveTo(0, y); g.lineTo(256, y + (R() - 0.5) * 60); g.stroke(); }
   });
   chalks.set(k, t);
   return t;
+}
+let glow1: THREE.Texture | null = null;
+function glareMap(): THREE.Texture | null {
+  return (glow1 ??= drawn(256, 256, (g) => {
+    for (const [r, a] of [[128, 0.16], [70, 0.22], [26, 0.6], [9, 1]]) { const q = g.createRadialGradient(128, 128, 0, 128, 128, r); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(0.4, `rgba(255,255,255,${a * 0.28})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); }
+  }));
 }
 let dial: THREE.Texture | null = null;
 export function dialTexture(): THREE.Texture | null {

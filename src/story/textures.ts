@@ -26,9 +26,9 @@ function stain(g: G, n: number, R: () => number, count: number, r0: number, r1: 
 }
 const grain = (g: G, n: number, R: () => number, k: number, a = 0.1) => { for (let i = 0; i < k; i++) { g.fillStyle = R() < 0.5 ? `rgba(0,0,0,${R() * a})` : `rgba(255,255,255,${R() * a})`; g.fillRect(R() * n, R() * n, 1 + R() * 2, 1 + R() * 2); } };
 /** pedras em fiadas: [altura da fiada, comprimento médio] */
-function courses(g: G, h: G, n: number, R: () => number, rows: number, len: number, tone: (r: number) => string, joint: string, gap: number, soft = 0): void {
+function courses(g: G, h: G, n: number, R: () => number, rows: number, len: number, tone: (r: number) => string, joint: string, gap: number, soft = 0, deep = '#383838'): void {
   fill(g, joint, n);
-  fill(h, '#383838', n);
+  fill(h, deep, n);
   const rh = n / rows;
   for (let j = 0; j < rows; j++) {
     const k = Math.max(1, Math.round(n / len)), w = n / k, o = (j % 2) * w * 0.5 + (soft ? R() * 6 : 0);
@@ -61,7 +61,7 @@ const planks = (g: G, h: G, n: number, R: () => number, k: number, base: [number
 };
 
 const DEFS: Record<Surface, Def> = {
-  lioz: { m: 2.4, rough: 0.72, bump: 1.4, paint(g, h, n, R) { courses(g, h, n, R, 5, n / 2.4, (r) => `rgb(${196 + r * 26},${184 + r * 24},${162 + r * 22})`, '#75695a', 4); stain(g, n, R, 60, 10, 90, (r) => `rgba(${70 + r * 60},${60 + r * 40},${40},${0.05 + r * 0.12})`); stain(h, n, R, 90, 2, 12, () => 'rgba(20,20,20,.35)'); grain(g, n, R, 5000); } },
+  lioz: { m: 2.4, rough: 0.72, bump: 1.4, paint(g, h, n, R) { courses(g, h, n, R, 5, n / 2.4, (r) => `rgb(${196 + r * 26},${184 + r * 24},${162 + r * 22})`, '#94876f', 1.7, 0, '#7c7c7c'); stain(g, n, R, 60, 10, 90, (r) => `rgba(${70 + r * 60},${60 + r * 40},${40},${0.05 + r * 0.12})`); stain(h, n, R, 90, 2, 12, () => 'rgba(20,20,20,.35)'); grain(g, n, R, 5000); } },
   romano: { m: 2.2, rough: 0.8, bump: 2.2, paint(g, h, n, R) { courses(g, h, n, R, 6, n / 3, (r) => `rgb(${128 + r * 46},${106 + r * 40},${72 + r * 32})`, '#2c2418', 8, 10); stain(g, n, R, 90, 8, 70, (r) => `rgba(${30 + r * 40},${34 + r * 40},${18},${0.1 + r * 0.25})`); stain(h, n, R, 160, 2, 16, () => 'rgba(10,10,10,.5)'); grain(g, n, R, 7000, 0.16); } },
   tijolo: { m: 1.5, rough: 0.9, bump: 2, paint(g, h, n, R) { courses(g, h, n, R, 16, n / 6, (r) => `rgb(${124 + r * 50},${62 + r * 26},${42 + r * 18})`, '#6d6354', 5, 3); stain(g, n, R, 60, 10, 60, (r) => `rgba(20,16,12,${r * 0.3})`); grain(g, n, R, 5000, 0.15); } },
   estuque: { m: 3, rough: 0.9, bump: 1.6, paint(g, h, n, R) {

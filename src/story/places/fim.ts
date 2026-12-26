@@ -1,7 +1,8 @@
 /** 04:17, vista de dentro de água. Depois, um relógio parado. */
 import * as THREE from 'three';
 import { clockHands, minutes } from '../core';
-import { dialTexture, Place, seeded, type PlaceCtx, type Script } from '../place';
+import { DIAL, watchDial } from '../dial';
+import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
 import { storyAudio } from '../audio';
 
@@ -38,9 +39,9 @@ export class Fim extends Place {
     const g = this.watch; g.position.set(0, -60, 0); this.world.add(g);
     this.add(this.paint('#6d7072', 0.3, 0.9), new THREE.CylinderGeometry(1.16, 1.16, 0.3, 48).rotateX(Math.PI / 2).translate(0, 0, -0.16), null, g); this.add(this.paint('#b9bcbc', 0.22, 0.95), new THREE.TorusGeometry(1.09, 0.09, 12, 60), null, g);
     for (const s of [-1, 1]) this.add('pano', new THREE.BoxGeometry(1.1, 3, 0.12).rotateX(s * 0.24).translate(0, s * 2.4, -0.4), '#4a3626', g);
-    const f = new THREE.Mesh(new THREE.CircleGeometry(1.04, 48), new THREE.MeshStandardMaterial({ map: dialTexture(), roughness: 0.6 })); f.position.z = 0.01; g.add(f);
+    const f = new THREE.Mesh(new THREE.CircleGeometry(1.04, 48), new THREE.MeshStandardMaterial({ map: watchDial(), roughness: 0.6 })); f.position.z = 0.01; g.add(f);
     const h = clockHands(minutes('04:17')), m = this.paint('#15120c', 0.4), hand = (l: number, w: number, a: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, l, 0.02).translate(0, l * 0.42, 0), m); o.position.z = z; o.rotation.z = -a; g.add(o); return o; };
-    hand(0.58, 0.07, h.hour, 0.04); hand(0.86, 0.045, h.minute, 0.06); this.second = hand(0.9, 0.014, 0.6, 0.08);
+    hand(0.58, 0.07, h.hour, 0.04); hand(0.86, 0.045, h.minute, 0.06); this.second = hand(0.9, 0.02, 0.6, 0.08); (this.second as THREE.Mesh).material = this.paint(DIAL.second, 0.4);
     if (this.hero === 'ines') this.decal(drawn(512, 512, (c) => { const R = seeded(7); c.strokeStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 13; i++) { let a = R() * 6.28, x = 300, y = 200; c.lineWidth = 1 + R() * 2.4; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 7; k++) { a += (R() - 0.5) * 0.6; x += Math.cos(a) * 44; y += Math.sin(a) * 44; c.lineTo(x, y); } c.stroke(); } }), 0, 0, 0.12, 2, 2, 0, 0.5, g);
     // cinza a cair
     const R = seeded(2), n = 160, b = new Float32Array(n * 3); for (let i = 0; i < n; i++) b.set([(R() - 0.5) * 7, (R() - 0.5) * 6, R() * 2.4], i * 3); const ash = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(b, 3)), new THREE.PointsMaterial({ color: '#a9aaa4', size: 0.035, transparent: true, opacity: 0.85 })); g.add(ash);
