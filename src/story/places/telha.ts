@@ -27,7 +27,7 @@ export function tiles(p: Place, x: number, y: number, z: number, dir: number, pi
     const loose = R() < 0.035; o.position.set((j / rows) * run - 0.04, 0.045 + (loose ? 0.03 : 0), (i + 0.5 - cols / 2) * (wide / cols) + (R() - 0.5) * 0.014); o.rotation.set((R() - 0.5) * 0.08, (R() - 0.5) * (loose ? 0.5 : 0.05), -0.045 + (R() - 0.5) * 0.02); o.scale.setScalar(1); o.updateMatrix(); list.push(o.matrix.clone());
     const c = new THREE.Color(PAL[Math.floor(R() * PAL.length)]).multiplyScalar(0.7 + R() * 0.5); if (R() < 0.12) c.lerp(new THREE.Color('#4c5236'), 0.55); tint.push(c);
   }
-  const m = new THREE.InstancedMesh(tile(), mat, list.length); list.forEach((q, i) => { m.setMatrixAt(i, q); m.setColorAt(i, tint[i]); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere();
+  const m = new THREE.InstancedMesh(tile(), mat, list.length); list.forEach((q, i) => { m.setMatrixAt(i, q); m.setColorAt(i, tint[i]); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.userData.espalhado = true;
   const base = new THREE.Mesh(new THREE.BoxGeometry(run, 0.05, wide).translate(run / 2, -0.01, 0), bica); base.receiveShadow = base.castShadow = true;
   g.add(m, base); g.rotation.set(0, dir, -pitch, 'YXZ'); g.position.set(x, y, z); p.world.add(g);
 }
@@ -36,5 +36,5 @@ export function ridge(p: Place, x: number, y: number, z: number, dir: number, lo
   if (typeof document === 'undefined') return;
   const R = seeded(seed), n = Math.round(long / 0.4), o = new THREE.Object3D(), m = new THREE.InstancedMesh(tile(), mat ?? new THREE.MeshStandardMaterial(), n);
   for (let i = 0; i < n; i++) { const t = (i / n - 0.5) * long; o.position.set(x + Math.cos(dir) * t, y + 0.02, z - Math.sin(dir) * t); o.rotation.set(0, dir, -0.03, 'YXZ'); o.scale.set(1, 1.35, 1.5); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, new THREE.Color('#90503a').multiplyScalar(0.7 + R() * 0.5)); }
-  m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); p.world.add(m);
+  m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.userData.espalhado = true; p.world.add(m);
 }

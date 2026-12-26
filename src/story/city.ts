@@ -7,6 +7,7 @@ import type { Seg } from '../game/cityNav';
 import { buildCity } from '../baixa/facades.js';
 import { buildGround, fitRoads, buildSky, makeGround } from '../baixa/environment.js';
 import { statue } from '../ue5/models/library';
+import { captures, photograph } from '../baixa/field.js';
 import { buildLandmarks } from '../baixa/landmarks.js';
 import { buildRain, weather } from '../baixa/decay.js';
 import type { Place } from './place';
@@ -87,10 +88,10 @@ function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: 
   const grate: THREE.BufferGeometry[] = [new THREE.BoxGeometry(0.62, 0.02, 0.03).translate(0, 0, 0.17), new THREE.BoxGeometry(0.62, 0.02, 0.03).translate(0, 0, -0.17), new THREE.BoxGeometry(0.66, 0.004, 0.36).translate(0, -0.012, 0)]; for (let i = 0; i <= 9; i++) grate.push(new THREE.BoxGeometry(0.026, 0.022, 0.34).translate(-0.3 + i * 0.0667, 0, 0));
   const inlay: number[] = []; for (const [z0, rows] of [[0.5, 3], [0.88, 1]]) for (let j = 0; j < rows; j++) for (let i = 0; i < 14; i++) { const q = 1.02 / 14, x = i * q - 0.51, z = z0 + j * q, e = () => 0.004 + R() * 0.013, a = [x + e(), z + e()], b = [x + e(), z + q - e()], c = [x + q - e(), z + q - e()], d = [x + q - e(), z + e()]; for (const [u, v] of [a, b, c, a, c, d]) inlay.push(u, 0, v); }
   const band = new THREE.BufferGeometry(); band.setAttribute('position', new THREE.Float32BufferAttribute(inlay, 3)); band.computeVertexNormals();
-  // por quarteirões, para que só se desenhe o que se vê
+  // sem placa gráfica, por quarteirões; com ela, a escolha faz-se peça a peça (`espalhado`)
   for (const [geo, mat, list, cast] of [[band, new THREE.MeshStandardMaterial({ color: '#191b1f', roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), bands, false], [slab, new THREE.MeshStandardMaterial({ color: '#8d8573', roughness: 0.62 }), stones, false], [post, new THREE.MeshStandardMaterial({ color: '#1f2826', roughness: 0.5, metalness: 0.5 }), posts, true], [mergeGeometries(grate), new THREE.MeshStandardMaterial({ color: '#101514', roughness: 0.55, metalness: 0.6 }), drains, false]] as const) {
-    const cells = new Map<string, THREE.Matrix4[]>(); for (const m of list) { const k = `${Math.floor(m.elements[12] / 45)},${Math.floor(m.elements[14] / 45)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(m); }
-    for (const q of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, q.length); q.forEach((v, i) => m.setMatrixAt(i, v)); m.receiveShadow = true; m.castShadow = cast; m.computeBoundingSphere(); group.add(m); }
+    const cells = new Map<string, THREE.Matrix4[]>(); for (const m of list) { const k = p.ctx.soft ? `${Math.floor(m.elements[12] / 45)},${Math.floor(m.elements[14] / 45)}` : ''; (cells.get(k) ?? cells.set(k, []).get(k)!).push(m); }
+    for (const q of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, q.length); q.forEach((v, i) => m.setMatrixAt(i, v)); m.receiveShadow = true; m.castShadow = cast; m.computeBoundingSphere(); m.userData.espalhado = true; group.add(m); }
   }
   weather({ traverse: (f: (o: unknown) => void) => group.children.slice(-1).forEach(f) } as any);
   return out;
@@ -114,7 +115,11 @@ function skyline(list: any[], parent: THREE.Object3D): void {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
   const map = drawn(64, 64, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#ddd8cc'; c.fillRect(17, 11, 30, 40); c.fillStyle = '#1a2022'; c.fillRect(21, 15, 22, 33); c.fillStyle = '#8d8a80'; c.fillRect(31, 15, 2, 33); c.fillRect(21, 30, 22, 2); });
   if (map) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 4; }
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); mesh.castShadow = false; parent.add(mesh);
+  // em fatias à volta do centro, para que só se desenhe a do lado para onde se olha
+  const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), n = pos.length / 9, SLICES = 12, by: number[][] = Array.from({ length: SLICES }, () => []);
+  let mx = 0, mz = 0; for (let i = 0; i < pos.length; i += 3) { mx += pos[i]; mz += pos[i + 2]; } mx /= n * 3; mz /= n * 3;
+  for (let i = 0; i < n; i++) by[Math.floor(((Math.atan2(pos[i * 9 + 2] - mz, pos[i * 9] - mx) / 6.2832 + 1) % 1) * SLICES) % SLICES].push(i * 3, i * 3 + 1, i * 3 + 2);
+  for (const idx of by) if (idx.length) { const q = new THREE.BufferGeometry(); for (const [k, a, w] of [['position', pos, 3], ['color', col, 3], ['uv', uv, 2], ['normal', g.attributes.normal.array, 3]] as Array<[string, ArrayLike<number>, number]>) { const o = new Float32Array(idx.length * w); idx.forEach((v, j) => { for (let c = 0; c < w; c++) o[j * w + c] = a[v * w + c]; }); q.setAttribute(k, new THREE.BufferAttribute(o, w)); } const mesh = new THREE.Mesh(q, mat); mesh.castShadow = false; mesh.userData.inteira = true; mesh.userData.rank = 8; parent.add(mesh); }
   const halo = drawn(32, 32, (c) => { const r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,240,210,1)'); r.addColorStop(0.25, 'rgba(255,190,110,.6)'); r.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); });
   const dots = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lights, 3)), new THREE.PointsMaterial({ map: halo, color: '#ffb469', size: 7, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); parent.add(dots);
 }
@@ -136,26 +141,28 @@ function mirrorOnce(p: Place): void {
   const m = mesh as THREE.Mesh, make = () => new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   // duas imagens: uma à vista, outra a ser captada, uma face por fotograma, para a rua não engasgar
   const rts = [make(), make()], cams = rts.map((rt) => new THREE.CubeCamera(0.4, 160, rt)), last = new THREE.Vector3(9e9, 0, 0), at = new THREE.Vector3();
-  let back = 0, face = -1, busy = false, frames = 0;
+  let back = 0, face = -1;
   p.tick((_, __, v) => { at.set(v.player.x, v.player.y, v.player.z); });
-  p.root.add(...cams); m.geometry.addEventListener('dispose', () => rts.forEach((rt) => rt.dispose()));
-  m.onBeforeRender = (r, scene) => {
-    if (busy || ++frames < 2) return;
-    const first = last.x > 9e8;
-    if (face < 0) { if (last.distanceTo(at) < 34) return; last.copy(at); cams[back].position.set(at.x, at.y + 2.6, at.z - 5); cams[back].updateMatrixWorld(true); face = 0; }
-    busy = true;
-    const cam = cams[back], rt = rts[back];
-    const hid: THREE.Object3D[] = []; scene.traverse((o) => { if (o.visible && ((o as THREE.SkinnedMesh).isSkinnedMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Mesh).renderOrder >= 20)) { o.visible = false; hid.push(o); } });
-    const shadows = r.shadowMap.autoUpdate, tone = r.toneMapping; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping;
-    if (first) { cams[1 - back].coordinateSystem = r.coordinateSystem; cams[1 - back].updateCoordinateSystem(); cam.update(r, scene as THREE.Scene); face = 6; }
-    else {
-      const was = r.getRenderTarget(), wf = r.getActiveCubeFace(), wm = r.getActiveMipmapLevel();
-      rt.texture.generateMipmaps = face === 5; r.setRenderTarget(rt, face); r.render(scene as THREE.Scene, cam.children[face] as THREE.PerspectiveCamera); r.setRenderTarget(was, wf, wm); face++;
+  p.root.add(...cams); m.geometry.addEventListener('dispose', () => { rts.forEach((rt) => rt.dispose()); captures.delete(capture); });
+  const capture = (r: THREE.WebGLRenderer, scene: THREE.Scene): void => {
+    const first = last.x > 9e8, cam = cams[back], rt = rts[back];
+    if (face < 0) {
+      if (last.distanceTo(at) < 34) return;
+      last.copy(at); face = 0; cam.position.set(at.x, at.y + 2.6, at.z - 5);
+      if (cam.coordinateSystem !== r.coordinateSystem) { cam.coordinateSystem = r.coordinateSystem; cam.updateCoordinateSystem(); }
+      cam.updateMatrixWorld(true);
     }
-    r.shadowMap.autoUpdate = shadows; r.toneMapping = tone; hid.forEach((o) => { o.visible = true; });
+    const hid: THREE.Object3D[] = []; scene.traverse((o) => { if (o.visible && ((o as THREE.SkinnedMesh).isSkinnedMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Mesh).renderOrder >= 20)) { o.visible = false; hid.push(o); } });
+    const shadows = r.shadowMap.autoUpdate, tone = r.toneMapping, was = r.getRenderTarget(), wf = r.getActiveCubeFace(), wm = r.getActiveMipmapLevel(); r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping;
+    // a primeira vez é às escuras: faz-se tudo de seguida
+    do {
+      const eye = cam.children[face] as THREE.PerspectiveCamera; rt.texture.generateMipmaps = face === 5; r.setRenderTarget(rt, face);
+      photograph(eye, () => r.render(scene, eye));
+    } while (++face < 6 && first);
+    r.setRenderTarget(was, wf, wm); r.shadowMap.autoUpdate = shadows; r.toneMapping = tone; hid.forEach((o) => { o.visible = true; });
     if (face >= 6) { const u = m.userData.wet as Record<string, { value: unknown }>; u.uCube.value = rt.texture; u.uFlip.value = 1; face = -1; back = 1 - back; }
-    busy = false;
   };
+  captures.add(capture);
 }
 const rainTime = { value: 0 };
 

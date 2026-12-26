@@ -184,6 +184,7 @@ export abstract class Place implements Level {
   private pathT = 0;
   flash = 0;
   private stormT = 3;
+  private stormN = 0;
   private storm: { light: THREE.DirectionalLight; dir: THREE.Vector3; power: number; every: number; sky?: (k: number) => void } | null = null;
   readonly spawnPickup: ReturnType<PlaceCtx['spawnPickup']>;
   protected time = 0;
@@ -474,7 +475,7 @@ export abstract class Place implements Level {
   lightning(dir: V3, power: number, every: number, sky?: (k: number) => void): void {
     const light = new THREE.DirectionalLight('#cfe0ff', 0);
     light.castShadow = !this.ctx.soft;
-    if (light.castShadow) { Object.assign(light.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 240 }); light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -0.0006; light.shadow.normalBias = 0.05; }
+    if (light.castShadow) { Object.assign(light.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 240 }); light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -0.0006; light.shadow.normalBias = 0.05; light.shadow.autoUpdate = false; light.shadow.needsUpdate = true; }
     this.root.add(light, light.target);
     this.storm = { light, dir: new THREE.Vector3(...dir).normalize(), power, every, sky };
   }
@@ -625,6 +626,8 @@ export abstract class Place implements Level {
       this.storm.light.target.position.set(v.player.x, v.player.y, v.player.z);
       this.storm.light.position.copy(this.storm.light.target.position).addScaledVector(this.storm.dir, 60);
       this.storm.light.target.updateMatrixWorld();
+      // a sombra da lua só existe durante o clarão: às escuras não se desenha
+      if (k > 0.004) { if (this.stormN++ % 3 === 0) this.storm.light.shadow.needsUpdate = true; } else this.stormN = 0;
       this.storm.sky?.(k);
       this.flash = Math.max(0, f - dt * (soft ? 0.8 : 2.4));
     }

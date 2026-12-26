@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cullFields } from './field.js';
 import { buildCity, night } from './facades.js';
 import { makeGround, buildGround, buildWater, buildSky, buildStreetLife } from './environment.js';
 import { buildLandmarks } from './landmarks.js';
@@ -97,7 +98,7 @@ async function start() {
     }
     // baixa a qualidade sozinha se a máquina não acompanhar
     if (auto && frames > 90 && !document.hidden) { slow = slow * .97 + real * .03; if (slow > .045 && q !== 'leve') { setQual(q === 'alta' ? 'media' : 'leve'); slow = 0; frames = 0; } }
-    renderer.render(scene, camera);
+    cullFields(scene, camera); renderer.render(scene, camera);
   }
   if (still) life.update(0, P);
   await step(1, 'Pronto'); frame(performance.now()); $('load').hidden = true; $('hud').hidden = false; renderer.setAnimationLoop(frame);

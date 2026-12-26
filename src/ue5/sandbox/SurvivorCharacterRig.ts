@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { SandboxTextureBundle } from '../sandboxTextures';
 import type { WeaponId } from '../../game/gameRules';
 import { B, makeSkeleton, solveArm } from '../creatures/biped';
-import { organicMaterial, organicU } from '../creatures/material';
+import { depthOnly, organicMaterial, organicU } from '../creatures/material';
 import { gloveMaterial } from '../creatures/glove';
 import { HEROES, survivorGeometry, type Hero, type HeroId } from '../creatures/survivor';
 import { DIAL, watchDial } from '../../story/dial';
@@ -121,6 +121,12 @@ export class SurvivorRig {
   private readonly shut: THREE.BufferGeometry;
   private readonly ajar: THREE.BufferGeometry;
   private readonly hero: Hero;
+  private veil: THREE.SkinnedMesh | null = null;
+  private readonly spot = new THREE.Vector3();
+  /** a profundidade antecipada compensa com o corpo a encher o ecrã; ao longe são só vértices a mais */
+  seenBy(camera: THREE.PerspectiveCamera): void {
+    if (this.veil) this.veil.visible = this.spot.setFromMatrixPosition(this.root.matrixWorld).setY(camera.position.y).distanceTo(camera.position) * Math.tan((camera.fov * Math.PI) / 360) < 1.1;
+  }
 
   constructor(textures: SandboxTextureBundle, soft: boolean, lensMat: THREE.Material, readonly who: HeroId = 'tomas') {
     const hero = (this.hero = HEROES[who]), body = survivorGeometry(soft, who), { bones, skeleton } = makeSkeleton(hero.J);
@@ -134,6 +140,9 @@ export class SurvivorRig {
     this.mesh.castShadow = this.mesh.receiveShadow = !soft;
     this.mesh.frustumCulled = false;
     this.root.add(this.mesh);
+    if (!soft) {
+      const veil = (this.veil = new THREE.SkinnedMesh(body, depthOnly())); veil.visible = false; veil.bind(skeleton, this.mesh.bindMatrix); veil.frustumCulled = false; veil.userData.veu = true; this.root.add(veil);
+    }
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: textures.contactShadow, transparent: true, depthWrite: false, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     shadow.position.y = 0.03;
     this.root.add(shadow);
@@ -170,7 +179,7 @@ export class SurvivorRig {
       if (id === 'flamethrower') { this.nozzle.position.set(...MUZZLE.flamethrower); m.add(this.nozzle); }
     }
     const p = this.held.get('pistol')!;
-    this.shut = p.geometry;
+    this.shut = p.geometry; p.userData.inteira = true; // a corrediça troca de geometria
     this.ajar = slideBack(p.geometry);
     // riscos frescos na corrediça
     const steel = new THREE.MeshStandardMaterial({ color: '#d8dcdf', roughness: 0.25, metalness: 0.9 });

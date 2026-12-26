@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { rng, hash, pick, canvas, texture, Batch, merge, boxAt } from './util.js';
 import { HOLES, ashlar, glassMaterial, openings } from './vaos.js';
 import { weather } from './decay.js';
+import { Field } from './field.js';
 
 export const CHUNK = 60;
 const ROWS = { plain: 0, door: 1, shop: 2, balcony: 3, sill: 4, attic: 5, tile: 6, noble: 7 };
@@ -157,7 +158,7 @@ export function buildCity(data, scene) {
   const awnMat = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 1, side: THREE.DoubleSide });
   const dormMat = new THREE.MeshStandardMaterial({ color: '#d9cbb4', roughness: .95 });
   const roofTint = roofMat.clone(); roofTint.color.set('#a4634a');
-  const M = openings(), ARC = arcadeBay(), chunks = new Map(), colliders = [], arcInst = [], dorm = [], wallLamps = [];
+  const M = openings(), FAR = [openings(1), openings(2)], ARC = arcadeBay(), chunks = new Map(), colliders = [], arcInst = [], dorm = [], wallLamps = [];
   const PART = { stone: stoneMat, wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), iron: new THREE.MeshStandardMaterial({ color: '#23282a', vertexColors: true, roughness: .5, metalness: .55 }), glass: glassMaterial(false, null) }; PART.lace = PART.iron.clone(); PART.lace.side = THREE.DoubleSide;
   const tileMat = new THREE.MeshStandardMaterial({ color: '#8a5038', vertexColors: true, roughness: .9, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ color: '#6d7375', vertexColors: true, roughness: .55, metalness: .5 }), plankMat = new THREE.MeshStandardMaterial({ color: '#7a6549', vertexColors: true, roughness: .95 }), shopGlass = glassMaterial(true, art[0]);
   const matOf = (k, p) => k === 'eave' ? tileMat : k === 'pipe' || k.startsWith('roller') ? metal : k.startsWith('boards') ? plankMat : k === 'shop' && p === 'glass' ? shopGlass : PART[p];
@@ -295,25 +296,28 @@ export function buildCity(data, scene) {
   if (dorm.length) scene.add(inst(dormer(), dormMat, dorm), inst(dormerRoof(), roofTint, dorm));
 
   // detalhe próximo, criado quando o visitante se aproxima
-  const TINT = {}, AWN = ['#a3322b', '#2c5a47', '#e9e0c9', '#28425e'];
-  function detail(c) {
-    const g = new THREE.Group();
-for (const [k, l] of Object.entries(c.mods)) for (const [p, geo] of Object.entries(M[k])) {
-      const m = inst(geo, k === 'awning' ? awnMat : matOf(k, p), l, p === 'stone' && !['sill', 'attic', 'eave'].includes(k) || p === 'iron' && k !== 'pipe' || k === 'awning'); m.userData.detail = true;
-      if (k === 'awning') l.forEach((_, i) => m.setColorAt(i, new THREE.Color(AWN[i % 4]))); else if (p === 'wood' || k.startsWith('roller')) l.forEach((q, i) => m.setColorAt(i, TINT[q.tint] ||= new THREE.Color(q.tint)));
-      g.add(m);
-    }
-    if (c.signs.length) g.add(signs(c.signs));
-    return g;
+  const AWN = ['#a3322b', '#2c5a47', '#e9e0c9', '#28425e'], kinds = {};
+  for (const c of chunks.values()) for (const [k, l] of Object.entries(c.mods)) {
+    const q = kinds[k] ||= { list: [], back: k !== 'pipe', size: k === 'gallery' ? 3 : 2.4, parts: Object.entries(M[k]).map(([p, geo]) => {
+      const lods = [geo]; FAR.forEach(f => { const g = f[k]?.[p]; if (g) lods.push(g); else if (f[k] === undefined) lods.push(geo); });
+      return { lods, mat: k === 'awning' ? awnMat : matOf(k, p), tinted: k === 'awning' || p === 'wood' || k.startsWith('roller'), cast: p === 'stone' && !['sill', 'attic', 'eave'].includes(k) || p === 'iron' && k !== 'pipe' || k === 'awning' };
+    }) };
+    l.forEach((m, i) => { m.block = c; if (k === 'awning') m.tint = AWN[i % 4]; q.list.push(m); });
   }
+  const order = new Map([...chunks.values()].map((c, i) => [c, i])); for (const k of Object.values(kinds)) for (const m of k.list) m.block = order.get(m.block);
+  const field = new Field(scene, kinds);
   let last = '';
   function update(x, z, radius) {
     const key = Math.round(x / 8) + ',' + Math.round(z / 8) + ',' + radius; if (key === last) return; last = key;
-    for (const c of chunks.values()) {
-      const d = Math.hypot(Math.max(0, Math.abs(c.cx - x) - CHUNK / 2), Math.max(0, Math.abs(c.cz - z) - CHUNK / 2));
-      if (d < radius) { if (!c.detail) scene.add(c.detail = detail(c)); c.detail.visible = true; if (c.wall) c.wall.material = cutMat; }
-      else if (c.detail) { c.detail.visible = false; if (c.wall) c.wall.material = wallMat; if (d > radius * 3) { scene.remove(c.detail); c.detail.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); c.detail = null; } }
+    const on = new Set();
+    for (const [c, i] of order) {
+      const d = Math.hypot(Math.max(0, Math.abs(c.cx - x) - CHUNK / 2), Math.max(0, Math.abs(c.cz - z) - CHUNK / 2)), near = d < radius;
+      if (near) on.add(i);
+      if (c.wall) c.wall.material = near ? cutMat : wallMat;
+      if (near && !c.detail && c.signs.length) scene.add(c.detail = signs(c.signs));
+      if (c.detail) { c.detail.visible = near; if (d > radius * 3) { scene.remove(c.detail); c.detail.geometry.dispose(); c.detail.material.map?.dispose(); c.detail.material.dispose(); c.detail = null; } }
     }
+    field.blocks(on);
   }
   for (const m of [trimMat, ...skins]) if (m !== wallMat && m !== cutMat && m !== dormMat) m.userData.pedra = true;  // só o reboco cai
   weather({ traverse: f => skins.forEach(material => f({ isMesh: true, material })) });

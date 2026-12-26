@@ -1,5 +1,6 @@
 /** Infetados: malhas com esqueleto, pose por código, perceção, ataque, fogo e morte. */
 import * as THREE from 'three';
+import { refineLater } from '../render/lod';
 import type { EnemyArchetype } from '../../game/gameRules';
 import type { Level } from '../../game/levels/types';
 import { gameAudio } from '../../game/gameAudio';
@@ -220,6 +221,28 @@ export class MonsterSystem {
     this.particleMesh.instanceMatrix.needsUpdate = true;
   }
 
+  private cast: THREE.Group | null = null;
+  /**
+   * Ensaio com o ecrã escuro: põe em cena um de cada infetado, para que as malhas, as texturas e os programas já
+   * estejam na placa quando um deles surgir a meio do jogo. Os materiais guardam-se: são eles que mantêm vivos os programas.
+   */
+  public rehearse(on: boolean, x = 0, y = 0, z = 0): void {
+    if (this.isSoftwareGl) return;
+    if (!on) { this.cast?.removeFromParent(); for (const p of this.projectiles) p.mesh.visible = p.active; return; }
+    if (!this.cast) {
+      this.cast = new THREE.Group();
+      for (const a of ['runner', 'clicker', 'spitter', 'brute', 'chimera'] as const) {
+        const mat = organicMaterial(0.4, bodyMaps(a));
+        for (let v = 0; v < (VARIANTS[a] ?? 1); v++) for (const part of ['hi', 'lo'] as const) {
+          const model = creatureModel(a, false, v), { bones, skeleton } = makeSkeleton(model.J), m = new THREE.SkinnedMesh(model[part], mat);
+          m.add(bones[0]); m.bind(skeleton); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.cast.add(m);
+        }
+      }
+      refineLater(this.cast, 1500);
+    }
+    this.cast.position.set(x, y, z); this.scene.add(this.cast); this.projectiles[0].mesh.visible = true;
+  }
+
   public spawnMonster(id: string, archetype: EnemyArchetype, x: number, z: number, startAlerted = false): MonsterEntity {
     const spec = STATS[archetype], look = this.spawned++, model = creatureModel(archetype, this.isSoftwareGl, look % (VARIANTS[archetype] ?? 1));
     const root = new THREE.Group(), { bones, skeleton } = makeSkeleton(model.J), material = organicMaterial(archetype === 'brute' || archetype === 'spitter' ? 0.6 : 0.4, bodyMaps(archetype));
@@ -228,12 +251,13 @@ export class MonsterSystem {
       const u = organicU(material), d = DYES[(look * 5) % DYES.length];
       if (archetype === 'runner' || archetype === 'clicker') { u.uDye.value.set(d); u.uTone.value.set(TONES[(look * 3) % TONES.length]); u.uTear.value = [0, 0.028, 0.012, 0.045, 0.02][look % 5]; }
     }
-    const mesh = new THREE.SkinnedMesh(model.lo, material);
+    const mesh = new THREE.SkinnedMesh(model.hi, material);
     mesh.add(bones[0]);
     mesh.bind(skeleton);
     mesh.castShadow = mesh.receiveShadow = !this.isSoftwareGl;
     mesh.frustumCulled = false;
     root.add(mesh);
+    refineLater(root, 1500);
     const { w, h, d } = model.body;
     const bodyHitbox = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.hidden);
     bodyHitbox.position.y = h / 2;

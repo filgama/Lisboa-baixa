@@ -22,6 +22,7 @@ const made = new Map<HeroId, THREE.BufferGeometry>();
 export function survivorGeometry(soft: boolean, who: HeroId = 'tomas'): THREE.BufferGeometry {
   let g = made.get(who);
   if (!g) made.set(who, (g = who === 'tomas' ? build(soft) : buildInes(soft)));
+  g.userData.leve = true;
   return g;
 }
 export function clearSurvivorCache(): void {
