@@ -36,6 +36,7 @@ function wallTextures() {
         g.fillStyle = '#e9eef0'; g.beginPath(); g.arc(cx, cy, q * .17, 0, 7); g.fill();
         g.fillStyle = 'rgba(60,80,95,.35)'; g.fillRect(cx - q / 2, cy - q / 2, q, 1); g.fillRect(cx - q / 2, cy - q / 2, 1, q);
       }
+      for (const [a, c] of [[.0, '#2f5a92'], [.045, '#e9eef0'], [.1, '#2f5a92'], [.13, '#e9eef0']]) { const e = .17 - a; box(-.82 - e, .72 - e, 1.64 + 2 * e, 2.26 + 2 * e, c); box(-.98 - e, 2.62 - e * .4, 1.96 + 2 * e, .36 + e * 1.4, c); box(-.98 - e, .72 - e, 1.96 + 2 * e, .3 + e * 1.4, c); }
     }
     const stone = (x, y, w, h) => { box(x, y, w, h, '#cdc4b1', '#000'); for (let i = 0; i < 12; i++) box(x + R() * w * .9, y + R() * h * .9, .1, .05, 'rgba(120,105,85,.18)'); };
     // rés do chão todo em cantaria: fiadas com juntas desencontradas
@@ -95,7 +96,7 @@ const glf = v => (Math.round(v * 1e4) / 1e4).toFixed(4);
 /** `cut`: perto do jogador a parede tem buracos verdadeiros, e os módulos de vaos.js enchem-nos */
 function wallMaterial([map, aux], cut) {
   const hole = Object.entries(HOLES).map(([k, [w, a, b, sp]]) => sp
-    ? `if(r==${ROWS[k]}.){float k=clamp((y-${glf(sp)})/${glf(b - sp)},0.,1.),u=1.-sqrt(1.-k);if(y<${glf(b)}&&abs(x)<${glf(w)}*(1.-u*u))discard;}`
+    ? `if(r==${ROWS[k]}.){float k=clamp((y-${glf(sp)})/${glf(b - sp)},0.,1.),u=1.-sqrt(1.-k);if(y>${glf(a)}&&y<${glf(b)}&&abs(x)<${glf(w)}*(1.-u*u))discard;}`
     : `if(r==${ROWS[k]}.&&abs(x)<${glf(w)}&&y>${glf(a)}&&y<${glf(b)})discard;`).join('');
   const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .92 });
   mat.onBeforeCompile = s => {
@@ -133,7 +134,7 @@ const dormerRoof = () => { const B = new Batch(), W = new THREE.Color(1, 1, 1), 
 const CIMALHA = [[-.66, 0], [-.63, .05], [-.52, .06], [-.45, .11], [-.36, .22], [-.32, .235], [-.3, .37], [-.17, .4], [-.1, .49], [-.01, .52], [.02, .5], [.03, 0]];
 const CINTA = [[-.13, 0], [-.11, .045], [-.03, .055], [.03, .115], [.075, .125], [.09, 0]];
 const TILES = ['#b45a3a', '#a64f36', '#bd6742', '#96503a', '#84493a', '#b9603c'];
-const WOOD = ['#d9d4c4', '#cfc8b4', '#d9d4c4', '#24402f', '#1f3a34', '#4c211b', '#3d4d57', '#6b6f64'], DOORS = ['#24483a', '#5a2a22', '#2b3b4d', '#3b332b', '#1f3326', '#4a3a24'];
+const WOOD = ['#e6e3da', '#e2ddcf', '#e6e3da', '#dfd9c8', '#e6e3da', '#24402f', '#1f3a34', '#4c211b', '#3d4d57', '#6b6f64'], DOORS = ['#24483a', '#5a2a22', '#2b3b4d', '#3b332b', '#1f3326', '#4a3a24'];
 
 /** arco de galeria do Terreiro do Paço, 4,4 × 6 m: pilar de cantaria, imposta, arquivolta moldada, fecho e cinta */
 function arcadeBay() {
@@ -187,9 +188,10 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
     const r0 = hash(b.id), r1 = hash(b.id + 11), r2 = hash(b.id + 23), P = b.p, ch = chunk(P[0], P[1]);
     let cx = 0, cz = 0; for (let i = 0; i < P.length; i += 2) { cx += P[i]; cz += P[i + 1]; } cx /= P.length / 2; cz /= P.length / 2;
     const royal = PLACE(cx, cz) && (b.f.length === 3 || b.f.length === 7 || b.w.some(w => w[4] === 0 && isArcade(w[0], w[1], w[2], w[3]))), tower = royal && b.f.length === 7;
-    const floors = tower ? [6, 5, 3.4, 5.2] : royal ? [6, 5, 3.2] : REAL[b.id] ?? b.f.map((h, i) => b.core && !b.bare ? h * (.94 + .12 * hash(b.id * 7 + i)) : h), nf = floors.length, H = floors.reduce((a, v) => a + v, 0), y0 = b.y, top = y0 + H;
-    const church = b.k === 'church' || b.k === 'cathedral', tiled = b.core && !royal && r2 < .12;
-    const col = royal ? YELLOW : b.k === 'theatre' ? new THREE.Color('#e9e0cd') : new THREE.Color(pick(PAINT, r0)).multiplyScalar(.94 + r1 * .1);
+    const church = b.k === 'church' || b.k === 'cathedral';
+    const floors = tower ? [6, 5, 3.4, 5.2] : royal ? [6, 5, 3.2] : REAL[b.id] ?? (church ? (h => { const n = Math.max(2, Math.round(h / 5.6)); return Array(n).fill(h / n); })(b.f.reduce((a, v) => a + v, 0)) : null) ?? b.f.map((h, i) => b.core && !b.bare ? h * (.94 + .12 * hash(b.id * 7 + i)) : h), nf = floors.length, H = floors.reduce((a, v) => a + v, 0), y0 = b.y, top = y0 + H;
+    const tiled = b.core && !royal && r2 < .12;
+    const col = royal ? YELLOW : tiled ? new THREE.Color('#dcdcd2') : b.k === 'theatre' || church ? new THREE.Color('#e9e0cd') : new THREE.Color(pick(PAINT, r0)).multiplyScalar(.94 + r1 * .1);
     const plinth = b.core ? STONE : col, pts = []; for (let i = 0; i < P.length; i += 2) pts.push(new THREE.Vector2(P[i], P[i + 1]));
     const hull = convexArea(pts), A = Math.abs(THREE.ShapeUtils.area(pts)), hip = !b.s && !b.h && A / hull > .9;
 
@@ -199,9 +201,9 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
       const face = (s0, s1, ya, yb, o, c, uv, to = ch.wall) => to.quad(at(s0, ya, o), at(s1, ya, o), at(s1, yb, o), at(s0, yb, o), c, uv);
       const plain = (ya, yb, c = col) => face(0, L, ya, yb, 0, c, [0, 1 - 1 / 8 + .01, L / 12, 1 - .01]);
       if (type === 2) { plain(y0 + (from ?? 0), top, new THREE.Color('#d8cdbb')); return; }
-      const arcade = royal && type === 0 && isArcade(ax, az, bx, bz);
+      const arcade = royal && type === 0 && isArcade(ax, az, bx, bz), cimo = b.core && !royal && L > 6 && r1 * 11 % 1 < .3 && b.k !== 'theatre';
       if (!arcade) colliders.push([ax, az, bx, bz]);
-      if (type === 1 || L < 1.7 || church) {
+      if (type === 1 || L < 1.7) {
         const c = type === 1 ? new THREE.Color('#e3dccd').lerp(col, .35) : col;
         plain(y0 - 7, y0, plinth);
         const n = Math.floor(L / 3);
@@ -210,7 +212,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
         if (type === 1) return;
       } else if (!arcade || true) {
         const paint = royal ? '#2c4a3a' : pick(WOOD, r2 * 3.7 % 1), add = (k, x, y, z, ry, sx, sy, c) => { const m = mat4(x, y, z, ry, sx, sy); m.tint = c; (ch.mods[k] ||= []).push(m); };
-        const n = Math.max(1, Math.round(L / (arcade ? 4.4 : royal ? 4.2 : b.core ? 3.05 : 3.3))), bw = L / n, u0 = Math.floor(r1 * 4) / 4;
+        const n = Math.max(1, Math.round(L / (church ? 6 : arcade ? 4.4 : royal ? 4.2 : b.core ? 3.05 : 3.3))), bw = L / n, u0 = Math.floor(r1 * 4) / 4;
         const list = shopsBy.get(bi + ':' + wi) || [], shopAt = new Map();
         for (const [s, name, kind] of list) { let i = Math.min(n - 1, Math.max(0, Math.floor((L - s) / bw))); for (let t = 0; t < n && shopAt.has(i); t++) i = (i + 1) % n; if (!shopAt.has(i)) shopAt.set(i, [name, kind]); }
         plain(y0 - 7, y0, plinth);
@@ -219,28 +221,30 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
           if (f === 0 && arcade) {
             for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); arcInst.push(mat4(x, y0, z, ry, bw / 4.4, 1)); }
             for (let i = 0; i <= n; i++) { const e = i === 0 ? .3 : i === n ? -.3 : 0, a = at(i * bw + e - .6, 0, .1), c = at(i * bw + e + .6, 0, .1), d = at(i * bw + e + .6, 0, -.95), q = at(i * bw + e - .6, 0, -.95); for (const [m, o] of [[a, c], [c, d], [d, q], [q, a]]) colliders.push([m[0], m[2], o[0], o[2]]); }
-            const D = -5.6, v = rowV(ROWS.door); face(0, L, y0, y0 + 5, D, col, [0, v[0], n / 4, v[1]]); for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0, D); add('door', x, y0, z, ry, bw / 3.4, 4.6 / 3.6, pick(DOORS, r2)); } face(0, L, y0 + 5, y0 + 6, D, col, [0, .89, n / 4, .99]);
+            const D = -5.6, v = rowV(ROWS.door); face(0, L, y0, y0 + 5, D, col, [0, v[0], n / 4, v[1]]); for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0, D); add('door', x, y0, z, ry, bw / 3, 5 / 3.6, '#24402f'); } const cal = new THREE.Color('#e4dac4'); face(0, L, y0 + 5, y0 + 6, D, cal, [0, .89, n / 4, .99]);
             const cq = [at(0, y0 + 5.7, D), at(L, y0 + 5.7, D), at(L, y0 + 5.7, 0), at(0, y0 + 5.7, 0)]; ch.trim.quad(...cq, new THREE.Color('#efe6d2'));
             const p = at(0, 0, D), q = at(L, 0, D); colliders.push([p[0], p[2], q[0], q[2]]);
-            for (const s of [0, L]) { const a = at(s, 0, -1), c = at(s, 0, D); ch.wall.quad([a[0], y0, a[2]], [c[0], y0, c[2]], [c[0], y0 + 6, c[2]], [a[0], y0 + 6, a[2]], col, [0, .89, .4, .99]); ch.wall.quad([c[0], y0, c[2]], [a[0], y0, a[2]], [a[0], y0 + 6, a[2]], [c[0], y0 + 6, c[2]], col, [0, .89, .4, .99]); }
+            for (const s of [0, L]) { const a = at(s, 0, -1), c = at(s, 0, D); ch.wall.quad([a[0], y0, a[2]], [c[0], y0, c[2]], [c[0], y0 + 6, c[2]], [a[0], y0 + 6, a[2]], cal, [0, .89, .4, .99]); ch.wall.quad([c[0], y0, c[2]], [a[0], y0, a[2]], [a[0], y0 + 6, a[2]], [c[0], y0 + 6, c[2]], cal, [0, .89, .4, .99]); }
             for (let i = 0; i < n; i += 3) wallLamps.push([...at((i + .5) * bw, y0 + 4.7, -2.8), 0]);
             y += fh; return;
           }
-          let kind = f === 0 ? null : royal ? (f === 1 ? 'noble' : 'sill') : f === nf - 1 && nf > 3 ? 'attic' : f === 1 ? 'balcony' : f === 2 && r1 > .55 ? 'balcony' : 'sill';
+          let kind = f === 0 ? null : royal ? (f === 1 ? 'noble' : 'sill') : f === nf - 1 && nf > 3 ? (cimo ? 'balcony' : 'attic') : f === 1 ? 'balcony' : f === 2 && r1 > .55 ? 'balcony' : 'sill';
           if (!b.core && f > 0) kind = f === nf - 1 && nf > 2 ? 'attic' : r1 > .6 ? 'balcony' : 'sill';
+          if (church && f > 0) kind = 'attic';
           if (f === 0) {
             for (let i = 0; i < n; i++) {
-              const sh = shopAt.get(i), k = sh || (b.core && !royal && hash(b.id + i * 31 + wi) < .42) ? 'shop' : 'door', v = rowV(ROWS[k]), u = Math.floor(hash(b.id + i * 7) * 4) / 4;
+              if (church && (L < 9 || i !== n >> 1)) { face(i * bw, (i + 1) * bw, y, y + fh, 0, STONE, [0, 1 - 1 / 8 + .01, bw / 12, 1 - .01]); continue; }
+              const sh = shopAt.get(i), k = sh || (b.core && !royal && !church && hash(b.id + i * 31 + wi) < (worn < .5 ? .62 : .42)) ? 'shop' : 'door', v = rowV(ROWS[k]), u = Math.floor(hash(b.id + i * 7) * 4) / 4;
               face(i * bw, (i + 1) * bw, y, y + fh, 0, col, [u, v[0], u + .25, v[1]]);
-              const [x, , z] = at((i + .5) * bw, 0); const q = hash(b.id * 3 + i * 17 + wi * 5); add(k, x, y, z, ry, bw / 3, fh / 3.6, pick(DOORS, hash(b.id + i * 13)));
-              if (k === 'shop' && !sh && q < .5) add('roller' + (q < .24 ? 0 : q < .36 ? 1 : 2), x, y, z, ry, bw / 3, fh / 3.6, pick(['#ffffff', '#b8c4b4', '#c9b79a', '#9fb0b8'], q * 7 % 1)); else if (k === 'shop' && q > .86 && worn > .5) add('boards2', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff');
-              if (sh) { ch.signs.push([sh[0], sh[1], x + nx * .1, y + fh * .825, z + nz * .1, ry, Math.min(bw * .92, 3.2), fh * .115, hash(b.id + i)]); if (hash(b.id + i * 3) < .3) add('awning', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff'); }
+              const [x, , z] = at((i + .5) * bw, 0); const q = hash(b.id * 3 + i * 17 + wi * 5); add(k, x, y, z, ry, bw / 3, fh / 3.6, royal || b.k === 'theatre' ? '#24402f' : pick(DOORS, sh ? hash(b.id + i * 13) : r1 * 7.1 % 1));
+              if (k === 'shop' && !sh && q < (worn < .5 ? .07 : .5)) add('roller' + (q < .24 ? 0 : q < .36 ? 1 : 2), x, y, z, ry, bw / 3, fh / 3.6, pick(['#ffffff', '#b8c4b4', '#c9b79a', '#9fb0b8'], q * 7 % 1)); else if (k === 'shop' && q > .86 && worn > .5) add('boards2', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff');
+              if (sh) { ch.signs.push([sh[0], sh[1], x + nx * .1, y + fh * .825, z + nz * .1, ry, Math.min(bw * .8, 2.7), fh * .115, hash(b.id + i)]); if (hash(b.id + i * 3) < .3) add('awning', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff'); }
             }
           } else {
-            const v = rowV(tiled && kind !== 'attic' ? (kind === 'balcony' ? ROWS.tile : ROWS.tile) : ROWS[kind]); if (tiled && kind === 'balcony') kind = 'sill';
+            if (tiled && kind === 'balcony' && !(f === nf - 1 && cimo)) kind = 'sill'; const v = rowV(tiled && kind === 'sill' ? ROWS.tile : ROWS[kind]);
             face(0, L, y, y + fh, 0, col, [u0, v[0], u0 + n / 4, v[1]]);
             for (let i = 0; i < n; i++) {
-              const [x, , z] = at((i + .5) * bw, 0); const gal = f === 1 && kind === 'balcony' && L > 6 && r0 * 7 % 1 < .3 && nf > 2; add(gal ? 'french' : kind, x, y, z, ry, bw / 3, fh / 3.6, paint);
+              const [x, , z] = at((i + .5) * bw, 0); const gal = kind === 'balcony' && (f === 1 && L > 6 && r0 * 7 % 1 < .3 && nf > 2 || f === nf - 1 && cimo); add(gal ? 'french' : kind, x, y, z, ry, bw / 3, fh / 3.6, paint);
               if (b.core && !royal && f > 1 && kind !== 'attic' && r1 * 5 % 1 < .3) { const q = hash(b.id + i * 5 + f * 3 + wi); if (q > .15) add(q > .72 ? 'shutA' : 'shutB', x, y + (kind === 'sill' ? .9 : 0) * fh / 3.6, z, ry, bw / 3, fh / 3.6 * (kind === 'sill' ? .679 : 1), pick(DOORS, r1 * 9 % 1)); }
               if (worn > .5 && b.core && kind !== 'attic' && hash(b.id + i * 41 + f * 7 + wi) < .06) add(['boards', 'boards3', 'boards4'][(i * 5 + f + wi) % 3], x, y, z, ry, bw / 3, fh / 3.6, '#ffffff');
             }
@@ -249,6 +253,8 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
         });
         // cada prédio tem as suas manias: sacada corrida no andar nobre, gelosias de madeira
         if (b.core && !royal && L > 6 && r0 * 7 % 1 < .3 && nf > 2) for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); add('gallery', x, y0 + floors[0], z, ry, bw / 3, floors[1] / 3.6, '#ffffff'); }
+        // e, em muitos prédios, outra no último piso, a todo o comprimento
+        if (cimo && nf > 3) for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); add('gallery', x, top - floors[nf - 1], z, ry, bw / 3, floors[nf - 1] / 3.6, '#ffffff'); }
         if (b.core && !royal) for (let i = 1; i < n; i += 7) wallLamps.push([...at(i * bw, y0 + 4.1, .75), ry]);
         // trapeiras
         if (b.core && !royal && !b.bare && L > 4 && r2 > .22 && hip) for (let i = 0; i < n; i += r2 > .6 ? 1 : 2) { const [x, , z] = at((i + .5) * bw, 0, -.75); dorm.push(mat4(x, top - .1, z, ry, 1, 1)); add('dormer', x, top - .1, z, ry, 1, 1, paint); }
@@ -260,7 +266,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
       if (type === 0 && !b.bare && !royal && L > 2.5) { const k = Math.max(1, Math.round(L)); for (let i = 0; i < k; i++) { const p = at((i + .5) * L / k, 0, .34), m = mat4(p[0], top + .03, p[2], ry, L / k, 1); m.tint = '#ffffff'; (ch.mods.eave ||= []).push(m); } }
       if (type === 0 && b.core && L > 7 && !arcade) {
         // tubo de queda e cabos presos à cinta
-        const s = r1 > .5 ? .62 : L - .62, p = at(s, 0), k = Math.round(H - .7); for (let i = 0; i < k; i++) { const m = mat4(p[0], y0 + i * (H - .7) / k, p[2], ry, 1, (H - .7) / k); m.tint = '#ffffff'; (ch.mods.pipe ||= []).push(m); }
+        const s = r1 > .5 ? .3 : L - .3, p = at(s, 0, .07), k = Math.round(H - .7); for (let i = 0; i < k; i++) { const m = mat4(p[0], y0 + i * (H - .7) / k, p[2], ry, 1, (H - .7) / k); m.tint = '#ffffff'; (ch.mods.pipe ||= []).push(m); }
         const ink = new THREE.Color('#15181a'), Y = y0 + floors[0] + .2; for (let j = 0; j < 2 + (r2 > .5); j++) for (let a = 0, q = Math.ceil(L / .75); a < q; a++) { const w = i => { const u = i / q * L / 3.1 + j * .37, f = u - Math.floor(u); return Y + j * .045 - f * (1 - f) * (.3 + j * .16); }, sa = a * L / q, sb = (a + 1) * L / q, o = .05 + j * .02; tr.quad(at(sa, w(a), o), at(sb, w(a + 1), o), at(sb, w(a + 1) + .016, o), at(sa, w(a) + .016, o), ink); }
       }
       // chaminés de empena rebocadas, com fendas por baixo de um telhadinho

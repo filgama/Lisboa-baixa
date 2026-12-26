@@ -5,6 +5,8 @@ import { makeGround, buildGround, buildWater, buildSky, buildStreetLife } from '
 import { buildLandmarks } from './landmarks.js';
 import { makePlayer } from './player.js';
 import { PostFx } from '../ue5/render/post';
+import { buildTraffic } from './transito.js';
+import { buildNight } from './noite.js';
 import { buildPeople } from './people.js';
 import { sculptures } from './sculptures.js';
 
@@ -40,20 +42,20 @@ async function start() {
   const data = await load(); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1500))]);
   await step(.65, 'A assentar a calçada'); const H = makeGround(data.grid); buildGround(data, H, scene); const water = buildWater(scene), sky = buildSky(scene);
   await step(.75, 'A levantar os quarteirões'); const city = buildCity(data, scene, { worn: .12 }), art = await sculptures();
-  await step(.9, 'A colocar monumentos e candeeiros'); const marcos = buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople });
+  await step(.9, 'A colocar monumentos e candeeiros'); const marcos = buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople, traffic: buildTraffic, colliders: city.colliders });
+  const noite = buildNight(life.lamps, [[15, H(15, 284), 284, 21, 1.5], [47, H(47, 388), 388, 10, 1.3], [-236, H(-236, -400), -408, 40, .9], [-207.5, H(-207, -307), -307, 6, 1.5], [-206, H(-196, -127), -124, 9, 1.2], [-258, H(-246, -352), -350, 26, .8], [-219.6, H(-219, -355), -355, 7, .8], [-190.3, H(-190, -262), -262, 7, .8], [85, 1, 512, 9, .8], [-56, H(-56, -287), -287, 6, .9]]);
   const P = makePlayer(camera, H, city.colliders, data.land, stage); P.still = still;
 
   const sun = new THREE.DirectionalLight(), sc = sun.shadow.camera, SH = 85; sun.castShadow = true; Object.assign(sc, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 520 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight('#fff', '#8a7d68', .5); scene.add(hemi);
   const post = new PostFx(renderer, 1, 4), air = { density: 0, colour: new THREE.Color(0), floor: 0, time: 0, lamp: null, reach: 1.5 };
-  const near = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight('#ffb873', 0, 26, 1.5); scene.add(l); return l; });
   const pm = new THREE.PMREMGenerator(renderer), envS = new THREE.Scene(); let env, dir = new THREE.Vector3(), mode, q;
 
   function setLight(m) {
     mode = m; const L = LIGHT[m], a = L.az * Math.PI / 180, e = L.el * Math.PI / 180, N = m === 'noite'; dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
     sun.color.set(L.sun); sun.intensity = L.si; sky.U.sun.value.copy(dir); for (const k of ['top', 'hor', 'glow']) sky.U[k].value.set(L[k]); sky.U.cl.value = L.cl; sky.U.star.value = N ? 1 : 0;
     scene.fog.color.set(L.fog); renderer.toneMappingExposure = L.exp; hemi.intensity = L.amb * .12; sky.U.solo.value.set(L.gnd); hemi.color.set(L.hor); hemi.groundColor.set(L.gnd);
-    night.value = N ? 1 : m === 'tarde' ? .22 : 0; life.setNight(N ? 1 : 0); for (const l of near) l.intensity = N ? 60 : 0;
+    night.value = N ? 1 : m === 'tarde' ? .22 : 0; life.setNight(N ? 1 : 0); noite.set(N ? 1 : 0);
     const sm = sky.mesh; scene.remove(sm); envS.add(sm); sky.U.env.value = 1; const old = env; env = pm.fromScene(envS, 0, .1, 10); scene.environment = env.texture; scene.environmentIntensity = L.amb; old?.dispose(); envS.remove(sm); scene.add(sm); sky.U.env.value = 0;
     for (const b of document.querySelectorAll('[data-light]')) b.setAttribute('aria-pressed', b.dataset.light === m); store.set('baixa-luz', m);
   }
@@ -88,6 +90,7 @@ async function start() {
   const st = $('stick'), kn = st.firstElementChild; const sm = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); P.stick = [x / l, y / l]; kn.style.transform = `translate(${x / l * 34}px,${y / l * 34}px)`; };
   st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); sm(e); }); st.addEventListener('pointermove', e => st.hasPointerCapture(e.pointerId) && sm(e)); for (const t of ['pointerup', 'pointercancel']) st.addEventListener(t, () => { P.stick = [0, 0]; kn.style.transform = ''; });
 
+  noite.wire(scene); for (const m of city.mats || []) noite.wire({ traverse: f => f({ isMesh: true, material: m }) });
   const saved = store.get('baixa-qualidade'); if (saved) auto = false; setQual(saved || (matchMedia('(pointer:coarse)').matches ? 'leve' : 'media')); const sl = store.get('baixa-luz'); setLight(LIGHT[sl] ? sl : 'tarde'); go('rossio');
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, mode })); const back = d => { if (d && Number.isFinite(d.x) && Number.isFinite(d.yaw)) { P.goto(d.x, d.z, d.x, d.z - 1); P.yaw = d.yaw; P.pitch = d.pitch; if (LIGHT[d.mode]) setLight(d.mode); } }; hot?.ready ? hot.ready(back) : back(hot?.data);
 
@@ -97,8 +100,7 @@ async function start() {
     P.update(dt); water(still ? 0 : dt); if (!still) { life.update(dt, P); sky.U.t.value += dt; } marcos(P.x, P.z, P.fly ? 3 : 1); city.update(P.x, P.z, P.fly ? QUAL[q].r * .6 : QUAL[q].r);
     const t = SH * 2 / QUAL[q].sh * 8; v.set(Math.round((P.x - Math.sin(P.yaw) * 45) / t) * t, H(P.x, P.z), Math.round((P.z - Math.cos(P.yaw) * 45) / t) * t); sun.target.position.copy(v); sun.position.copy(v).addScaledVector(dir, 260);
     if (tick > .2 || frames < 3) {
-      tick = 0; drawMap(); const w = where(); if (w !== name) { name = w; const [a, b] = nice[w] || [w, '']; $('street').textContent = a; $('aka').textContent = b; }
-      if (mode === 'noite') { const l = life.lamps.map(p => [Math.hypot(p[0] - P.x, p[2] - P.z), p]).sort((a, b) => a[0] - b[0]); near.forEach((n, i) => n.position.set(l[i][1][0], l[i][1][1] - .3, l[i][1][2])); }
+      tick = 0; noite.wire(scene); drawMap(); const w = where(); if (w !== name) { name = w; const [a, b] = nice[w] || [w, '']; $('street').textContent = a; $('aka').textContent = b; }
     }
     // baixa a qualidade sozinha se a máquina não acompanhar
     if (auto && frames > 90 && !document.hidden) { slow = slow * .97 + real * .03; if (slow > .045 && q !== 'leve') { setQual(q === 'alta' ? 'media' : 'leve'); slow = 0; frames = 0; } }

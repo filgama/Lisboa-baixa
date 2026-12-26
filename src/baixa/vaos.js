@@ -80,12 +80,12 @@ function casement(W, L, w, y0, y1, rows, z = REC) {
   const f = .055, m = .032;
   for (const s of [-1, 1]) {
     const o = s < 0 ? -w : 0, a = o + (s < 0 ? f : .036), b = o + w - (s < 0 ? .036 : f);
-    bev(W, s < 0 ? -w : w - f, s < 0 ? -w + f : w, y0, y1, z - .03, z + .045, .008, .95, 'lrtb');
+    bev(W, s < 0 ? -w : w - f, s < 0 ? -w + f : w, y0, y1, z - .03, z + .045, .008, .3, 'lrtb');
     bev(W, o + (s < 0 ? w - .036 : 0), o + (s < 0 ? w : .036), y0 + f, y1 - f, z - .03, z + .03 + (s < 0 ? .012 : 0), .006, 1, 'tb');
     for (let r = 1; r < rows; r++) { const y = y0 + .11 + (y1 - y0 - .11 - f) * r / rows; bev(W, a, b, y - m / 2, y + m / 2, z - .02, z + .018, .007, .97, 'lr'); }
   }
   bev(W, -w + f, w - f, y0, y0 + .11, z - .03, z + .04, .01, .95, 'lr');
-  bev(W, -w + f, w - f, y1 - f, y1, z - .03, z + .04, .008, .8, 'lrt');
+  bev(W, -w + f, w - f, y1 - f, y1, z - .03, z + .04, .008, .3, 'lrt');
   pane(L, -w + f * .5, w - f * .5, y0 + .05, y1 - .03, z - .012);
 }
 const VERGA = y => [[y, .05], [y + .02, .07], [y + .05, .075], [y + .085, .12], [y + .12, .15], [y + .15, .155], [y + .165, 0]];

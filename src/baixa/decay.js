@@ -101,8 +101,11 @@ function grassTexture() {
   return texture(c);
 }
 
+/** 1 = de perto; menos poupa triângulos às viaturas que só se veem a passar */
+let fino = 1;
 /** superfície regrada: `f(u, v)` em grelha; as normais ficam para fora de `c` */
 function skin(nu, nv, f, c = [0, .6, 0]) {
+  if (fino < 1) { nu = Math.max(1, Math.round(nu * fino)); nv = Math.max(1, Math.round(nv * fino)); }
   const pos = [], idx = [];
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) pos.push(...f(i / nu, j / nv));
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -130,15 +133,16 @@ function shell({ L, W, axles, r, sill, deck, belt, tumble = 0 }) {
 }
 /** roda: pneu com ombro, jante recuada e tampão com furos */
 function tyre(x, z, r, flat = 0) {
-  const s = Math.sign(x), prof = [[.52, .085], [.62, .1], [.8, .112], [.94, .1], [1, .07], [1, -.07], [.94, -.1], [.6, -.1]].map(([k, y]) => new THREE.Vector2(k * r, y)), t = new THREE.LatheGeometry(prof, 30).toNonIndexed().rotateZ(-Math.PI / 2 * s);
+  const s = Math.sign(x), prof = [[.52, .085], [.62, .1], [.8, .112], [.94, .1], [1, .07], [1, -.07], [.94, -.1], [.6, -.1]].map(([k, y]) => new THREE.Vector2(k * r, y)), t = new THREE.LatheGeometry(prof, fino < 1 ? 16 : 30).toNonIndexed().rotateZ(-Math.PI / 2 * s);
   if (flat) { const p = t.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -r + flat) p.setY(i, -r + flat); }
   return t.translate(x, r - flat, z);
 }
-const hub = (x, z, r, flat = 0) => { const s = Math.sign(x), g = [new THREE.LatheGeometry([[0, .06], [.16, .062], [.2, .045], [.4, .035], [.46, .07], [.53, .088]].map(([k, y]) => new THREE.Vector2(k * r, y)), 30).toNonIndexed().rotateZ(-Math.PI / 2 * s)]; return g.map(q => q.translate(x, r - flat, z)); };
+const hub = (x, z, r, flat = 0) => { const s = Math.sign(x), g = [new THREE.LatheGeometry([[0, .06], [.16, .062], [.2, .045], [.4, .035], [.46, .07], [.53, .088]].map(([k, y]) => new THREE.Vector2(k * r, y)), fino < 1 ? 14 : 30).toNonIndexed().rotateZ(-Math.PI / 2 * s)]; return g.map(q => q.translate(x, r - flat, z)); };
 const wipers = list => list.map(([x1, y1, z1, x2, y2, z2]) => new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x1, y1 + .02, z1 + .02), new THREE.Vector3(x2, y2 + .02, z2 + .02)), 1, .009, 5).toNonIndexed());
 /** farol: aro, refletor fundo e vidro abaulado com estrias */
 const lampAt = (x, y, z, w, h, e = 1) => { const g = []; for (let i = 0; i < 7; i++) g.push(boxAt(x - w / 2 + (i + .5) * w / 7, y, z + e * .012, w / 7 - .004, h, .05)); return g; };
-function carBody(kind) {
+export function carBody(kind, detalhe = 1) { fino = detalhe; try { return corpoDe(kind); } finally { fino = 1; } }
+function corpoDe(kind) {
   const L = kind === 'bus' ? 10.6 : kind === 'van' ? 5.4 : 4.2, W = kind === 'bus' ? 2.5 : kind === 'van' ? 2 : 1.72;
   const side = (pts, w, bevel = .06) => { const s = new THREE.Shape(); pts.forEach((p, i) => s[i ? 'lineTo' : 'moveTo'](...p)); return new THREE.ExtrudeGeometry(s, { depth: w - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 }).translate(0, 0, -w / 2 + bevel).rotateY(-Math.PI / 2); };
   let body, glass, wheels, trim = [];

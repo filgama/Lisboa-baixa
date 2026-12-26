@@ -10,10 +10,11 @@ from mathutils import Matrix, Vector
 from PIL import Image
 
 SRC, OUT = sys.argv[1:3]
-WHO = ['Female_Adult_03', 'Male_Adult_07', 'Male_Adult_09', 'Male_Adult_11', 'Male_Adult_12', 'Male_Adult_16']
+WHO = ['Female_Adult_03', 'Male_Adult_07', 'Female_Adult_01', 'Male_Adult_09', 'Female_Adult_05', 'Male_Adult_11', 'Male_Adult_02', 'Female_Adult_08', 'Male_Adult_12', 'Female_Adult_11', 'Male_Adult_16', 'Male_Adult_05']
+ROWS, STILL = 6, 2  # duas poses paradas depois do ciclo: à conversa e a olhar para o telemóvel
 FRAMES, CW, CH, COLS = 16, 384, 256, 4
 Z2Y = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]])
-FACES = int(next((a[8:] for a in sys.argv if a.startswith('--faces=')), 2300))
+FACES = int(next((a[8:] for a in sys.argv if a.startswith('--faces=')), 2000))
 
 
 def bump(p, c, w):
@@ -71,6 +72,16 @@ def pose(arm, p):
 
     X, Z = inv @ Vector((1, 0, 0)), inv @ Vector((0, 0, 1))
     from mathutils import Quaternion as Q
+    if p < 0:  # parado: peso numa perna, braços caídos ou o telemóvel à frente do peito
+        tel = p < -1.5
+        turn('Pelvis', Q(Z, .06)); turn('Neck', Q(X, .42 if tel else .02))
+        for s, side in ((1, 'L'), (-1, 'R')):
+            f = .10 if s > 0 else -.02
+            aim(f'{side} Thigh', f'{side} Calf', (s * .06, -1, f)); aim(f'{side} Calf', f'{side} Foot', (s * .02, -1, -f * 1.2))
+            aim(f'{side} UpperArm', f'{side} Forearm', (s * (.10 if tel else .16), -1, .22 if tel else -.06))
+            up = tel and s < 0
+            aim(f'{side} Forearm', f'{side} Hand', (.45 * -s, .28, .85) if up or (not tel and s > 0 and p < -.5 and False) else (s * .03, -1, .24))
+        return
     tw = np.cos(p)
     turn('Pelvis', Q(Z, -.09 * tw)); turn('Spine1', Q(Z, .17 * tw)); turn('Spine2', Q(X, .03)); turn('Neck', Q(Z, -.08 * tw))
     for s, side, ph in ((1, 'L', p), (-1, 'R', p + np.pi)):
@@ -103,7 +114,7 @@ def tint(im, seed):
     return Image.fromarray((np.clip(a * w + c * (1 - w), 0, 1) * 255).astype('u1'))
 
 
-blob, head, at, atlas, show = [], [], 0, Image.new('RGBA', (CW * COLS, CH * 3), (90, 80, 70, 255)), []
+blob, head, at, atlas, show = [], [], 0, Image.new('RGBA', (CW * COLS, CH * ROWS), (90, 80, 70, 255)), []
 for i, name in enumerate(WHO):
     arm, body = load(name)
     pose(arm, 0); v0, me = grab(arm, body)
@@ -115,6 +126,8 @@ for i, name in enumerate(WHO):
     fr = []
     for f in range(FRAMES):
         pose(arm, f / FRAMES * 2 * np.pi); v, _ = grab(arm, body); v = v[src]; v[:, 1] -= v[:, 1].min(); fr.append(v)
+    for q in range(STILL):
+        pose(arm, -1. - q); v, _ = grab(arm, body); v = v[src]; v[:, 1] -= v[:, 1].min(); fr.append(v)
     V = np.array(fr); V[:, :, 0] -= V[:, :, 0].mean(); V[:, :, 2] -= V[0, :, 2].mean()
     lo, hi = V.min((0, 1)), V.max((0, 1))
     data = [np.round((V - lo) / (hi - lo) * 65535).astype('<u2'), np.round(np.clip(UV, 0, 1) * 65535).astype('<u2'), F.astype('<u2')]
@@ -131,6 +144,6 @@ for i, name in enumerate(WHO):
         if T['opacity']:
             o = Image.open(T['opacity'][0]).convert('RGBA').resize((128, 128), Image.LANCZOS); atlas.paste(o, (cx + 256, cy + 128))
     show.append((V, UV, F))
-h = json.dumps(dict(frames=FRAMES, parts=head)).encode(); h += b' ' * (-len(h) % 4)
+h = json.dumps(dict(frames=FRAMES, still=STILL, rows=ROWS, parts=head)).encode(); h += b' ' * (-len(h) % 4)
 open(f'{OUT}/gente.bin', 'wb').write(struct.pack('<I', len(h)) + h + b''.join(blob))
 atlas.save(f'{OUT}/gente.webp', quality=82, method=6)

@@ -177,6 +177,13 @@ export function buildGround(data, H, scene, wet = null) {
   const ex = v => Math.abs(v - gx0) < 1 || Math.abs(v - gx0 - (data.grid.nx - 1) * 10) < 1;
   for (let i = 0; i < L.length - 2; i += 2) { const [a, b, c, d] = [L[i], L[i + 1], L[i + 2], L[i + 3]]; if (b < 300 && d < 300 || ex(a) && ex(c)) continue; for (const [p, r, s, t] of [[a, b, c, d], [c, d, a, b]]) q.quad([p, -2, r], [s, -2, t], [s, H(s, t) + .02, t], [p, H(p, r) + .02, r], wall); }
   scene.add(q.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 })));
+  // catenária: fio de contacto por cima de cada via e, de vez em quando, um cabo de parede a parede
+  { const f = new Batch(), k = new THREE.Color('#1b1d1f'), fio = (a, b, w) => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, ox = -dz / l * w, oz = dx / l * w; f.quad([a[0], a[1] - w, a[2]], [b[0], b[1] - w, b[2]], [b[0], b[1] + w, b[2]], [a[0], a[1] + w, a[2]], k); f.quad([a[0] - ox, a[1], a[2] - oz], [b[0] - ox, b[1], b[2] - oz], [b[0] + ox, b[1], b[2] + oz], [a[0] + ox, a[1], a[2] + oz], k); };
+    // os cabos só se esticam onde há paredes dos dois lados a que os prender
+    const casa = (x, z) => data.buildings.some(b => { const p = b.p; let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; });
+    const parede = (x, z, a, b) => { for (let d = 2.5; d < 13; d += .5) if (casa(x + a * d, z + b * d)) return d; return 0; };
+    for (const t of data.trams) { let run = 9; for (let i = 0; i < t.length - 2; i += 2) { const dx = t[i + 2] - t[i], dz = t[i + 3] - t[i + 1], l = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(l / 9)); for (let j = 0; j < n; j++) { const p = u => [t[i] + dx * u / n, H(t[i] + dx * u / n, t[i + 1] + dz * u / n) + 5.35, t[i + 1] + dz * u / n]; fio(p(j), p(j + 1), .011); } for (; run < l; run += 27) { const u = run / l, x = t[i] + dx * u, z = t[i + 1] + dz * u, y = H(x, z) + 5.42, ea = parede(x, z, dz / l, -dx / l), eb = parede(x, z, -dz / l, dx / l), q = (s, e) => [x - dz / l * e * s, y + .1 * e, z + dx / l * e * s]; if (ea && eb) { fio(q(-1, ea), [x, y, z], .008); fio([x, y, z], q(1, eb), .008); } } run -= l; } }
+    scene.add(f.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }), false)); }
   const rl = new Batch();
   for (const t of data.trams) for (let i = 0; i < t.length - 2; i += 2) {
     const dx = t[i + 2] - t[i], dz = t[i + 3] - t[i + 1], l = Math.hypot(dx, dz), n = Math.ceil(l / 8);
@@ -219,7 +226,7 @@ export function buildSky(scene) {
       c+=glow*(pow(s,6.)*.35+pow(s,60.)*.5);c+=glow*smoothstep(.9994,.9997,s)*12.*(1.-star);
       vec2 p=v.xz/(y+.12)*1.6+t*.004;float f=n(p)*.5+n(p*2.1)*.25+n(p*4.3)*.13+n(p*8.7)*.07;
       float k=smoothstep(.5,.78,f)*smoothstep(.02,.22,v.y)*cl;c=mix(c,mix(hor*1.05,vec3(1.)*max(hor.r,.1)+glow*.4,.6),k*.75);
-      c+=star*step(.9975,h(floor(v.xz/(y+.3)*260.)))*smoothstep(.1,.4,y)*.6;
+      c+=star*step(.9995,h(floor(v.xz/(y+.3)*260.)))*smoothstep(.2,.6,y)*.5+star*vec3(.16,.085,.035)*smoothstep(.42,.0,y);
       // para a luz ambiente: chão claro por baixo e, à altura das casas, fachadas que devolvem o sol
       if(env>.5){c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(1.03,1.,.95),.62);float lit=.55+.75*max(dot(normalize(v.xz+1e-4),-normalize(sun.xz+1e-4)),0.);c=mix(c,solo*lit,smoothstep(.42,.12,v.y)*.75);c=mix(c,solo*.8,smoothstep(.02,-.1,v.y));}
       gl_FragColor=vec4(c,1.);
@@ -231,7 +238,7 @@ export function buildSky(scene) {
   return { U, mesh: m };
 }
 
-export function buildStreetLife(data, H, scene, wallLamps, { people = null, tramStop = null } = {}) {
+export function buildStreetLife(data, H, scene, wallLamps, { people = null, tramStop = null, traffic = null, colliders = null } = {}) {
   const O = new THREE.Object3D(), STRIDE = 1.42; // metros por ciclo de dois passos: é o que impede os pés de patinar
   // árvores: tufos de folhas com normais esféricas
   const [c, g] = canvas(512), R = rng(31);
@@ -269,7 +276,17 @@ const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, sid
   const pool = put(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texture(hc), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), all, v => O.position.set(v[0], H(v[0], v[2]) + .07, v[2])); pool.castShadow = false; pool.visible = false;
 
   // esplanadas onde o OSM indica lugares sentados no exterior
+  // nunca na faixa de rodagem nem nos carris
+  const perto2 = (p, x, z) => { let d = 1e9; for (let i = 0; i < p.length - 2; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], t = Math.min(1, Math.max(0, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t)); } return d; };
+  const livre = ([x, z]) => data.trams.every(t => perto2(t, x, z) > 3) && data.roads.every(r => r.w < 4 || perto2(r.p, x, z) > r.w / 2 + 1);
   const spots = data.tables.flatMap(([x, z, r], i) => [-2.6, 0, 2.6].map(o => [x + Math.cos(r) * o, z - Math.sin(r) * o, r, i]));
+  if (people) { // esplanadas ao longo das arcadas do Terreiro, de guarda-sol branco, e ao meio da Rua Augusta
+    const ex = (a, b) => [a * .955 + b * .295, -a * .295 + b * .955];
+    for (const [a, b0, b1] of [[19.5, 316, 344], [19.5, 366, 392], [-155.5, 322, 350], [-155.5, 372, 398]]) for (let b = b0; b < b1; b += 3.3) for (const o of [0, a < 0 ? 3.1 : -3.1]) spots.push([...ex(a + o, b), .3, 0]);
+    for (const k of [.2, .42, .63, .82]) for (let j = 0; j < 4; j++) { const f = k + j * 3.2 / 400, x = -139.7 + 117.2 * f, z = -226.5 + 382.8 * f; spots.push([x, z, .3 + Math.PI / 2, 0]); }
+  }
+  spots.splice(0, spots.length, ...spots.filter(livre));
+  if (people && colliders) for (const [x, z] of spots) colliders.push([x - .4, z - .4, x + .4, z - .4], [x + .4, z - .4, x + .4, z + .4], [x + .4, z + .4, x - .4, z + .4], [x - .4, z + .4, x - .4, z - .4]);
   const chair = o => [boxAt(o, .45, 0, .42, .04, .42), boxAt(o + Math.sign(o) * .2, .7, 0, .04, .5, .42), ...[-.18, .18].flatMap(a => [-.18, .18].map(b => boxAt(o + a, .22, b, .03, .45, .03)))];
   put(merge([new THREE.CylinderGeometry(.36, .36, .03, 16).translate(0, .73, 0), new THREE.CylinderGeometry(.03, .03, 2.3, 6).translate(0, 1.15, 0), new THREE.CylinderGeometry(.24, .26, .05, 12).translate(0, .03, 0), ...chair(.72), ...chair(-.72)]), new THREE.MeshStandardMaterial({ color: '#6c665c', roughness: .6 }), spots, v => { O.position.set(v[0], H(v[0], v[1]), v[1]); O.rotation.y = v[2]; });
   const par = put(new THREE.ConeGeometry(1.45, .5, 8, 1, true).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), spots, v => { O.position.set(v[0], H(v[0], v[1]), v[1]); O.rotation.y = v[2]; }); spots.forEach((v, i) => par.setColorAt(i, new THREE.Color(['#efe6d2', '#a8362c', '#2d5747'][v[3] % 3])));
@@ -283,27 +300,31 @@ const FM = new THREE.MeshStandardMaterial({ map: texture(c), alphaTest: .42, sid
 
   // transeuntes nos percursos pedonais
   const paths = [[[-139.7, -226.5], [-22.5, 156.3], [14.2, 276.6]], [[-215, -345], [-172, -238]], [[-233, -318], [-190, -240]], [[-30, 325], [70, 440]], [[80, 325], [10, 440]], [[22, -194], [-190, -128]], [[-10, 300], [60, 470]]];
-  const n = people ? 110 : 1, ppl = []; for (let i = 0; i < n; i++) { const p = paths[i < 62 ? 0 : 1 + i % 6], L = p.slice(1).reduce((s, q, k) => s + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0); ppl.push({ p, L, s: hash(i * 3) * L, d: hash(i * 5) < .5 ? 1 : -1, o: (hash(i * 7) - .5) * 5.4, v: 1 + hash(i * 11) * .5, h: .92 + hash(i * 13) * .14 }); }
-  const crowd = people ? people(scene, n) : null;
+  const n = people ? 170 : 1, ppl = []; for (let i = 0; i < n; i++) { const p = paths[i < 84 ? 0 : 1 + i % 6], L = p.slice(1).reduce((s, q, k) => s + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0); ppl.push({ p, L, s: hash(i * 3) * L, d: hash(i * 5) < .5 ? 1 : -1, o: i < 84 ? (hash(i * 7) < .5 ? -1 : 1) * (2 + hash(i * 23) * 2.9) : (hash(i * 7) - .5) * 5.4, v: 1 + hash(i * 11) * .5, h: .92 + hash(i * 13) * .14 }); }
+  // e quem está parado: pares e trios à conversa, gente ao telemóvel
+  const quietos = []; if (people) for (const [cx, cz, r, m] of [[-196, -290, 26, 12], [-215, -335, 14, 5], [40, 372, 42, 12], [16, 296, 9, 5], [80, 474, 13, 6], [-70, -10, 3, 2], [-104, -118, 3, 2], [-40, 88, 3, 2], [-8, 200, 3, 2], [-125, -190, 4, 3], [-62, -280, 13, 4], [112, 372, 4, 4], [-198, -112, 7, 3]]) for (let i = 0; i < m; i++) { const h = hash(cx * 3 + i * 7), a = h * 6.283, R = r * Math.sqrt(hash(cz + i * 13)), x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R, g = 1 + Math.floor(hash(i * 5 + cx) * 3); if (!livre([x, z]) || !data.land || data.fountains?.some(f => Math.hypot((f[0] ?? f.x) - x, (f[1] ?? f.z) - z) < 7) || Math.hypot(x - 47, z - 388) < 9 || Math.hypot(x + 207.5, z + 307) < 6) continue; for (let k = 0; k < g; k++) { const b = a + k * 6.283 / g, d = g > 1 ? .52 : 0, q = [x + Math.cos(b) * d, z + Math.sin(b) * d]; quietos.push({ x: q[0], z: q[1], a: g > 1 ? Math.atan2(x - q[0], z - q[1]) + (hash(k + i) - .5) * .5 : h * 40, f: g === 1 || hash(i * 3 + k) < .2 ? -2 : -1, h: .93 + hash(i * 17 + k) * .13 }); } }
+  const crowd = people ? people(scene, n + quietos.length) : null, gente = [...ppl.map(() => ({ x: 1e6, z: 0 })), ...quietos];
+  const cars = traffic ? traffic(data, H, scene, colliders) : null;
 
   let time = 0;
   function update(dt, pos) {
     for (const f of refaz) f(pos);
     time += dt;
     if (!tramStop) ts += dir * dt * 4.5; if (ts > cum.at(-1) - 12) dir = -1; if (ts < 12) dir = 1;
-    const [ax, az] = along(ts + 2.6), [bx, bz] = along(ts - 2.6); tram.position.set((ax + bx) / 2, (H(ax, az) + H(bx, bz)) / 2, (az + bz) / 2); tram.rotation.set(0, Math.atan2(ax - bx, az - bz), 0); tram.rotateX(-Math.atan2(H(ax, az) - H(bx, bz), 5.2));
+    const [ax, az] = along(ts + 2.6), [bx, bz] = along(ts - 2.6); tram.position.set((ax + bx) / 2, (H(ax, az) + H(bx, bz)) / 2, (az + bz) / 2); tram.rotation.set(0, Math.atan2((ax - bx) * dir, (az - bz) * dir), 0); tram.rotateX(-Math.atan2((H(ax, az) - H(bx, bz)) * dir, 5.2));
     if (!people) return;
     crowd.begin(); ppl.forEach((q, i) => {
       q.s += q.d * q.v * dt; if (q.s > q.L) q.d = -1; if (q.s < 0) q.d = 1;
       let s = q.s, k = 0; while (k < q.p.length - 2) { const l = Math.hypot(q.p[k + 1][0] - q.p[k][0], q.p[k + 1][1] - q.p[k][1]); if (s <= l) break; s -= l; k++; }
-      const [x0, z0] = q.p[k], [x1, z1] = q.p[k + 1], l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l; let x = x0 + dx * s - dz * q.o, z = z0 + dz * s + dx * q.o;
+      const [x0, z0] = q.p[k], [x1, z1] = q.p[k + 1], l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, w = q.s * .07 + i * 2.4, des = q.o + Math.sin(w) * .55, vira = Math.atan(Math.cos(w) * .0385) * q.d; let x = x0 + dx * s - dz * des, z = z0 + dz * s + dx * des;
       const px = x - pos.x, pz = z - pos.z, pd = Math.hypot(px, pz); if (pd < 1.1 && pd > .01) { x += px / pd * (1.1 - pd); z += pz / pd * (1.1 - pd); }
       q.dir ??= q.d; q.dir += (q.d - q.dir) * Math.min(1, dt * 4); q.ph = (q.ph ?? hash(i * 19)) + q.v * dt / (STRIDE * q.h);
-      crowd.put(i, x, H(x, z), z, Math.atan2(dx, dz) + (1 - q.dir) * Math.PI / 2, q.h, q.ph, pos);
+      gente[i].x = x; gente[i].z = z; crowd.put(i, x, H(x, z), z, Math.atan2(dx, dz) - vira * q.d + (1 - q.dir) * Math.PI / 2, q.h, q.ph, pos);
     });
-    crowd.end();
+    quietos.forEach((q, i) => crowd.put(n + i, q.x, H(q.x, q.z), q.z, q.a + Math.sin(time * .35 + i * 2) * .09, q.h, q.f, pos));
+    crowd.end(); cars?.update(dt, pos, gente, tram);
   }
-  return { update, perto: p => { for (const f of refaz) f(p); }, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0; tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
+  return { update, perto: p => { for (const f of refaz) f(p); }, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0 && !people; cars?.setNight(v); tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
 }
 
 export function tramModel() {
