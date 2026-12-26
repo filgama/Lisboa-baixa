@@ -292,6 +292,7 @@ export function creatureModel(a: EnemyArchetype, soft: boolean, variant = 0): Cr
     const f = bodyFile(a), s = SPEC[a], J = f.meta.J, make = (part: 'hi' | 'lo', fine: number) => { const S = new Sculpture([], f.parts[part]); s.grow(S, f, J, fine, variant); return S.geometry(); };
     const lo = make('lo', 0.5), { top, z } = f.meta.face;
     m = { lo, hi: soft ? lo : make('hi', 1), J, head: { at: [0, top - 0.12, z + s.front], r: s.r }, body: s.body };
+    m.lo.userData.leve = m.hi.userData.leve = true;
     cache.set(a + variant, m);
   }
   return m;

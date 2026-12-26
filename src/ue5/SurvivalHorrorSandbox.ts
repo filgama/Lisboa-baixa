@@ -46,6 +46,7 @@ import { storyAudio } from '../story/audio';
 import { PostFx, type Air, type PostLevel } from './render/post';
 import { clock, softenShadows, skipDarkLights } from './render/shade';
 import { mirrorEvery, drawMirrors } from './render/water';
+import { refineClear, refineLater, refineStep } from './render/lod';
 import { cullFields } from '../baixa/field.js';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
@@ -417,6 +418,7 @@ export class SurvivalHorrorSandbox {
     this.placeAtSpawn();
     this.camera.updateProjectionMatrix();
     this.snapCameraImmediate();
+    if (!this.isSoftwareGl) { refineClear(); refineLater(rig.root); refineLater(p.root); refineStep(400); }
   }
 
   private host(): Host {
@@ -1633,6 +1635,7 @@ export class SurvivalHorrorSandbox {
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
+    refineStep(3);
     cullFields(this.scene, this.camera);
     drawMirrors(this.renderer, this.scene, this.camera);
     if (this.post) this.post.render(this.scene, this.camera, a); else this.renderer.render(this.scene, this.camera);

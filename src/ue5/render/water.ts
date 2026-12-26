@@ -57,6 +57,7 @@ export function mirrorWater(g: THREE.BufferGeometry, o: MirrorOptions): Reflecto
     // metade do ecrã chega: as ondas e a chuva desfazem o resto
     const s = renderer.getDrawingBufferSize(SIZE), k = Math.min(0.5, size / s.x), w = Math.max(64, Math.round(s.x * k)), h = Math.max(64, Math.round(s.y * k)), t = r.getRenderTarget();
     if (t.width !== w || t.height !== h) t.setSize(w, h);
+    r.getReflectionCamera(camera).userData.espelho = true;
     redraw.call(r, renderer, scene, camera, g, m, null as never);
   });
   const free = r.dispose.bind(r);

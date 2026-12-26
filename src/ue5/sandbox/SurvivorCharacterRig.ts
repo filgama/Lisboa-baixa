@@ -170,7 +170,7 @@ export class SurvivorRig {
       if (id === 'flamethrower') { this.nozzle.position.set(...MUZZLE.flamethrower); m.add(this.nozzle); }
     }
     const p = this.held.get('pistol')!;
-    this.shut = p.geometry;
+    this.shut = p.geometry; p.userData.inteira = true; // a corrediça troca de geometria
     this.ajar = slideBack(p.geometry);
     // riscos frescos na corrediça
     const steel = new THREE.MeshStandardMaterial({ color: '#d8dcdf', roughness: 0.25, metalness: 0.9 });

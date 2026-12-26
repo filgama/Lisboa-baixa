@@ -1,5 +1,6 @@
 /** Infetados: malhas com esqueleto, pose por código, perceção, ataque, fogo e morte. */
 import * as THREE from 'three';
+import { refineLater } from '../render/lod';
 import type { EnemyArchetype } from '../../game/gameRules';
 import type { Level } from '../../game/levels/types';
 import { gameAudio } from '../../game/gameAudio';
@@ -228,12 +229,13 @@ export class MonsterSystem {
       const u = organicU(material), d = DYES[(look * 5) % DYES.length];
       if (archetype === 'runner' || archetype === 'clicker') { u.uDye.value.set(d); u.uTone.value.set(TONES[(look * 3) % TONES.length]); u.uTear.value = [0, 0.028, 0.012, 0.045, 0.02][look % 5]; }
     }
-    const mesh = new THREE.SkinnedMesh(model.lo, material);
+    const mesh = new THREE.SkinnedMesh(model.hi, material);
     mesh.add(bones[0]);
     mesh.bind(skeleton);
     mesh.castShadow = mesh.receiveShadow = !this.isSoftwareGl;
     mesh.frustumCulled = false;
     root.add(mesh);
+    refineLater(root, 1500);
     const { w, h, d } = model.body;
     const bodyHitbox = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.hidden);
     bodyHitbox.position.y = h / 2;
