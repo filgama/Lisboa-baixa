@@ -223,7 +223,7 @@ export function ashlar(mat, bw = 1.2, bh = .6) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAp,vAn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAp=position;vAn=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAp,vAn;${HASH}`).replace('#include <color_fragment>', `{vec3 n=abs(normalize(vAn));vec2 q=n.x>.995?vAp.zy:n.z>.995?vAp.xy:vec2(1e5);
       if(q.x<9e4){vec2 c=q/vec2(${glf(bw)},${glf(bh)});float row=floor(c.y);c.x+=mod(row,2.)*.5+vh(vec2(row,3.))*.12;vec2 id=floor(c),f=(fract(c)-.5)*vec2(${glf(bw)},${glf(bh)});vec2 e=vec2(${glf(bw / 2)},${glf(bh / 2)})-abs(f);
-        float w=fwidth(q.x)+fwidth(q.y),m=min(e.x,e.y),chip=.004+.02*pow(vn(q*7.),5.);diffuseColor.rgb*=.86+.24*vh(id);diffuseColor.rgb*=mix(1.,mix(.34,1.,smoothstep(chip,chip+.008+w*.5,m)),smoothstep(.12,.02,w));}
+        float w=fwidth(q.x)+fwidth(q.y),m=min(e.x,e.y),chip=.004+.02*pow(vn(q*7.),5.);diffuseColor.rgb*=.86+.24*vh(id);diffuseColor.rgb*=mix(1.,mix(.42,1.,smoothstep(chip*.6,chip*.6+.005+w*.5,m)),smoothstep(.12,.02,w));}
       // veios e fósseis do lioz
       vec2 v=q.x<9e4?q:vAp.xz;float a=vn(v*3.+vn(v*1.3)*4.);diffuseColor.rgb*=.9+.14*a;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.93,.82),smoothstep(.55,.8,vn(v*.8+9.)));}`);
   };

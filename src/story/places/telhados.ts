@@ -114,7 +114,7 @@ export class Telhados extends Place {
     const R = seeded(21), near: Box[] = [], far: Box[] = [], tint = (): [number, number, number] => { const k = 0.8 + R() * 0.35; return [165 * k, 98 * k, 72 * k]; };
     const up = (h: number): number[] => { const g = 4.2; return [g, (h - g) * 0.37, (h - g) * 0.33, (h - g) * 0.3]; };
     this.box('calcada', 0, STREET - 0.3, -50, 12.4, 0.3, 190);
-    this.box(this.paint('#1b1f1e', 0.35), 0, STREET - 0.02, -90, 7, 0.05, 110);
+    this.box('calcada', 0, STREET - 0.02, -90, 7, 0.05, 110, 0, '#4a4b49');
     for (const s of [-1, 1]) for (let i = 0; i < 118; i++) this.box('lioz', s * 3.56, STREET - 0.05, -146 + i * 0.94, 0.24, 0.13, 0.92, 0, '#98907e');
     // as três casas por onde se anda: o telhado delas é o chão do capítulo
     for (const [x, z, w, d, y] of ROOFS) near.push({ x, z, w, d, y: STREET, floors: up(y - STREET - 0.62), bare: true });

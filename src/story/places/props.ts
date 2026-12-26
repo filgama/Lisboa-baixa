@@ -97,9 +97,9 @@ export function hera(p: Place, x: number, y: number, z: number, ry: number, w: n
   const grow = (u0: number, v0: number, len: number, r: number, lean: number, deep: number): void => {
     const pts: THREE.Vector3[] = []; let u = u0, v = v0; const k = Math.max(4, Math.round(len / 0.35));
     for (let i = 0; i <= k; i++) { if (Math.abs(u) > w / 2 + 0.1 || v > h || (i && hole?.(u, v))) break; pts.push(new THREE.Vector3(...at(u, v, 0.03))); for (let q = 0; q < (deep ? 3 : 1 + i / 4); q++) way.push([u + (R() - 0.5) * 0.3, v + (R() - 0.5) * 0.35]); if (deep < 2 && i > 1 && R() < 0.3) grow(u, v, (len - i * 0.35) * (0.3 + R() * 0.4), r * 0.55, lean + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.5), deep + 1); u += Math.sin(lean) * 0.35 + (R() - 0.5) * 0.16; v += Math.cos(lean) * 0.35; lean = lean * 0.9 + (R() - 0.5) * 0.35; }
-    if (pts.length > 2 && typeof document !== 'undefined') p.add(bark, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, r, 4), null, parent, false);
+    if (pts.length > 2 && typeof document !== 'undefined') { const C = new THREE.CatmullRomCurve3(pts), N = pts.length * 2, g = new THREE.TubeGeometry(C, N, r, 4), q = g.attributes.position; for (let i = 0; i <= N; i++) { const o = C.getPointAt(i / N), t = 1 - 0.88 * (i / N); for (let j = 0; j < 5; j++) { const e = i * 5 + j; q.setXYZ(e, o.x + (q.getX(e) - o.x) * t, o.y + (q.getY(e) - o.y) * t, o.z + (q.getZ(e) - o.z) * t); } } p.add(bark, g, null, parent, false); }
   };
-  for (let i = 0; i < stems; i++) grow(((i + 0.3 + R() * 0.4) / stems - 0.5) * w, 0, h * (0.45 + R() * 0.6), 0.015, (R() - 0.5) * 0.5, 0);
+  for (let i = 0; i < stems; i++) { const u = ((i + 0.3 + R() * 0.4) / stems - 0.5) * w; let v = 0; while (v < h && hole?.(u, v)) v += 0.2; grow(u, v, h * (0.45 + R() * 0.6), 0.015, (R() - 0.5) * 0.5, 0); }
   const m = Math.min(way.length, Math.round(n * 0.95)); for (let i = 0; i < m; i++) { const [u, v] = way[Math.floor(R() * way.length)]; if (v < 0 || v > h || hole?.(u, v)) continue; const q = at(u, v, 0.03 + R() * 0.07); (R() < 0.72 ? b : a).push([...q, Math.PI / 2 + (R() - 0.5) * 0.4, ry + (R() - 0.5) * 0.4, R() * 6.28, 0.5 + R() * 0.6]); }
   many(p, 'hera', 'viva', b, parent); many(p, 'hera', 'seca', a, parent);
 }

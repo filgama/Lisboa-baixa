@@ -45,7 +45,7 @@ export class Nave extends Place {
       const g = new THREE.Group(); g.position.set(s * X, 0, z); this.world.add(g); this.pillars.set(`${s}|${z}`, { g, x: s * X, z, fall: 0 });
       this.box('lioz', 0, 0, 0, 1.9, 0.6, 1.9, 0, null, g); this.cyl('lioz', 0, 0.6, 0, 0.62, 7, null, 16, 0.62, g);
       for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; this.cyl('lioz', Math.cos(a) * 0.68, 0.6, Math.sin(a) * 0.68, 0.17, 7, null, 8, 0.17, g); }
-      this.box('lioz', 0, 7.6, 0, 1.9, 0.5, 1.9, 0, null, g); this.cyl('lioz', 0, 8.1, 0, 0.5, 3.4, null, 12, 0.42, g);
+      this.add('lioz', new THREE.LatheGeometry([[0.86, 0], [0.92, 0.04], [0.88, 0.1], [0.84, 0.16], [0.9, 0.34], [1.06, 0.52], [1.1, 0.56], [1.1, 0.66], [1.02, 0.7], [0, 0.7]].map((q) => new THREE.Vector2(q[0], q[1])), 8).rotateY(Math.PI / 8).translate(0, 7.45, 0), null, g); for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283; this.add('lioz', new THREE.SphereGeometry(0.13, 7, 5).scale(1, 1.5, 0.7).rotateY(a).translate(Math.sin(a) * 0.96, 7.82 + (k % 2) * 0.12, Math.cos(a) * 0.96), null, g); } this.cyl('lioz', 0, 8.1, 0, 0.5, 3.4, null, 12, 0.42, g);
       this.gate(`p${s}|${z}`, Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 6.283, b = ((i + 1) / 8) * 6.283; return [s * X + Math.cos(a) * 0.95, z + Math.sin(a) * 0.95, s * X + Math.cos(b) * 0.95, z + Math.sin(b) * 0.95]; }));
     }
     // arcos: os das arcadas e os que atravessam a nave, nus contra o céu
@@ -97,8 +97,13 @@ export class Nave extends Place {
   /** nervura ogival entre dois pontos */
   private rib(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, rise: number, r: number): void {
     const m = new THREE.Vector3((x1 + x2) / 2, Math.max(y1, y2) + rise * 0.72, (z1 + z2) / 2), a = new THREE.Vector3(x1, y1, z1), b = new THREE.Vector3(x2, y2, z2);
-    for (const [p, q] of [[a, m], [b, m]]) { const c = new THREE.Vector3(p.x + (q.x - p.x) * 0.12, p.y + (q.y - p.y) * 0.78, p.z + (q.z - p.z) * 0.12), k = new THREE.QuadraticBezierCurve3(p, c, q); this.add('lioz', new THREE.TubeGeometry(k, 9, r, 6)); }
-    this.add('lioz', new THREE.BoxGeometry(r * 2.6, r * 2.6, r * 2.6).translate(m.x, m.y, m.z));
+    // ogiva: duas curvas que se cortam em ponta, em aduelas soltas com um toro por baixo
+    const up = new THREE.Vector3(0, 1, 0), flat = new THREE.Vector3(x2 - x1, 0, z2 - z1).normalize(), side = new THREE.Vector3().crossVectors(flat, up), M = new THREE.Matrix4();
+    for (const [p, q] of [[a, m], [b, m]]) {
+      const c = new THREE.Vector3(p.x + (q.x - p.x) * 0.05, p.y + (q.y - p.y) * 0.6, p.z + (q.z - p.z) * 0.05), k = new THREE.QuadraticBezierCurve3(p, c, q), n = Math.max(6, Math.round(k.getLength() / 0.55));
+      for (let i = 0; i < n; i++) { const s = k.getPointAt(i / n), e = k.getPointAt((i + 1) / n), l = s.distanceTo(e), d = e.clone().sub(s).normalize(), o = new THREE.Vector3().crossVectors(d, side).normalize(); M.makeBasis(side, d, o).setPosition(s.add(e).multiplyScalar(0.5)); this.add('lioz', new THREE.BoxGeometry(r * 2.1, l * 1.06, r * 2.7).applyMatrix4(M)); this.add('lioz', new THREE.BoxGeometry(r * 1.2, l * 1.1, r * 3.5).applyMatrix4(M)); }
+    }
+    this.add('lioz', new THREE.BoxGeometry(r * 2.3, r * 3.4, r * 2.3).rotateY(Math.atan2(flat.x, flat.z)).translate(m.x, m.y + r * 0.3, m.z));
   }
   /** o corpo preso aos arcos: ocupa o lugar da abóbada e respira */
   private host2(): void {

@@ -225,7 +225,7 @@ export function buildCity(data, scene) {
               face(i * bw, (i + 1) * bw, y, y + fh, 0, col, [u, v[0], u + .25, v[1]]);
               const [x, , z] = at((i + .5) * bw, 0); const q = hash(b.id * 3 + i * 17 + wi * 5); add(k, x, y, z, ry, bw / 3, fh / 3.6, pick(DOORS, hash(b.id + i * 13)));
               if (k === 'shop' && !sh && q < .5) add('roller' + (q < .24 ? 0 : q < .36 ? 1 : 2), x, y, z, ry, bw / 3, fh / 3.6, pick(['#ffffff', '#b8c4b4', '#c9b79a', '#9fb0b8'], q * 7 % 1)); else if (k === 'shop' && q > .86) add('boards2', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff');
-              if (sh) { ch.signs.push([sh[0], sh[1], x + nx * .1, y + fh * .885, z + nz * .1, ry, Math.min(bw * .92, 3.2), fh * .115, hash(b.id + i)]); if (hash(b.id + i * 3) < .3) add('awning', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff'); }
+              if (sh) { ch.signs.push([sh[0], sh[1], x + nx * .1, y + fh * .825, z + nz * .1, ry, Math.min(bw * .92, 3.2), fh * .115, hash(b.id + i)]); if (hash(b.id + i * 3) < .3) add('awning', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff'); }
             }
           } else {
             const v = rowV(tiled && kind !== 'attic' ? (kind === 'balcony' ? ROWS.tile : ROWS.tile) : ROWS[kind]); if (tiled && kind === 'balcony') kind = 'sill';

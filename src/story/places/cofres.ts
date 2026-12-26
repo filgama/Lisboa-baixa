@@ -15,15 +15,21 @@ export function weldColour(k: number, out: THREE.Color): THREE.Color {
 }
 /** porta blindada redonda; +z é o lado de Tomás */
 export function roundDoor(p: Place, z: number, side: 1 | -1): THREE.MeshStandardMaterial {
-  const weld = new THREE.MeshStandardMaterial({ color: '#201008', emissive: '#fff3d8', emissiveIntensity: 3, roughness: 0.6 }), f = z + side * 0.32;
-  p.add('cofre', new THREE.CylinderGeometry(1.45, 1.45, 0.5, 48).rotateX(Math.PI / 2).translate(0, 1.6, z), '#aeb4b0', p.world, true);
-  p.add('latao', new THREE.TorusGeometry(1.3, 0.05, 8, 48).translate(0, 1.6, f));
-  p.add('latao', new THREE.TorusGeometry(0.42, 0.035, 8, 30).translate(0, 1.6, f + side * 0.16));
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283; p.bar('latao', [0, 1.6, f + side * 0.16], [Math.cos(a) * 0.55, 1.6 + Math.sin(a) * 0.55, f + side * 0.16], 0.022); }
-  p.bar('ferro', [0, 1.6, z], [0, 1.6, f + side * 0.2], 0.09, '#c0c4c0');
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; p.add('ferro', new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10).rotateX(Math.PI / 2).translate(Math.cos(a) * 1.12, 1.6 + Math.sin(a) * 1.12, f - side * 0.04), '#c0c4c0'); }
-  const R = seeded(31), bead = new THREE.TorusGeometry(1.5, 0.05, 8, 90), a = bead.attributes.position;
-  for (let i = 0; i < a.count; i++) { const k = 1 + (R() - 0.5) * 0.028; a.setXYZ(i, a.getX(i) * k, a.getY(i) * k, a.getZ(i) * (0.8 + R() * 0.7)); }
+  const weld = new THREE.MeshStandardMaterial({ color: '#201008', emissive: '#fff3d8', emissiveIntensity: 1.7, roughness: 0.6 }), f = z + side * 0.32;
+  // disco de aço em degraus, torneado de uma peça só
+  const steel = p.paint('#6f7674', 0.42, 0.72), dark = p.paint('#2c302f', 0.5, 0.7), prof = [[0, 0.335], [0.3, 0.335], [0.32, 0.31], [0.62, 0.31], [0.64, 0.33], [0.7, 0.33], [0.72, 0.29], [0.98, 0.29], [1, 0.31], [1.24, 0.31], [1.27, 0.27], [1.38, 0.25], [1.43, 0.2], [1.45, 0.16], [1.45, -0.25], [0, -0.25]].map(([u, v]) => new THREE.Vector2(u, -v)).reverse();
+  p.add(steel, new THREE.LatheGeometry(prof.map((v) => new THREE.Vector2(v.x, -v.y)), 72).rotateX((side * Math.PI) / 2).translate(0, 1.6, z), null, p.world, true);
+  p.add('latao', new THREE.TorusGeometry(1.255, 0.022, 8, 72).translate(0, 1.6, z + side * 0.3));
+  // trincos à volta, com casquilho, e a dobradiça de dois braços
+  for (let i = 0; i < 20; i++) { const a = ((i + 0.5) / 20) * 6.283, c = Math.cos(a), s = Math.sin(a); p.add(dark, new THREE.CylinderGeometry(0.062, 0.062, 0.03, 16).rotateX(Math.PI / 2).translate(c * 1.12, 1.6 + s * 1.12, z + side * 0.32)); p.add('latao', new THREE.CylinderGeometry(0.036, 0.036, 0.06, 14).rotateX(Math.PI / 2).translate(c * 1.12, 1.6 + s * 1.12, z + side * 0.33)); }
+  for (const y of [0.95, 2.25]) { p.box(dark, side * 1.35, y - 0.11, z + side * 0.35, 1.1, 0.22, 0.12); for (const x of [0.95, 1.2]) p.add(steel, new THREE.SphereGeometry(0.035, 10, 6).translate(side * x, y, z + side * 0.41)); }
+  p.cyl(steel, side * 1.86, 0.7, z + side * 0.36, 0.11, 1.8, null, 20);
+  p.add('latao', new THREE.TorusGeometry(0.42, 0.028, 10, 44).translate(0, 1.6, z + side * 0.56));
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283; p.bar('latao', [0, 1.6, z + side * 0.54], [Math.cos(a) * 0.52, 1.6 + Math.sin(a) * 0.52, z + side * 0.56], 0.019); p.add('latao', new THREE.SphereGeometry(0.036, 12, 8).translate(Math.cos(a) * 0.54, 1.6 + Math.sin(a) * 0.54, z + side * 0.56)); }
+  p.add('latao', new THREE.CylinderGeometry(0.1, 0.12, 0.08, 24).rotateX(Math.PI / 2).translate(0, 1.6, z + side * 0.56));
+  p.bar('ferro', [0, 1.6, z], [0, 1.6, f + side * 0.22], 0.075, '#c0c4c0');
+  const R = seeded(31), bead = new THREE.TorusGeometry(1.465, 0.026, 7, 220), a = bead.attributes.position;
+  for (let i = 0; i < a.count; i++) { const k = 1 + (R() - 0.5) * 0.009; a.setXYZ(i, a.getX(i) * k, a.getY(i) * k, a.getZ(i) * (0.8 + R() * 0.7)); }
   bead.computeVertexNormals();
   const m = p.mesh(bead, weld, 0, 1.6, z + side * 0.27); m.castShadow = false;
   return weld;

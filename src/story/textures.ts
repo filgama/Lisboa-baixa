@@ -34,9 +34,9 @@ function crack(g: G, h: G, n: number, R: () => number, x: number, y: number, a: 
     for (const ox of [0, -n, n]) for (const oy of [0, -n, n]) {
       if (x + ox < -8 || x + ox > n + 8 || y + oy < -8 || y + oy > n + 8) continue;
       const line = (c: G, colour: string, lw: number, d: number) => { c.strokeStyle = colour; c.lineWidth = lw; c.beginPath(); c.moveTo(x + ox + d, y + oy); c.lineTo(X + ox + d, Y + oy); c.stroke(); };
-      line(g, `rgba(232,222,198,${0.2 * t})`, w * t + 0.8, 1); line(g, `rgba(34,27,17,${0.2 + 0.4 * t})`, w * t * (0.5 + R() * 0.7) + 0.25, 0); line(h, `rgba(20,20,20,${0.3 + 0.4 * t})`, w * t + 0.4, 0);
+      line(g, `rgba(232,222,198,${0.09 * t})`, w * t + 0.8, 1); line(g, `rgba(34,27,17,${0.2 + 0.4 * t})`, w * t * (0.5 + R() * 0.7) + 0.25, 0); line(h, `rgba(20,20,20,${0.3 + 0.4 * t})`, w * t + 0.4, 0);
     }
-    if (depth < 2 && R() < 0.045) crack(g, h, n, R, X, Y, a + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.7), len * t * 0.55, w * t * 0.7, depth + 1);
+    if (depth < 2 && R() < 0.02) crack(g, h, n, R, X, Y, a + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.7), len * t * 0.55, w * t * 0.7, depth + 1);
     x = X; y = Y;
   }
 }
@@ -117,7 +117,7 @@ const planks = (g: G, h: G, n: number, R: () => number, k: number, base: [number
 
 const DEFS: Record<Surface, Def> = {
   lioz: { m: 2.4, rough: 0.72, bump: 1.4, paint(g, h, n, R) { courses(g, h, n, R, 5, n / 2.4, (r) => `rgb(${196 + r * 26},${184 + r * 24},${162 + r * 22})`, '#94876f', 1.7, 0, '#7c7c7c'); stain(g, n, R, 60, 10, 90, (r) => `rgba(${70 + r * 60},${60 + r * 40},${40},${0.05 + r * 0.12})`); stain(h, n, R, 90, 2, 12, () => 'rgba(20,20,20,.35)'); grain(g, n, R, 5000); } },
-  romano: { m: 2.6, rough: 0.82, bump: 2.6, paint(g, h, n, R) { ashlar(g, h, n, R);
+  romano: { m: 1.9, rough: 0.82, bump: 2.6, paint(g, h, n, R) { ashlar(g, h, n, R);
     stain(g, n, R, 70, 14, 90, (r) => `rgba(${26 + r * 34},${30 + r * 34},${16},${0.08 + r * 0.16})`); stain(g, n, R, 26, 10, 60, (r) => `rgba(${196 + r * 30},${184 + r * 30},${156 + r * 30},${0.05 + r * 0.1})`); grain(g, n, R, 9000, 0.1); grain(h, n, R, 9000, 0.12); } },
   tijolo: { m: 1.5, rough: 0.9, bump: 2, paint(g, h, n, R) { courses(g, h, n, R, 16, n / 6, (r) => `rgb(${124 + r * 50},${62 + r * 26},${42 + r * 18})`, '#6d6354', 5, 3); stain(g, n, R, 60, 10, 60, (r) => `rgba(20,16,12,${r * 0.3})`); grain(g, n, R, 5000, 0.15); } },
   estuque: { m: 4.4, rough: 0.9, bump: 1.6, paint(g, h, n, R) {
