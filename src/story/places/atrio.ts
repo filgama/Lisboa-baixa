@@ -4,7 +4,8 @@ import { nightSky, rain } from '../city';
 import { Place, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { cabin, gate, tower } from './elevador';
-import { bags, crate, rubble, wreck } from './props';
+import { bags, crate, rubble } from './props';
+import { wreck } from './painel';
 import { papers, pipe, sash } from './vestir';
 
 export class Atrio extends Place {
@@ -39,7 +40,7 @@ export class Atrio extends Place {
     crate(this, 4.8, 0, 11.6, 0.9, 0.4); bags(this, -4.8, 0, 11, 2.6, 3, 0.3); rubble(this, 3, 0, 8, 0.8, 12);
     for (const [a, b] of [[[-6.6, 9], [6.6, 9.6]], [[-1.7, 3.1], [1.7, 3.2]], [[-6.6, 4], [-1.9, 3.4]]]) this.tape([a[0], 1.1, a[1]], [b[0], 1.15, b[1]]);
     this.gate('fita', [[-7, 9.3, 7, 9.3]]);
-    wreck(this, 4.4, 1.9, 2.83, 0, 3, 2); this.clock(-4.3, 3, 2.83, 0, 0.42); this.chalk('circulo', -2.6, 1.6, 2.83, 0, 0.55);
+    wreck(this, 3.2, 1.9, 2.83, 0, 3, 1.5); this.clock(-4.3, 3, 2.83, 0, 0.42); this.chalk('circulo', -2.6, 1.6, 2.83, 0, 0.55);
     this.sea(0, 7, 26, 20, { mirror: true, colour: '#0c1413' });
     this.lamp(4.2, 2.4, 6.4, '#ffbf73', 12, 12); this.lamp(-4.6, 2.6, 6.6, '#ffbf73', 8, 9);
     const flash = nightSky(this); rain(this, 1800);

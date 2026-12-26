@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
-import { pistolProp, rubble, wreck } from './props';
+import { pistolProp, rubble } from './props';
+import { wreck } from './painel';
 
 const DOOR = -14;
 /** cor do ferro a arrefecer: branco, laranja, vermelho, preto */

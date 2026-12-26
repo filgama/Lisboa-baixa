@@ -71,16 +71,6 @@ export function candle(p: Place, x: number, y: number, z: number, h = 0.16): voi
 }
 const FLAME = new THREE.MeshBasicMaterial({ color: '#ffb347' });
 FLAME.userData.keep = true;
-/** marca de azulejo do naufrágio, painel `i` de 4; faltam peças de propósito */
-export function wreck(p: Place, x: number, y: number, z: number, ry: number, i: number, w = 1.8): void {
-  const g = new THREE.PlaneGeometry(w, w * 0.75, 6, 5), uv = g.attributes.uv;
-  for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) + i) / 4);
-  const q = g.toNonIndexed(), R = seeded(40 + i), keep: number[] = [], a = q.attributes;
-  for (let c = 0; c < a.position.count; c += 6) if (R() > 0.13) for (let k = c; k < c + 6; k++) keep.push(k);
-  const n = new THREE.BufferGeometry();
-  for (const [name, s] of [['position', 3], ['normal', 3], ['uv', 2]] as const) n.setAttribute(name, new THREE.Float32BufferAttribute(keep.flatMap((k) => Array.from({ length: s }, (_, j) => a[name].array[k * s + j])), s));
-  p.add('naufragio', n.translate(0, 0, 0.05).rotateY(ry).translate(x, y, z), null, p.world, false, true);
-}
 export function rubble(p: Place, x: number, y: number, z: number, r: number, n = 16, s = 'estuque' as Parameters<Place['add']>[0]): void {
   const R = seeded(Math.round(x * 71 + z * 37));
   for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r, k = 0.08 + R() * 0.24; p.add(s, sett(R, k).rotateX(R() * 3).rotateY(R() * 3).translate(x + Math.cos(a) * q, y + k * 0.25, z + Math.sin(a) * q), null); }

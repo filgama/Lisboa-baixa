@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
 import { storyAudio } from '../audio';
-import { rubble, wreck } from './props';
+import { rubble } from './props';
+import { wreck } from './painel';
 import { casing, lantern, papers, pipe } from './vestir';
 
 const UP = 3.2;

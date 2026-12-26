@@ -6,7 +6,8 @@ import { nightSky } from '../city';
 import { seeded, Place, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
 import { storyAudio } from '../audio';
-import { crate, rubble, wreck } from './props';
+import { crate, rubble } from './props';
+import { wreck } from './painel';
 import { lantern, papers, pipe } from './vestir';
 
 const MX = -3.6;
