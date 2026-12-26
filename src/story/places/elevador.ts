@@ -182,6 +182,8 @@ export class Elevador extends Place {
   /** quem subiu antes deste instante larga a grade e cai */
   private shed = -1;
   private surge = 0;
+  /** no plano do salto a mão fica a um palmo da lâmpada: menos luz, para não estourar */
+  private key = 1;
   private dry = false;
   constructor(c: PlaceCtx, readonly pass: Pass) {
     super(c);
@@ -241,7 +243,7 @@ export class Elevador extends Place {
     this.flicker = Math.max(0, this.flicker - dt);
     const on = this.out ? 0 : this.flicker > 0 && Math.sin(t * 47) + Math.sin(t * 29) > 0.1 ? 0.08 : 1;
     this.surge = Math.max(0, this.surge - dt * 0.4);
-    this.lampLight.intensity = (9 + this.surge * 8) * on;
+    this.lampLight.intensity = (9 * this.key + this.surge * 8) * on;
     (this.bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = (5 + this.surge * 45) * on;
     if (this.pass !== 1) this.dread = 0.25 + this.lift / 60;
   }
@@ -385,15 +387,18 @@ export class Elevador extends Place {
     // neste plano só pode haver um: os outros já caíram
     for (const m of this.host.foes()) if (m !== last) { m.hold = null; m.script = (q) => { q.y = -40; return 2; }; }
     last.hold = null;
-    last.script = (m, dt) => { k = Math.min(1, k + dt * 2.6); m.x = side * (2.14 - k * 1.15); m.y = 0.12 + Math.sin(k * Math.PI) * 0.5; m.z = z; m.lunge = Math.min(1, k * 1.8); m.yaw = -side * Math.PI / 2; return 0; };
+    last.script = (m, dt) => { k = Math.min(0.95, k + dt * (k < 0.7 ? 1.5 : 0.8)); m.x = side * (2.14 - k * 1.15) + (side * this.player.x > 0.05 ? side * 0.3 : 0); m.y = 0.12 + Math.sin(k * Math.PI) * 0.4; m.z = z; m.lunge = Math.min(1, k * 1.8); m.yaw = -side * Math.PI / 2; return 0; };
     storyAudio.shout(true); storyAudio.glass(1.4);
     yield 0.24;
-    this.out = false; this.flicker = 0; this.surge = 1; this.strike(1); this.bolt(); this.host.lantern(false);
+    this.out = false; this.flicker = 0; this.key = 0.42; this.surge = 0.12; this.strike(1); this.bolt(); this.host.lantern(false);
     // contraluz frio pela janela rasgada: a criatura recorta-se, a cara fica na sombra
-    for (const [dx, y, dz, k] of [[2.3, 2.3, 0.7, 60], [2.3, 0.9, -0.8, 34]]) this.lamp(side * dx, y, z + dz, '#cfe2ff', k, 7);
+    for (const [dx, y, dz, k] of [[2.3, 2.3, 0.7, 24], [2.3, 0.9, -0.8, 14]]) this.lamp(side * dx, y, z + dz, '#cfe2ff', k, 7);
     this.dread = 0;
     storyAudio.hush(3.2, 0.05);
-    yield 0.13;
+    // o último instante, ao lado da cara dele: a criatura no ar, de mãos abertas, a encher o vão
+    const P = this.player, eye: [number, number, number] = [P.x + side * 0.02, 1.54, P.z + 0.38];
+    this.cine = { shots: [{ from: eye, to: [eye[0] - side * 0.1, 1.47, eye[2] + 0.03], look: [side * 1.5, 1.42, z], time: 3, fov: 54, fovTo: 48 }], i: 0, t: 0 };
+    yield 0.36;
     this.cut('calar');
   }
   /** o raio sobre o Carmo, lá em cima */
