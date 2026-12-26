@@ -1,14 +1,20 @@
 /** Rua do Ouro às 03:47: a frente do rio sobe a rua com um elétrico a boiar. */
 import * as THREE from 'three';
+import { braziers } from './lume';
 import { carve, city, nightSky, rain, type City } from '../city';
+import { drawn } from '../textures';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import type { Seg } from '../../game/cityNav';
 import { storyAudio } from '../audio';
-import { bags, crate } from './props';
+import { bags, cobbles, crate, put, rubble } from './props';
+import { vehicle } from '../../baixa/decay.js';
+import { tramModel } from '../../baixa/environment.js';
+import { papers, terrace } from './vestir';
 
 const START = 118, END = -122;
 const DOORS = [[58, 1], [12, -1], [-30, 1], [-74, -1]] as const;
 export function tram(p: Place): THREE.Group {
+  if (typeof document !== 'undefined') { const g = new THREE.Group(), t = tramModel() as THREE.Group; t.userData.light.emissiveIntensity = 1.1; g.add(t); return g; }
   const g = new THREE.Group(), y = p.paint('#d9a514', 0.4), w = p.paint('#e6dfc8', 0.5), k = p.paint('#0d1214', 0.12), i = p.glow('#ffb45a', 0.9);
   p.box(y, 0, 0.5, 0, 2.3, 1.15, 8.2, 0, null, g); p.box(w, 0, 2.35, 0, 2.3, 0.35, 8.2, 0, null, g); p.box(p.paint('#5c4a30', 0.7), 0, 2.7, 0, 2, 0.22, 7.6, 0, null, g); p.box(k, 0, 0.1, 0, 1.8, 0.4, 5, 0, null, g);
   for (const s of [-1, 1]) for (let n = 0; n < 7; n++) { p.box(n === 3 ? i : k, s * 1.12, 1.65, -3.3 + n * 1.1, 0.04, 0.7, 0.9, 0, null, g); p.box(y, s * 1.14, 1.6, -3.85 + n * 1.1, 0.05, 0.8, 0.14, 0, null, g); }
@@ -33,7 +39,7 @@ export class Rua extends Place {
     this.ambient = 0.3;
     this.view = { arm: 2.2, height: 1.64, shoulder: 0.56, fov: 64, ceiling: 99 };
     this.pace = { walk: 3.1, sprint: 5.4, drain: 5 };
-    this.town = city(this, -150, -12, 190, { landmarks: false, reach: c.soft ? 0 : 60 });
+    this.town = city(this, -150, -12, 190, { landmarks: false, reach: c.soft ? 0 : 60, puddles: 1 });
     this.nodes.push(...this.open());
     const y = (x: number, z: number) => this.floor(x, z), R = seeded(6);
     this.seg(-12, START + 3, 12, START + 3);
@@ -43,6 +49,26 @@ export class Rua extends Place {
     for (let i = 0; i < 5; i++) { const z = 96 - i * 44, a = (R() - 0.5) * 6; this.bar('ferro', [-5, y(-5, z) + 5.6, z], [a, y(a, z - 5) + 0.05, z - 5], 0.02, '#4a4f4c'); this.bar('ferro', [a, y(a, z - 5) + 0.05, z - 5], [a + 1.4, y(a, z - 9) + 0.05, z - 9], 0.02, '#4a4f4c'); }
     const stone = this.paint('#16181a', 0.6), pale = this.paint('#c6bfac', 0.7);
     for (let i = 0; i < 6; i++) { const z = 90 - i * 36; for (let n = 0; n < 40; n++) { const t = n / 40, x = (t < 0.6 ? (n % 2 ? 0.12 : -0.12) : (n % 2 ? 1 : -1) * (1 - t) * 2), q = z + 1.6 - t * 3.4; this.box(n % 7 === 6 ? pale : stone, x + (R() - 0.5) * 0.1, y(x, q) + 0.002, q, 0.12, 0.035, 0.12, R() * 3); } }
+    // quem ficou acendeu lume: é a única luz quente da rua
+    braziers(this, ([[-4.6, 84], [4.5, 63], [-4.6, 36], [4.4, 14], [-4.5, -20], [4.5, -52], [-4.5, -76]] as const).map(([x, z]) => [x, y(x, z), z]), 70, 24);
+    // esplanadas, papéis, candeeiros e as barreiras do último dia; ao fundo ainda pisca um farolim
+    for (const [i, [x, z]] of ([[4.1, 107], [-4.2, 99], [4.3, 78], [-4.3, 50], [4.2, 26], [-4.1, -4], [4.3, -48], [-4.2, -58], [4.2, -98]] as const).entries()) { terrace(this, x, y(x, z), z, i); if (i % 2) terrace(this, x * 0.97, y(x, z - 2.1), z - 2.1, i + 3); }
+    for (const z of [104, 70, 34, -2, -42, -86]) { papers(this, 0, y(0, z) + 0.012, z, 8, 6, 9, Math.round(z + 200)); cobbles(this, z % 3 ? 2.8 : -3, y(2.8, z - 6), z - 6, 1.1, 16); }
+    for (const [x, z, t] of [[-4.9, 92, 0], [4.9, 60, 0.05], [-4.9, 30, 0], [4.9, -18, -0.06], [-4.9, -46, 0], [4.9, -82, 0]] as const) { put(this, 'candeeiro', 'hi', x, y(x, z), z, 0, 1.1, 0, t); this.round(x, z, 0.2); }
+    for (const [x, z] of [[-5.4, 74], [5.4, 8], [-5.4, -28]] as const) rubble(this, x, y(x, z), z, 1.1, 22);
+    { const z = 88, X = 2.9, h = y(X, z), am = this.glow('#ff9a2e', 0), li = this.lamp(X, h + 1.3, z, '#ff9a3c', 0, 17), gl = this.glare(X, h + 1.16, z, '#ff9a3c', 3.2, 0);
+      const wh = this.paint('#b9b4a4', 0.6), rd = this.paint('#8c2a1e', 0.6); for (let k = 0; k < 8; k++) this.box(k % 2 ? wh : rd, X - 0.88 + k * 0.25, h + 0.72, z, 0.25, 0.22, 0.04); for (const e of [-0.9, 0.9]) { this.bar('ferro', [X + e, h, z - 0.3], [X + e, h + 1, z], 0.025); this.bar('ferro', [X + e, h, z + 0.3], [X + e, h + 1, z], 0.025); } this.block(X, z, 1.9, 0.3);
+      this.cyl(am, X, h + 1, z, 0.09, 0.2, null, 18); this.tick((_, t) => { const k = Math.max(0, Math.sin(t * 4.4)) ** 3; am.emissiveIntensity = k * 5; li.intensity = k * 34; if (gl) gl.material.opacity = k * 0.55; }); }
+    // o que ficou parado na última noite: uma carrinha da Proteção Civil, táxis, portas abertas
+    for (const [kind, x, z, a, tint] of [['van', -2.7, 96, 0.22, '#d8d2c0'], ['car', 3.3, 71, -0.5, '#23272a'], ['car', -3.4, 43, 0.12, '#6d2a24'], ['van', 3.5, -8, 2.8, '#4d6470'], ['car', -3.2, -42, 0.4, '#b8b19c'], ['car', 3.2, -61, 3.5, '#2f4238']] as const) {
+      const L = kind === 'van' ? 5.4 : 4.3, W = kind === 'van' ? 2.05 : 1.8, s = Math.sin(a), k = Math.cos(a), f = y(x + s * L * 0.4, z + k * L * 0.4), b = y(x - s * L * 0.4, z - k * L * 0.4);
+      this.block(x, z, W, L, a);
+      if (typeof document === 'undefined') continue;
+      const g = vehicle(kind, tint) as THREE.Group; g.position.set(x, (f + b) / 2 - 0.02, z); g.rotation.set(-Math.atan2(f - b, L * 0.8), a, 0, 'YXZ'); this.world.add(g);
+      if (z === 96) { for (const e of [-1, 1]) this.decal(drawn(512, 128, (q) => { q.fillStyle = '#c4571b'; q.fillRect(0, 74, 512, 22); q.fillStyle = '#1e3a63'; q.font = '700 52px sans-serif'; q.textAlign = 'center'; q.fillText('PROTEÇÃO CIVIL', 256, 56); }), e * 1.012, 1.02, -0.9, 2.9, 0.72, (e * Math.PI) / 2, 0, g);
+        // luz de presença ainda ligada, a varrer a chuva
+        const head = new THREE.SpotLight('#ffe9c4', 52, 38, 0.42, 1, 1.3); head.position.set(-0.7, 0.85, 2.7); head.target.position.set(-1.4, 0.2, 14); g.add(head, head.target); this.glare(-0.8, 0.85, 2.76, '#ffe2b0', 2, 0.6, g); }
+    }
     // quatro lojas abertas: porta, balcão, prateleiras e qualquer coisa que valha o desvio
     const cuts: Array<{ min: [number, number, number]; max: [number, number, number] }> = [], lamp0 = this.lamp(0, 9, 0, '#ffc37a', 7, 8);
     for (const [name, z, s, tint] of [['LUVARIA', 58, 1, '#8a6a4a'], ['OURIVESARIA', 12, -1, '#b08a3c'], ['LIVRARIA', -30, 1, '#6d7f8a'], ['RELOJOARIA', -74, -1, '#c9b27a']] as const) {
@@ -88,7 +114,7 @@ export class Rua extends Place {
     });
     const flash = nightSky(this, { k: 1.2 });
     rain(this, 3600);
-    this.hemi('#5c7c82', '#161c1a', 0.6);
+    this.hemi('#6a8b92', '#1c2422', 0.85);
     this.lightning([0.5, 0.8, 0.6], 3.4, 5.5, flash);
   }
   private bite = 0;

@@ -389,7 +389,7 @@ export class Sculpture {
 
   // ───────── peças finas ─────────
   /** malha de grelha paramétrica (nu × nv), rígida a um osso */
-  sheet(nu: number, nv: number, bone: number, f: (u: number, v: number) => { p: V3; c: V3; mat?: number; rough?: number }): void {
+  sheet(nu: number, nv: number, bone: number, f: (u: number, v: number) => { p: V3; c: V3; mat?: number; rough?: number; to?: number; w?: number }): void {
     const o = this.pos.length / 3;
     const P: V3[] = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -398,8 +398,8 @@ export class Sculpture {
       this.pos.push(...s.p);
       this.col.push(...s.c);
       this.srf.push(s.mat ?? 3, s.rough ?? 0.6);
-      this.si.push(bone, 0, 0, 0);
-      this.sw.push(1, 0, 0, 0);
+      this.si.push(bone, s.to ?? 0, 0, 0);
+      this.sw.push(1 - (s.w ?? 0), s.w ?? 0, 0, 0);
     }
     const w = nu + 1;
     const same = (a: V3, b: V3) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-5;
@@ -428,15 +428,15 @@ export class Sculpture {
     const R = rand((o.seed ?? 1) * 977 + 13), ph = R() * 6.28, ph2 = R() * 6.28, k = o.waves ?? 5, ruf = o.ruffle ?? 0.14;
     const fine = o.fine ?? 1;
     // folha carnuda: vai até à borda por cima e volta por baixo
-    const nv = Math.max(3, Math.round(5 * fine)), th = o.len * (o.thick ?? 0.13);
-    this.sheet(Math.round(16 * fine), nv + 2, o.bone, (a, w) => {
-      const j = Math.round(w * (nv + 2)), under = j > nv, v = under ? (j === nv + 1 ? 0.97 : 0) : j / nv;
+    const nv = Math.max(3, Math.round(8 * fine)), th = o.len * (o.thick ?? 0.13);
+    this.sheet(Math.round(30 * fine), nv + 2, o.bone, (a, w) => {
+      const j = Math.round(w * (nv + 2)), under = j > nv, v = under ? (j === nv + 1 ? 0.95 : 0) : (j / nv) ** 0.8;
       const t = (a - 0.5) * 2, ang = (t * o.spread) / 2;
-      const lobe = Math.abs(Math.sin(t * k * 0.9 + ph)), edge = 0.86 + 0.2 * Math.sqrt(lobe) + 0.05 * Math.sin(t * k * 2.6 + ph2);
+      const lobe = Math.sin(t * k * 0.9 + ph) ** 2, edge = (0.84 + 0.2 * lobe ** 0.7 + 0.04 * Math.sin(t * k * 2.6 + ph2)) * Math.min(1, 0.55 + 2.6 * (1 - Math.abs(t))) ** 0.7;
       const r = o.len * (0.06 + 0.94 * v) * edge * (0.75 + 0.25 * Math.cos(ang));
-      const h = o.len * ((o.curl ?? 0.3) * v * v + ruf * v * v * Math.sin(t * k + ph) + ruf * 0.55 * v ** 3 * Math.sin(t * k * 3.1 + ph2) + 0.05 * v * Math.sin(v * 13 + ph2)) - (under ? th * Math.sqrt(1 - v * v * 0.92) : 0);
+      const h = o.len * ((o.curl ?? 0.3) * v * v + ruf * v * v * Math.sin(t * k + ph) + ruf * 0.4 * v ** 3 * Math.sin(t * k * 2.1 + ph2) + 0.035 * v * Math.sin(v * 22 + ph2 + lobe) - 0.12 * smooth(0.82, 1, v)) - (under ? th * Math.sqrt(1 - v * v * 0.92) : 0);
       const p: V3 = [0, 1, 2].map((q) => o.at[q] + d[q] * Math.cos(ang) * r + s[q] * Math.sin(ang) * r + u[q] * h) as V3;
-      const e = smooth(0.1, 0.9, v), rib = 0.72 + 0.28 * Math.sin(t * 24 + Math.sin(v * 9) * 0.9), band = 0.8 + 0.2 * Math.sin(v * 17 + t * 3), sh = (0.55 + 0.6 * smooth(0, 0.7, v)) * rib * band * (under ? 0.6 : 1) * (v > 0.95 ? 1.2 : 1);
+      const e = smooth(0.1, 0.9, v), rib = 0.9 + 0.1 * Math.sin(t * 34 + Math.sin(v * 9) * 0.9), band = 0.72 + 0.28 * Math.sin(v * 21 + lobe * 1.6 + ph), sh = (0.42 + 0.62 * smooth(0, 0.7, v)) * rib * band * (0.72 + 0.5 * noise(t * 6 + ph, v * 7, ph2)) * (under ? 0.5 : 1) * (v > 0.93 && !under ? 1.3 : 1);
       return { p, c: [0, 1, 2].map((q) => (o.inner[q] * (1 - e) + o.outer[q] * e) * sh) as V3, mat: 1, rough: 0.85 };
     });
   }

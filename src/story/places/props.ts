@@ -1,9 +1,11 @@
 /** Peças que aparecem em mais do que um lugar. */
 import * as THREE from 'three';
+import { barkRoot } from './mare';
 import type { Place, V3 } from '../place';
 import { seeded } from '../place';
 import { propMesh, prop, type PropId } from '../../ue5/models/library';
 import { tramModel } from '../../baixa/environment.js';
+import { weather } from '../../baixa/decay.js';
 
 export function crate(p: Place, x: number, y: number, z: number, s = 0.7, ry = 0, solid = true): void {
   p.box('madeira', x, y, z, s, s, s, ry, '#b08a5c');
@@ -69,19 +71,9 @@ export function candle(p: Place, x: number, y: number, z: number, h = 0.16): voi
 }
 const FLAME = new THREE.MeshBasicMaterial({ color: '#ffb347' });
 FLAME.userData.keep = true;
-/** marca de azulejo do naufrágio, painel `i` de 4; faltam peças de propósito */
-export function wreck(p: Place, x: number, y: number, z: number, ry: number, i: number, w = 1.8): void {
-  const g = new THREE.PlaneGeometry(w, w * 0.75, 6, 5), uv = g.attributes.uv;
-  for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) + i) / 4);
-  const q = g.toNonIndexed(), R = seeded(40 + i), keep: number[] = [], a = q.attributes;
-  for (let c = 0; c < a.position.count; c += 6) if (R() > 0.13) for (let k = c; k < c + 6; k++) keep.push(k);
-  const n = new THREE.BufferGeometry();
-  for (const [name, s] of [['position', 3], ['normal', 3], ['uv', 2]] as const) n.setAttribute(name, new THREE.Float32BufferAttribute(keep.flatMap((k) => Array.from({ length: s }, (_, j) => a[name].array[k * s + j])), s));
-  p.add('naufragio', n.translate(0, 0, 0.05).rotateY(ry).translate(x, y, z), null, p.world, false, true);
-}
 export function rubble(p: Place, x: number, y: number, z: number, r: number, n = 16, s = 'estuque' as Parameters<Place['add']>[0]): void {
   const R = seeded(Math.round(x * 71 + z * 37));
-  for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r, k = 0.08 + R() * 0.24; p.add(s, new THREE.BoxGeometry(k, k * 0.7, k * 1.2).rotateX(R() * 3).rotateY(R() * 3).translate(x + Math.cos(a) * q, y + k * 0.25, z + Math.sin(a) * q), null); }
+  for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r, k = 0.08 + R() * 0.24; p.add(s, sett(R, k).rotateX(R() * 3).rotateY(R() * 3).translate(x + Math.cos(a) * q, y + k * 0.25, z + Math.sin(a) * q), null); }
 }
 
 /** cópias de um adereço; cada uma leva posição, rotação e escala */
@@ -116,16 +108,21 @@ export function moss(p: Place, at: V3[], size: number, seed = 3, parent?: THREE.
   many(p, 'hera', 'viva', at.map(([x, y, z]) => [x, y - size * 0.5, z, 1.3 + R() * 0.5, R() * 6.28, R() * 6.28, size * 1.9]), parent);
 }
 /** raiz grossa que levanta a calçada */
-export function root(p: Place, pts: V3[], r: number, seed = 5): void {
-  const c = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), n = Math.max(10, Math.round(c.getLength() * 2)), g = new THREE.TubeGeometry(c, n, r, 9), a = g.attributes.position, R = seeded(seed), w = Array.from({ length: n + 1 }, (_, i) => (0.25 + Math.sin((Math.min(1, (i / n) * 1.25)) * Math.PI) ** 0.6) * (0.85 + R() * 0.3)), o = new THREE.Vector3();
-  for (let i = 0; i <= n; i++) { c.getPointAt(i / n, o); for (let k = 0; k <= 9; k++) { const j = i * 10 + k, f = w[i] * (1 + Math.sin(k * 2.1 + i * 0.4) * 0.14); a.setXYZ(j, o.x + (a.getX(j) - o.x) * f, o.y + (a.getY(j) - o.y) * f, o.z + (a.getZ(j) - o.z) * f); } }
-  g.computeVertexNormals();
-  p.add('lodo', g, '#a08763');
-}
+export const root = (p: Place, pts: V3[], r: number, seed = 5): void => barkRoot(p, pts, r, seed);
 /** pedras da calçada arrancadas */
+const sett = (R: () => number, s: number): THREE.BufferGeometry => {
+  const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), q = g.attributes.position, seen = new Map<string, number[]>(), a = 0.75 + R() * 0.5, b = 0.6 + R() * 0.4;
+  for (let i = 0; i < q.count; i++) {
+    const v = [q.getX(i), q.getY(i), q.getZ(i)], k = v.join(), l = Math.hypot(...v) || 1;
+    // cantos gastos e faces lascadas; os vértices iguais mexem juntos
+    const j = seen.get(k) ?? v.map((e) => e * (1 - 0.34 * Math.max(0, l - 0.5)) + (R() - 0.5) * 0.17); seen.set(k, j);
+    q.setXYZ(i, j[0] * s * a, j[1] * s * b, j[2] * s);
+  }
+  g.computeVertexNormals(); return g;
+};
 export function cobbles(p: Place, x: number, y: number, z: number, r: number, n: number): void {
   const R = seeded(Math.round(x * 13 + z * 7));
-  for (let i = 0; i < n; i++) { const a = R() * 6.283, d = Math.sqrt(R()) * r, s = 0.09 + R() * 0.09; p.add('lioz', new THREE.BoxGeometry(s, s * 0.8, s).rotateX(R() * 2).rotateY(R() * 3).translate(x + Math.cos(a) * d, y + s * 0.3, z + Math.sin(a) * d), R() < 0.3 ? '#5c5a55' : '#cfc7b5'); }
+  for (let i = 0; i < n; i++) { const a = R() * 6.283, d = R() * r, s = 0.07 + R() * 0.075; p.add('lioz', sett(R, s).rotateX(R() * 2).rotateY(R() * 3).translate(x + Math.cos(a) * d, y + s * 0.18, z + Math.sin(a) * d), R() < 0.3 ? '#5c5a55' : '#cfc7b5'); }
 }
 /** o 28 descarrilado: sujo, sem luz, com ferro retorcido à frente */
 export function tram(p: Place, x: number, y: number, z: number, yaw: number, solid = true): THREE.Group {
@@ -135,7 +132,7 @@ export function tram(p: Place, x: number, y: number, z: number, yaw: number, sol
   if (typeof document !== 'undefined') {
     const t = tramModel() as THREE.Group;
     t.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m?.color) return; m.color.multiplyScalar(m.color.r > 0.8 && m.color.b < 0.4 ? 0.62 : 0.5); m.roughness = Math.min(0.9, m.roughness + 0.25); m.emissiveIntensity = 0; });
-    g.add(t);
+    weather(t as never); g.add(t);
     hera(p, 1.18, 0.7, 0.4, Math.PI / 2, 6, 1.6, 34, 11, g); hera(p, -1.18, 0.7, -0.6, -Math.PI / 2, 5, 1.2, 20, 12, g);
     for (let i = 0; i < 5; i++) p.bar('ferro', [-0.8 + i * 0.35, 0.5, 4.1], [-1 + i * 0.5, 0.9 + (i % 3) * 0.35, 4.8 + (i % 2) * 0.4], 0.025, '#7a4a2c', false, g);
   }

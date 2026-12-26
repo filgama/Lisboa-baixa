@@ -1,8 +1,10 @@
 /** Recorte da Baixa verdadeira para os lugares ao ar livre, rodado para o eixo da malha ficar em z. */
 import * as THREE from 'three';
+import { drawn } from './textures';
 import type { Seg } from '../game/cityNav';
 import { buildCity } from '../baixa/facades.js';
 import { buildGround, buildSky, makeGround } from '../baixa/environment.js';
+import { statue } from '../ue5/models/library';
 import { buildLandmarks } from '../baixa/landmarks.js';
 import { buildRain, weather } from '../baixa/decay.js';
 import type { Place } from './place';
@@ -13,7 +15,7 @@ const C = Math.cos(GRID), S = Math.sin(GRID);
 export interface City { floor(x: number, z: number): number; segs: Seg[]; group: THREE.Group; local(x: number, z: number): [number, number] }
 
 /** `cx, cz` passa a ser a origem; -z aponta para o Rossio e +z para o rio */
-export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number } = {}): City {
+export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number; puddles?: number; skyline?: boolean } = {}): City {
   const data = p.ctx.data, H = makeGround(data.grid) as (x: number, z: number) => number;
   const world = (x: number, z: number): [number, number] => [cx + x * C + z * S, cz - x * S + z * C];
   const local = (x: number, z: number): [number, number] => { const dx = x - cx, dz = z - cz; return [dx * C - dz * S, dx * S + dz * C]; };
@@ -31,14 +33,39 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
   } else {
     const c = buildCity(cut, group as any);
     walls = c.colliders as Seg[];
-    if (o.landmarks) buildLandmarks(cut, H, group as any, walls);
+    if (o.landmarks) buildLandmarks(cut, H, group as any, walls, statue);
     group.children.slice().forEach((m) => weather(m as any));
-    if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
+    if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: o.puddles ?? 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
+    if (o.ground !== false && p.ctx.renderer && !p.ctx.soft) mirrorOnce(p);
+    if (o.skyline && !p.ctx.soft) skyline(data.buildings.filter((b: any) => !near(b)), group);
     let last = 0;
     p.tick((_, t, v) => { rainTime.value = t; if (t - last < 0.3 && last) return; last = t; const w = o.follow === false ? [cx, cz] : world(v.player.x, v.player.z); c.update(w[0], w[1], o.reach ?? (p.ctx.soft ? 26 : 55)); });
   }
   const segs = walls.map((s) => [...local(s[0], s[1]), ...local(s[2], s[3])] as Seg).filter((s) => Math.min(Math.hypot(s[0], s[1]), Math.hypot(s[2], s[3])) < r + 60);
   return { floor: (x, z) => H(...world(x, z)), segs, group, local };
+}
+/** o resto da cidade, para lá do que se constrói a sério: as casas verdadeiras do mapa, só paredes e telhado, com umas luzes esparsas */
+function skyline(list: any[], parent: THREE.Object3D): void {
+  const pos: number[] = [], col: number[] = [], uv: number[] = [], lights: number[] = [], walls = ['#6f6a58', '#77705f', '#5f665e', '#7a6656', '#666b6c'].map((c) => new THREE.Color(c)), roof = new THREE.Color('#4a2f26');
+  list.forEach((b, n) => {
+    const q: number[] = b.p, m = q.length / 2, y0 = b.y - 6, top = b.y + b.f.reduce((a: number, v: number) => a + v, 0), c = walls[(n * 7) % 5], k = 0.75 + ((n * 37) % 11) / 22;
+    let cx = 0, cz = 0; for (let i = 0; i < m; i++) { cx += q[i * 2] / m; cz += q[i * 2 + 1] / m; }
+    const span = Math.hypot(q[0] - cx, q[1] - cz), up = Math.min(4, span * 0.32);
+    let run = 0;
+    for (let i = 0; i < m; i++) {
+      const x1 = q[i * 2], z1 = q[i * 2 + 1], x2 = q[((i + 1) % m) * 2], z2 = q[((i + 1) % m) * 2 + 1], l = Math.hypot(x2 - x1, z2 - z1), u = run / 3.2, w = Math.round((run + l) / 3.2 - u) + u, h = (top - y0) / 3.3; run += l;
+      pos.push(x1, y0, z1, x2, y0, z2, x2, top, z2, x1, y0, z1, x2, top, z2, x1, top, z1, x1, top, z1, x2, top, z2, cx, top + up, cz);
+      uv.push(u, -h, w, -h, w, 0, u, -h, w, 0, u, 0, 0.02, 0.02, 0.03, 0.02, 0.02, 0.03);
+      for (let v = 0; v < 6; v++) col.push(c.r * k, c.g * k, c.b * k); for (let v = 0; v < 3; v++) col.push(roof.r * k, roof.g * k, roof.b * k);
+    }
+    if ((n * 13) % 11 === 0) lights.push(q[0] + (q[0] - cx) * 0.06, b.y + 3 + (n % 3) * 3.3, q[1] + (q[1] - cz) * 0.06);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  const map = drawn(64, 64, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#ddd8cc'; c.fillRect(17, 11, 30, 40); c.fillStyle = '#1a2022'; c.fillRect(21, 15, 22, 33); c.fillStyle = '#8d8a80'; c.fillRect(31, 15, 2, 33); c.fillRect(21, 30, 22, 2); });
+  if (map) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 4; }
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); mesh.castShadow = false; parent.add(mesh);
+  const halo = drawn(32, 32, (c) => { const r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,240,210,1)'); r.addColorStop(0.25, 'rgba(255,190,110,.6)'); r.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); });
+  const dots = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lights, 3)), new THREE.PointsMaterial({ map: halo, color: '#ffb469', size: 7, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); parent.add(dots);
 }
 /** reflexo do céu nas poças: um degradê basta à noite */
 let sky6: THREE.CubeTexture | null = null;
@@ -50,6 +77,34 @@ function skyCube(): THREE.CubeTexture {
   sky6.colorSpace = THREE.SRGBColorSpace;
   sky6.needsUpdate = true;
   return sky6;
+}
+/** as poças refletem as fachadas verdadeiras: uma fotografia à volta do jogador, repetida de longe a longe */
+function mirrorOnce(p: Place): void {
+  let mesh: THREE.Mesh | null = null; p.root.traverse((o) => { if (o.userData.wet) mesh = o as THREE.Mesh; });
+  if (!mesh) return;
+  const m = mesh as THREE.Mesh, make = () => new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  // duas imagens: uma à vista, outra a ser captada, uma face por fotograma, para a rua não engasgar
+  const rts = [make(), make()], cams = rts.map((rt) => new THREE.CubeCamera(0.4, 160, rt)), last = new THREE.Vector3(9e9, 0, 0), at = new THREE.Vector3();
+  let back = 0, face = -1, busy = false, frames = 0;
+  p.tick((_, __, v) => { at.set(v.player.x, v.player.y, v.player.z); });
+  p.root.add(...cams); m.geometry.addEventListener('dispose', () => rts.forEach((rt) => rt.dispose()));
+  m.onBeforeRender = (r, scene) => {
+    if (busy || ++frames < 2) return;
+    const first = last.x > 9e8;
+    if (face < 0) { if (last.distanceTo(at) < 34) return; last.copy(at); cams[back].position.set(at.x, at.y + 2.6, at.z - 5); cams[back].updateMatrixWorld(true); face = 0; }
+    busy = true;
+    const cam = cams[back], rt = rts[back];
+    const hid: THREE.Object3D[] = []; scene.traverse((o) => { if (o.visible && ((o as THREE.SkinnedMesh).isSkinnedMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Mesh).renderOrder >= 20)) { o.visible = false; hid.push(o); } });
+    const shadows = r.shadowMap.autoUpdate, tone = r.toneMapping; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping;
+    if (first) { cams[1 - back].coordinateSystem = r.coordinateSystem; cams[1 - back].updateCoordinateSystem(); cam.update(r, scene as THREE.Scene); face = 6; }
+    else {
+      const was = r.getRenderTarget(), wf = r.getActiveCubeFace(), wm = r.getActiveMipmapLevel();
+      rt.texture.generateMipmaps = face === 5; r.setRenderTarget(rt, face); r.render(scene as THREE.Scene, cam.children[face] as THREE.PerspectiveCamera); r.setRenderTarget(was, wf, wm); face++;
+    }
+    r.shadowMap.autoUpdate = shadows; r.toneMapping = tone; hid.forEach((o) => { o.visible = true; });
+    if (face >= 6) { const u = m.userData.wet as Record<string, { value: unknown }>; u.uCube.value = rt.texture; u.uFlip.value = 1; face = -1; back = 1 - back; }
+    busy = false;
+  };
 }
 const rainTime = { value: 0 };
 
@@ -66,13 +121,37 @@ export function nightSky(p: Place, o: { top?: string; hor?: string; k?: number }
   p.tick((_, t) => { sky.U.t.value = t * 3; });
   return set;
 }
-export function rain(p: Place, n = 4200): void {
+export function rain(p: Place, n = 4200, dry: [[number, number, number], [number, number, number]] | null = null): void {
   p.sky = true;
   if (typeof document === 'undefined') return;
-  const f = buildRain(p.root as any, p.ctx.soft ? Math.round(n / 4) : n);
+  const f = buildRain(p.root as any, p.ctx.soft ? Math.round(n / 4) : n, dry as any);
   const drops = p.root.children[p.root.children.length - 1];
   // debaixo de telha não chove
   p.tick((_, t, v) => { f(t, v.camera.position); drops.visible = !p.indoors(v.player.x, v.player.z); });
+  if (!dry && !p.ctx.soft) splashes(p, drops);
+}
+
+/** a chuva a bater: coroas de água no chão, à volta do jogador */
+function splashes(p: Place, drops: THREE.Object3D, n = 90): void {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineCap = 'round';
+  for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.34, r = 24 + (i % 2) * 14; g.lineWidth = 2.4 - (i % 2); g.beginPath(); g.moveTo(32 + Math.cos(a) * 7, 60 + Math.sin(a) * 7); g.lineTo(32 + Math.cos(a) * r * 0.8, 60 + Math.sin(a) * r); g.stroke(); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(32 + Math.cos(a) * r * 0.85, 60 + Math.sin(a) * (r + 5), 1.6, 0, 7); g.fill(); }
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#6d8290', transparent: true, opacity: 0.5, depthWrite: false }), n), o = new THREE.Object3D(), d = Array.from({ length: n }, (_, i) => ({ t: i / n, x: 0, y: -99, z: 0, s: 1 }));
+  m.frustumCulled = false; p.root.add(m);
+  p.tick((dt, _t, v) => {
+    if (!(m.visible = drops.visible)) return;
+    const yaw = Math.atan2(v.camera.position.x - v.player.x, v.camera.position.z - v.player.z);
+    d.forEach((q, i) => {
+      if ((q.t += dt / 0.17) >= 1) {
+        const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 9; q.t = 0;
+        q.x = v.player.x - Math.sin(yaw) * 5 + Math.sin(a) * r; q.z = v.player.z - Math.cos(yaw) * 5 + Math.cos(a) * r; q.s = 0.035 + Math.random() * 0.045;
+        q.y = p.indoors(q.x, q.z) ? -99 : Math.max(p.height(q.x, q.z), p.water ?? -99) + 0.005;
+      }
+      const k = Math.sin(Math.min(1, q.t) * Math.PI) ** 0.6;
+      o.position.set(q.x, q.y, q.z); o.rotation.y = yaw; o.scale.set(q.s * (0.6 + q.t * 0.9), q.s * k, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  });
 }
 
 /** abre buracos nas fachadas: nada da cidade se desenha dentro destas caixas */

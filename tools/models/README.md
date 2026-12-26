@@ -7,6 +7,7 @@ python -m venv .venv && .venv/bin/pip install bpy numpy pillow
 .venv/bin/python bodies.py  <pasta GLB> <pasta Microsoft-Rocketbox> ../../src/assets/models [nome]
 .venv/bin/python weapons.py <pasta GLB> ../../src/assets/models [nome]
 .venv/bin/python props.py   <pasta dos originais> ../../src/assets/props [nome]
+.venv/bin/python estatua.py <pasta Poly Haven> <Female_Adult_03.fbx> ../../src/assets/props
 .venv/bin/pip install scipy   # só para o Tomás
 .venv/bin/python hero.py <pasta com hiker.glb e man.glb> <pasta de trabalho> 4096 ../../src/assets/models
 .venv/bin/python hero.py <idem> <idem> 4096 ../../src/assets/models pintar

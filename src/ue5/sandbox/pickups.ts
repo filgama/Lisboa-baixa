@@ -1,4 +1,5 @@
 /** Objetos que se apanham e farol do objetivo, comuns a todos os níveis. */
+import { findModel, glint } from './achados';
 import * as THREE from 'three';
 import type { WeaponId } from '../../game/gameRules';
 import { organicMaterial } from '../creatures/material';
@@ -35,7 +36,9 @@ export type PickupSpawner = (id: string, kind: WorldPickupKind, label: string, x
 export function createPickupSpawner(
   scene: THREE.Scene,
   pickups: WorldPickupItem[],
-  height: (x: number, z: number) => number = () => 0
+  height: (x: number, z: number) => number = () => 0,
+  /** na história as coisas estão pousadas, sem anel nem flutuação */
+  real = false
 ): PickupSpawner {
   const steelMat = new THREE.MeshStandardMaterial({ color: '#8b9296', roughness: 0.35, metalness: 0.8 });
   const ringGeo = new THREE.RingGeometry(0.28, 0.36, 20);
@@ -72,14 +75,19 @@ export function createPickupSpawner(
       depthWrite: false,
     });
     const ring = new THREE.Mesh(ringGeo, beaconMat);
-    ring.position.y = 0.025;
+    // em cima de um móvel o anel sobe com ele
+    const raised = baseY > 0.5; ring.position.y = raised ? baseY + 0.004 : 0.025; if (raised) ring.scale.setScalar(0.5);
     group.add(ring);
 
     const itemRoot = new THREE.Group();
     itemRoot.name = 'pickupFloat';
     itemRoot.position.y = baseY;
 
-    if (kind === 'fuse') {
+    const model = real ? findModel(kind) : null;
+    if (model) {
+      const y = baseY === 0.28 ? 0 : baseY - 0.02; group.remove(ring); model.rotation.y = Math.sin(x * 12.9 + z * 7.3) * 3; itemRoot.add(model); itemRoot.position.y = y;
+      const g = glint(); g.name = 'brilho'; g.position.set(0, y + 0.16, 0); group.add(g); group.userData.rest = y;
+    } else if (kind === 'fuse') {
       const tube = new THREE.Mesh(
         new THREE.CylinderGeometry(0.065, 0.065, 0.32, 12),
         new THREE.MeshStandardMaterial({

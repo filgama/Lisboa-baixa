@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clock } from './shade';
 
+/** de quantos em quantos fotogramas se volta a desenhar o reflexo; sobe quando a máquina não acompanha */
+export const mirrorEvery = { value: 1 };
+
 export interface MirrorOptions { colour?: string; size?: number; normal: THREE.Texture | null; rain?: boolean; clear?: number }
 
 export function mirrorWater(g: THREE.BufferGeometry, o: MirrorOptions): Reflector {
@@ -45,5 +48,7 @@ export function mirrorWater(g: THREE.BufferGeometry, o: MirrorOptions): Reflecto
   m.fog = true;
   m.uniforms.tN.value = o.normal;
   m.uniforms.uT = clock;
+  const redraw = r.onBeforeRender; let n = 0;
+  r.onBeforeRender = (...a) => { if (n++ % mirrorEvery.value === 0) redraw.apply(r, a); };
   return r;
 }

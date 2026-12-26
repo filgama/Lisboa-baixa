@@ -1,5 +1,6 @@
 /** Nave do Carmo: arcos sem teto desde 1755, com o Hospedeiro no lugar da abóbada. */
 import * as THREE from 'three';
+import { cap, lobe, shelf } from './fungo';
 import { nightSky, rain } from '../city';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
@@ -102,10 +103,15 @@ export class Nave extends Place {
   /** o corpo preso aos arcos: ocupa o lugar da abóbada e respira */
   private host2(): void {
     this.world.add(this.hung); const R = seeded(19);
-    for (const z of [0, -8]) for (let i = 0; i < 26; i++) { const k = i / 25, x = -X + k * X * 2, y = 11 + Math.sin(k * Math.PI) * 5.2; for (let n = 0; n < 3; n++) this.add('fungo', new THREE.IcosahedronGeometry(0.3 + R() * 0.5, 1).scale(1, 0.7, 1.4).translate(x + (R() - 0.5) * 0.6, y - 0.4 + (R() - 0.5) * 0.7, z + (R() - 0.5) * 2.4), R() < 0.25 ? '#ffb25e' : R() < 0.5 ? '#7a4c2c' : null, this.hung); }
+    for (const z of [0, -8]) for (let i = 0; i < 24; i++) {
+      const k = i / 23, x = -X + k * X * 2, y = 11 + Math.sin(k * Math.PI) * 5.2, out = (k - 0.5) * 2;
+      this.add('fungo', lobe(R, 0.45 + R() * 0.45).scale(1, 0.8, 1.35).translate(x + (R() - 0.5) * 0.5, y - 0.35 + (R() - 0.5) * 0.4, z + (R() - 0.5) * 1.6), null, this.hung);
+      for (let n = 0; n < 3; n++) { const f = R() < 0.5 ? 1 : -1; this.add('fungo', shelf(R, 0.4 + R() * 0.65).rotateX((R() - 0.5) * 0.3).rotateZ(-out * 0.5).rotateY(f > 0 ? 0 : Math.PI).translate(x + (R() - 0.5) * 0.8, y - 0.75 + R() * 0.8, z + f * (0.35 + R() * 0.5)), null, this.hung); }
+      if (i % 2) for (let n = 0; n < 4; n++) this.add('fungo', cap(R, 0.12 + R() * 0.14).rotateX(Math.PI + (R() - 0.5) * 0.7).translate(x + (R() - 0.5) * 0.9, y - 0.75, z + (R() - 0.5) * 1.6), null, this.hung);
+    }
     for (let i = 0; i < 16; i++) { const x = (R() - 0.5) * 9, z = 1 - R() * 10, y = 14.5 - Math.abs(x) * 0.35, l = 2 + R() * 4; this.add('fungo', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, y, z), new THREE.Vector3(x + R() - 0.5, y - l * 0.5, z + 0.3), new THREE.Vector3(x + R() - 0.5, y - l, z)]), 8, 0.05 + R() * 0.08, 5), '#8a5a34', this.hung); }
     // abóbada de membrana entre os dois arcos
-    const g = new THREE.PlaneGeometry(X * 2, 9, 24, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getY(i); p.setXYZ(i, x, 11.2 + Math.sin(((x + X) / (2 * X)) * Math.PI) * 5 - Math.cos((z / 9) * Math.PI) * 1.1 + Math.sin(x * 2 + z * 1.7) * 0.18, z - 4); } g.computeVertexNormals(); this.add('fungo', g, '#8f6238', this.hung);
+    const g = new THREE.PlaneGeometry(X * 2, 9, 72, 40), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getY(i); p.setXYZ(i, x, 11.2 + Math.sin(((x + X) / (2 * X)) * Math.PI) * 5 - Math.cos((z / 9) * Math.PI) * 1.1 + Math.sin(x * 2 + z * 1.7) * 0.18 - 0.28 * Math.abs(Math.sin(x * 1.3 + Math.sin(z * 1.1) * 1.4)), z - 4); } g.computeVertexNormals(); this.add('fungo', g, '#8f6238', this.hung);
     const heart = this.lamp(0, 12.4, -4, '#ff8a3a', 50, 22); this.tick((_, t) => { heart.intensity = 34 + Math.sin(t * 1.9) * 22; });
   }
   /** armadilha acústica: sirenes, colunas de som, cabos presos à pedra */

@@ -1,4 +1,5 @@
 /** Realizador: abre os lugares pela ordem da história, faz os cortes e grava. */
+import { wading } from './places/lume';
 import { CHAPTERS, LINE_NAMES, after, clockText, writeSave, type Line, type StorySave, type Store } from './core';
 import { storyAudio } from './audio';
 import type { Cut, Place, PlaceCtx, Say } from './place';
@@ -87,7 +88,7 @@ export class Director {
     this.t = 0;
     this.fade = 'black';
     this.place.dispose();
-    this.place = p.finish();
+    this.place = p.finish(); wading(this.place);
     this.enter(p);
     p.begin();
   }

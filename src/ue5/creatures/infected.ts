@@ -16,7 +16,7 @@ export interface CreatureModel {
 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
-const BONE_A = rgb('#8a6a44'), BONE_B = rgb('#e6d3a6'), PETAL_IN = rgb('#8a2a26'), PETAL_OUT = rgb('#deae7c'), SHELF_IN = rgb('#a07a54'), SHELF_OUT = rgb('#e2bd86');
+const BONE_A = rgb('#8a6a44'), BONE_B = rgb('#e6d3a6'), PETAL_IN = rgb('#8a2a26'), PETAL_OUT = rgb('#deae7c'), SHELF_IN = rgb('#5e3c26'), SHELF_OUT = rgb('#b98a56');
 const AMBER = rgb('#d9983f'), FLESHRIM = rgb('#8a3626');
 
 /** boca rasgada sobre a cara do modelo: fundo escuro, gengivas e dentes assentes na pele */
@@ -24,16 +24,44 @@ function maw(S: Sculpture, f: BodyFile, o: { y: number; w: number; h: number; lo
   const { z, front } = f.meta.face, R = rand(o.seed), y0 = f.meta.face.top - o.y;
   const on = (x: number, y: number, k: number): V3 => { const q = S.stick([x, y, front + 0.12], [x * 0.5, y, z - 0.02]); return add(q.p, q.n, k); };
   const rim = (a: number, k: number): [number, number] => [Math.cos(a) * o.w * k, y0 + (Math.sin(a) * (Math.sin(a) > 0 ? 0.8 : 1) - 0.25 * Math.cos(a) ** 2) * o.h * k];
-  S.sheet(22, 5, B.head, (u, v) => {
-    const a = u * Math.PI * 2, k = v * 1.18, lip = Math.exp(-(((v - 0.84) / 0.12) ** 2)), [x, y] = rim(a, k);
-    const c = lerp3([0.012, 0.003, 0.003], [0.24, 0.05, 0.04], Math.min(1, Math.max(0, (v - 0.55) * 2.6)));
-    return { p: on(x, y, 0.0015 + lip * 0.004 - (v > 0.95 ? 0.004 : 0)), c, mat: 3, rough: 0.22 };
+  // o lábio de baixo acompanha o queixo; os cantos esticam
+  const N = 40, jaw = (y: number) => Math.min(1, Math.max(0, (y0 + o.h * 0.1 - y) / (o.h * 0.7))), deep = o.h * 1.15;
+  const tear = (a: number) => 1 + 0.06 * Math.sin(a * 5 + o.seed) + 0.05 * Math.sin(a * 11 + o.seed * 2);
+  const ring = (k: number, lift: number) => Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI * 2, [x, y] = rim(a, k * tear(a)); return on(x, y, lift); });
+  const edge = ring(1, 0.003), out = ring(1.28, 0.0012), far = ring(1.5, -0.004), zr = (a: number) => { const q = ((a / (Math.PI * 2)) * N + N) % N, i = Math.floor(q); return edge[i][2] + (edge[Math.min(N, i + 1)][2] - edge[i][2]) * (q - i); };
+  // abre a carne do próprio modelo: o que está dentro do rasgão recua para trás da cavidade
+  for (let i = 0; i < S.pos.length; i += 3) {
+    const x = S.pos[i], dy = S.pos[i + 1] - y0, z1 = S.pos[i + 2]; if (Math.abs(x) > o.w * 1.3 || Math.abs(dy) > o.h * 1.5 || z1 < front - 0.07) continue;
+    const a = Math.atan2(dy / (o.h * (dy > 0 ? 0.8 : 1)), x / o.w), [ex, ey] = rim(a, tear(a)), q = Math.hypot(x, dy) / Math.max(1e-4, Math.hypot(ex, ey - y0));
+    if (q < 1.12) S.pos[i + 2] = Math.min(z1, zr(a) - 0.004 - deep * 1.25 * Math.sqrt(Math.max(0, 1 - (q / 1.12) ** 2)));
+  }
+  const mid = edge.reduce((m, p) => [m[0] + p[0] / (N + 1), m[1] + p[1] / (N + 1), m[2] + p[2] / (N + 1)] as V3, [0, 0, 0] as V3);
+  S.sheet(N, 13, B.head, (u, v) => {
+    const i = Math.round(u * N), j = Math.round(v * 13), E = edge[i], g = 0.7 + 0.6 * noise(E[0] * 190 + j, E[1] * 190, o.seed), ribs = 0.75 + 0.25 * Math.sin(j * 2.4 + Math.sin(u * 19));
+    let p: V3, c: V3, rough = 0.28;
+    if (j <= 8) { const k = Math.sin((j / 8) * Math.PI * 0.5), d = Math.cos((j / 8) * Math.PI * 0.5); p = [mid[0] + (E[0] - mid[0]) * k, mid[1] + (E[1] - mid[1]) * k, mid[2] + (E[2] - mid[2]) * k - deep * d]; c = lerp3([0.006, 0.002, 0.002], [0.13, 0.022, 0.018], (j / 8) ** 3); c = [c[0] * ribs, c[1] * ribs, c[2] * ribs]; rough = j < 6 ? 0.95 : 0.4; }
+    else { const k = (j - 8) / 5, roll = Math.sin(k * Math.PI) * 0.0022; p = k < 0.7 ? lerp3(E, out[i], k / 0.7) : lerp3(out[i], far[i], (k - 0.7) / 0.3); p = [p[0], p[1], p[2] + roll]; c = lerp3([0.15, 0.028, 0.02], [0.17, 0.095, 0.065], Math.min(1, k * 1.7)); rough = 0.3 + k * 0.4; }
+    return { p, c: [c[0] * g, c[1] * g, c[2] * g], mat: 3, rough, to: B.jaw, w: jaw(p[1]) };
   });
+  // dentes: gengiva recuada, uns partidos, outros em falta, cada um torto para seu lado
   for (const up of [1, -1]) for (let i = 0; i < o.n; i++) {
-    if (R() < 0.08) continue;
-    const t = (i + 0.5) / o.n, a = up > 0 ? Math.PI * (0.06 + 0.88 * t) : -Math.PI * (0.06 + 0.88 * t), [x, y] = rim(a, 0.86), p = on(x, y, 0.001);
-    const c = 0.55 + R() * 0.35, len = o.long * (0.7 + R() * 0.6) * (0.55 + 0.45 * Math.abs(Math.sin(a)));
-    S.spike({ at: p, dir: [(R() - 0.5) * 0.35 - Math.cos(a) * 0.3, -up, 0.22], bend: [0, 0, -0.25], len, r: 0.0042 + o.long * 0.05, bone: up > 0 ? B.head : B.jaw, base: [0.36 * c, 0.2 * c, 0.1 * c], tip: [0.85 * c, 0.74 * c, 0.52 * c], rough: 0.25, nu: 6, nv: 3, blunt: o.long > 0.015 ? 0 : 0.5 });
+    if (R() < (up > 0 ? 0.12 : 0.18)) continue;
+    const t = (i + 0.5 + (R() - 0.5) * 0.3) / o.n, a = up > 0 ? Math.PI * (0.1 + 0.8 * t) : -Math.PI * (0.12 + 0.76 * t), [x, y] = rim(a, 0.93), side = Math.abs(Math.cos(a)), p: V3 = [x, y, zr(a) - 0.0045 - side * 0.002];
+    const c = 0.34 + R() * 0.34, snap = R() < 0.2, fang = o.long > 0.015 && i % 3 === 1, len = o.long * (snap ? 0.4 : 0.7 + R() * 0.3) * (1 - 0.3 * side) * (fang ? 1.35 : 1) * (up > 0 ? 1 : 0.78);
+    S.spike({ at: p, dir: [(R() - 0.5) * 0.3 - Math.cos(a) * 0.12, -up, 0.05 + R() * 0.12], bend: [(R() - 0.5) * 0.15, 0, -0.22], len, r: (o.w * 1.25) / o.n * (0.75 + R() * 0.3), bone: up > 0 ? B.head : B.jaw, base: [0.3 * c, 0.14 * c, 0.07 * c], tip: [0.9 * c, 0.74 * c, 0.46 * c], rough: 0.3, nu: 8, nv: 6, blunt: fang ? 0.15 : snap ? 0.8 : 0.62 });
+  }
+}
+/** cordyceps a frutificar: hastes finas em tufo, com a clava rugosa na ponta */
+function stroma(S: Sculpture, pts: Array<[V3, V3]>, len: number, seed: number, fine: number, up = 0.6): void {
+  const R = rand(seed), foot = rgb('#4a2418'), stalk = rgb('#9a5a30'), club = rgb('#c98a4a');
+  for (const [f, t] of pts) for (let n = 0, m = 2 + Math.floor(R() * 3); n < m; n++) {
+    const s = S.stick(add(f, [(R() - 0.5) * 0.05, (R() - 0.5) * 0.03, (R() - 0.5) * 0.05]), t), l = len * (0.3 + R() * R() * 1.1), r = 0.0022 + R() * 0.0016 + l * 0.012, d = norm(add(s.n, [(R() - 0.5) * 0.9, up, (R() - 0.5) * 0.9])), b: V3 = [(R() - 0.5) * 0.9, (R() - 0.35) * 0.8, (R() - 0.5) * 0.9], ph = R() * 9;
+    const x = norm([d[2], 0, -d[0] + 1e-4]), y: V3 = [d[1] * x[2] - d[2] * x[1], d[2] * x[0] - d[0] * x[2], d[0] * x[1] - d[1] * x[0]], o = add(s.p, s.n, -0.006);
+    S.sheet(Math.max(5, Math.round(8 * fine)), Math.max(6, Math.round(13 * fine)), s.bone, (u, v) => {
+      const g = u * Math.PI * 2, head = Math.exp(-(((v - 0.8) / 0.15) ** 2)), bump = noise(Math.cos(g) * 3 + ph, Math.sin(g) * 3, v * 15), rr = (r * (1.5 * Math.exp(-v * 9) + 0.8 - 0.25 * v) + r * head * (1.25 + bump * 0.8)) * Math.sqrt(Math.max(0, 1 - v ** 14));
+      const w = Math.sin(v * 7 + ph) * l * 0.03 * v, c = v < 0.55 ? lerp3(foot, stalk, v / 0.55) : lerp3(stalk, club, Math.min(1, (v - 0.55) * 3)), k = 0.62 + 0.6 * bump;
+      return { p: [0, 1, 2].map((q) => o[q] + d[q] * l * v + b[q] * l * v * v * 0.6 + x[q] * (Math.cos(g) * rr + w) + y[q] * (Math.sin(g) * rr + w * 0.7)) as V3, c: [c[0] * k, c[1] * k, c[2] * k], mat: 1, rough: 0.6 };
+    });
   }
 }
 /** farrapos pendurados */
@@ -112,7 +140,7 @@ const sacs = (S: Sculpture, pts: Array<[V3, V3]>, r: number, seed: number, fine:
   for (const [f, t] of pts) { const q = S.stick(f, t); S.sac(q.p, q.n, r * (0.45 + R() * 0.75), q.bone, core, rim, fine); }
 };
 
-type Grow = (S: Sculpture, f: BodyFile, J: Joints, fine: number) => void;
+type Grow = (S: Sculpture, f: BodyFile, J: Joints, fine: number, v: number) => void;
 /** juntas para as peças da cara: base do crânio medida a partir do topo da cabeça */
 function faceJoints(f: BodyFile, g = 1): Joints {
   const J = f.meta.J.map((p) => [...p] as V3), { top, z } = f.meta.face;
@@ -120,35 +148,50 @@ function faceJoints(f: BodyFile, g = 1): Joints {
   return J;
 }
 
-const lurker: Grow = (S, f, J, fine) => {
+/** quatro feitios: coroa de fungo de um lado; crânio nu com o fungo no ombro; cara tomada; costas em cogumelo */
+const lurker: Grow = (S, f, J, fine, v) => {
   const F = faceJoints(f), h = F[B.head], top = f.meta.face.top;
-  maw(S, f, { y: 0.172, w: 0.036, h: 0.022, long: 0.013, n: 11, seed: 4 });
+  maw(S, f, { y: 0.188, w: 0.036, h: 0.029, long: 0.014, n: 11, seed: 4 });
   // meia coroa de fungo do lado esquerdo da cabeça
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; v === 0 && i < 9; i++) {
     const a = -0.5 + i * 0.44, q = S.stick([0.05 + Math.sin(a) * 0.2, top + 0.02 + 0.03 * Math.cos(i), h[2] + Math.cos(a) * 0.2], [0.02, top - 0.07, h[2]]);
-    S.petal({ at: add(q.p, q.n, -0.006), dir: add(q.n, [0.35, 0.35, 0]), up: [0, 1, 0.1], len: 0.06 + (i % 3) * 0.016, spread: 1.9, curl: 0.05, ruffle: 0.16, inner: SHELF_IN, outer: PETAL_OUT, bone: B.head, seed: 60 + i, fine });
+    S.petal({ at: add(q.p, q.n, -0.006), dir: add(q.n, [0.35, 0.35, 0]), up: [0, 1, 0.1], len: 0.06 + (i % 3) * 0.016, spread: 1.9, curl: 0.05, ruffle: 0.08, thick: 0.2, inner: SHELF_IN, outer: SHELF_OUT, bone: B.head, seed: 60 + i, fine });
   }
-  tendrils(S, scatter(12, 8, [-0.16, top - 0.02, -0.14], [0.03, top + 0.12, 0.1], () => [0, top - 0.07, h[2]]), 0.075, 3, SHELF_OUT);
-  shelves(S, scatter(9, 21, [0.02, 1.26, -0.5], [0.22, 1.45, -0.4], (p) => [p[0] * 0.6, p[1], 0]), 0.085, 12, fine);
+  if (v === 0) {
+    stroma(S, scatter(16, 8, [-0.16, top - 0.02, -0.14], [0.05, top + 0.12, 0.1], () => [0, top - 0.07, h[2]]), 0.1, 3, fine, 0.9);
+    shelves(S, scatter(9, 21, [0.02, 1.26, -0.5], [0.22, 1.45, -0.4], (p) => [p[0] * 0.6, p[1], 0]), 0.085, 12, fine);
+  } else if (v === 1) {
+    const sh = mir(J[B.armL]);
+    shelves(S, scatter(16, 25, [sh[0] - 0.12, sh[1] - 0.06, -0.24], [sh[0] + 0.12, sh[1] + 0.22, 0.2], () => sh), 0.1, 17, fine, { thick: 0.2 });
+    sacs(S, scatter(9, 26, [-0.12, top - 0.1, -0.2], [-0.04, top + 0.04, 0.1], () => [0, top - 0.08, h[2]]), 0.02, 18, fine);
+  } else if (v === 2) {
+    shelves(S, scatter(11, 27, [-0.02, top - 0.12, 0.3], [0.1, top + 0.02, 0.34], (p) => [p[0] * 0.4, p[1], h[2]]), 0.05, 19, fine, { lift: -0.4, spread: 2 });
+    stroma(S, scatter(16, 28, [-0.05, top - 0.2, 0.25], [0.14, top - 0.05, 0.3], (p) => [p[0] * 0.4, p[1], h[2]]), 0.075, 20, fine, 0.3);
+  } else {
+    shelves(S, scatter(30, 29, [-0.24, 1.0, -0.5], [0.24, 1.5, -0.45], (p) => [p[0] * 0.8, p[1], 0]), 0.11, 23, fine, { thick: 0.24, lift: -0.2 });
+    stroma(S, scatter(14, 30, [-0.1, top, -0.12], [0.1, top + 0.1, 0.02], () => [0, top - 0.08, h[2]]), 0.08, 24, fine, 0.8);
+  }
   for (const m of [1, -1]) {
+    if (v === 1 && m > 0 || v === 2) continue;
     const M = m > 0 ? (p: V3) => p : mir, sh = M(J[B.armL]), el = M(J[B.foreL]), wr = M(J[B.handL]);
-    spikesOn(S, scatter(5, 31 + m, [sh[0] - 0.09, sh[1] + 0.15, -0.2], [sh[0] + 0.09, sh[1] + 0.25, 0.1], () => sh), 0.07, 0.011, 7 + m);
-    spikesOn(S, around(el, wr, 4, 40 + m, 0.15, 0.7, 2.2, 0.4), 0.055, 0.009, 40 + m, 0.2);
+    stroma(S, scatter(9, 31 + m, [sh[0] - 0.1, sh[1] + 0.12, -0.24], [sh[0] + 0.1, sh[1] + 0.25, 0.06], () => sh), 0.1, 7 + m, fine);
+    stroma(S, around(el, wr, 5, 40 + m, 0.1, 0.7, 2.2, 0.6), 0.06, 40 + m, fine, 0.2);
+    shelves(S, scatter(5, 45 + m, [sh[0] - 0.08, sh[1] + 0.02, -0.26], [sh[0] + 0.1, sh[1] + 0.2, -0.16], () => sh), 0.05, 46 + m, fine, { thick: 0.22 });
   }
   claws(S, f, 0.022);
 };
 
 const screamer: Grow = (S, f, J, fine) => {
   const F = faceJoints(f), top = f.meta.face.top;
-  maw(S, f, { y: 0.172, w: 0.034, h: 0.03, long: 0.02, n: 9, seed: 9 });
+  maw(S, f, { y: 0.187, w: 0.034, h: 0.034, long: 0.021, n: 10, seed: 9 });
   bloom(S, F, 1.0, fine, 11);
   for (const m of [1, -1]) {
     const M = m > 0 ? (p: V3) => p : mir, sh = M(J[B.armL]), el = M(J[B.foreL]), wr = M(J[B.handL]);
     shelves(S, scatter(8, 50 + m, [sh[0] - 0.12, sh[1] + 0.02, -0.22], [sh[0] + 0.14, sh[1] + 0.2, 0.18], () => sh), 0.07, 13 + m, fine);
-    spikesOn(S, around(el, wr, 5, 44 + m, 0.05, 0.75, 1.9, 0.5), m > 0 ? 0.095 : 0.05, 0.012, 44 + m, 0.7);
+    spikesOn(S, around(el, wr, 5, 44 + m, 0.05, 0.75, 1.9, 0.5), m > 0 ? 0.06 : 0.035, 0.009, 44 + m, 0.7); stroma(S, around(el, wr, 5, 54 + m, 0.05, 0.75, 1.9, 0.7), 0.06, 54 + m, fine, 0.2);
     tendrils(S, around(M(J[B.shinL]), M(J[B.footL]), 9, 73 + m, 0.1, 0.8), 0.05, 16 + m, rgb('#6d6a3c'));
   }
-  tendrils(S, [...scatter(14, 71, [-0.3, 1.46, -0.3], [0.3, 1.6, -0.02], (p) => [p[0] * 0.7, 1.36, 0]), ...scatter(8, 72, [-0.12, top, -0.15], [0.12, top + 0.12, 0.05], () => [0, top - 0.09, 0.02])], 0.09, 15, rgb('#c98a62'));
+  stroma(S, [...scatter(12, 71, [-0.3, 1.46, -0.3], [0.3, 1.6, -0.02], (p) => [p[0] * 0.7, 1.36, 0]), ...scatter(8, 72, [-0.12, top, -0.15], [0.12, top + 0.12, 0.05], () => [0, top - 0.09, 0.02])], 0.11, 15, fine);
   claws(S, f, 0.042, 0.007, 1); claws(S, f, 0.03, 0.007, -1);
 };
 
@@ -165,7 +208,7 @@ const spitter: Grow = (S, f, J, fine) => {
     sacs(S, scatter(16, 82 + m, [sh[0] - 0.1, sh[1] + 0.02, -0.18], [sh[0] + 0.12, sh[1] + 0.2, 0.2], () => sh), 0.034, 6 + m, fine);
     sacs(S, around(M(J[B.foreL]), M(J[B.handL]), 9, 88 + m, 0, 0.8), 0.018, 12 + m, fine);
   }
-  tendrils(S, [...scatter(10, 91, [0.02, top - 0.02, 0], [0.12, top + 0.1, 0.12], () => [0.03, top - 0.1, 0.03]), ...scatter(14, 92, [-0.3, 1.5, -0.3], [0.3, 1.62, 0.1], (p) => [p[0] * 0.7, 1.38, 0])], 0.07, 21, AMBER);
+  tendrils(S, [...scatter(10, 91, [0.02, top - 0.02, 0], [0.12, top + 0.1, 0.12], () => [0.03, top - 0.1, 0.03]), ...scatter(14, 92, [-0.3, 1.5, -0.3], [0.3, 1.62, 0.1], (p) => [p[0] * 0.7, 1.38, 0])], 0.045, 21, AMBER);
   // cabelo ralo e baba
   const R = rand(77);
   for (let i = 0; i < 260 * fine; i++) {
@@ -239,15 +282,17 @@ const SPEC: Record<EnemyArchetype, Spec> = {
   brute: { grow: bloater, r: 0.21, front: 0.03, body: { w: 0.92, h: 1.45, d: 0.72 } },
   chimera: { grow: chimera, r: 0.23, front: 0.08, body: { w: 1.05, h: 1.5, d: 0.8 } },
 };
-const cache = new Map<EnemyArchetype, CreatureModel>();
+const cache = new Map<string, CreatureModel>();
+/** quantos feitios há de cada um */
+export const VARIANTS: Partial<Record<EnemyArchetype, number>> = { runner: 4 };
 /** cada modelo é montado uma só vez; precisa de `loadLibrary()` feito */
-export function creatureModel(a: EnemyArchetype, soft: boolean): CreatureModel {
-  let m = cache.get(a);
+export function creatureModel(a: EnemyArchetype, soft: boolean, variant = 0): CreatureModel {
+  let m = cache.get(a + variant);
   if (!m) {
-    const f = bodyFile(a), s = SPEC[a], J = f.meta.J, make = (part: 'hi' | 'lo', fine: number) => { const S = new Sculpture([], f.parts[part]); s.grow(S, f, J, fine); return S.geometry(); };
+    const f = bodyFile(a), s = SPEC[a], J = f.meta.J, make = (part: 'hi' | 'lo', fine: number) => { const S = new Sculpture([], f.parts[part]); s.grow(S, f, J, fine, variant); return S.geometry(); };
     const lo = make('lo', 0.5), { top, z } = f.meta.face;
     m = { lo, hi: soft ? lo : make('hi', 1), J, head: { at: [0, top - 0.12, z + s.front], r: s.r }, body: s.body };
-    cache.set(a, m);
+    cache.set(a + variant, m);
   }
   return m;
 }

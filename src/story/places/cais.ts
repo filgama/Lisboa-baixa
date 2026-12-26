@@ -1,6 +1,7 @@
 /** Cais das Colunas em baixa-mar: degraus de lioz com limos, os dois pilares e a barreira da quarentena. */
 import * as THREE from 'three';
 import { city, nightSky, rain } from '../city';
+import { shore } from './mare';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { bags, cobbles, crate, hera, launch, put, root, tram } from './props';
@@ -8,7 +9,7 @@ import { bags, cobbles, crate, hera, launch, put, root, tram } from './props';
 const LAND = 3.4;
 export class Cais extends Place {
   spawn = { x: 0.6, z: 17.9, yaw: Math.PI };
-  private readonly boat = new THREE.Group();
+  protected readonly boat = new THREE.Group();
   private loose = 0;
   constructor(c: PlaceCtx) {
     super(c);
@@ -43,14 +44,25 @@ export class Cais extends Place {
     this.seg(-8.4, 21, 8.4, 21);
     // cracas e algas até à linha da preia-mar
     const R = seeded(8);
-    for (let i = 0; i < 260; i++) { const z = 7 + R() * 12, x = (R() - 0.5) * 16.4, y = this.floor(x, z); if (y > 2.6) continue; if (R() < 0.55) this.add('lodo', new THREE.SphereGeometry(0.03 + R() * 0.05, 5, 4).scale(1, 0.6, 1).translate(x, y + 0.01, z), '#c9c4ae'); else { const h = 0.1 + R() * 0.3; this.add('lodo', new THREE.PlaneGeometry(0.05, h, 1, 3).rotateX(-1.2 + R() * 0.5).rotateY(R() * 6).translate(x, y + 0.04, z), '#7fa04a'); } }
+{ const list: Record<'craca' | 'mexilhao' | 'sargaco', Array<[number, number, number, number, number, number]>> = { craca: [], mexilhao: [], sargaco: [] };
+      for (let i = 0, cx = 0, cz = 0; i < 300; i++) {
+        // em colónias, no espelho e na quina dos degraus, e cada uma à sua altura da maré
+        if (i % 9 === 0) { cx = (R() < 0.5 ? -1 : 1) * (8 - R() * R() * 8); cz = 8 + R() * 11; }
+        const z = Math.max(5.6, cz + (R() - 0.5) * 1.5), x = Math.max(-8.2, Math.min(8.2, cx + (R() - 0.5) * 1.7)), edge = R() < 0.62, k = Math.floor((z - 5) / 0.7), zz = edge ? 5 + (k + 1) * 0.7 - 0.02 : z, y = this.floor(x, edge ? zz - 0.05 : z); if (y > 1.05) continue;
+        const kind = y > 0.7 ? 'craca' : R() < 0.5 ? 'mexilhao' : R() < 0.8 ? 'craca' : 'sargaco';
+        list[kind].push([x, edge ? y - R() * 0.14 : y, zz + (edge ? 0.02 : 0), edge ? Math.PI / 2 : 0, edge ? 0 : R() * 6.28, (kind === 'sargaco' ? 0.3 : 0.5) + R() * (kind === 'sargaco' ? 0.35 : 0.7)]);
+      }
+      for (let i = 0; i < 9; i++) list.sargaco.push([(R() - 0.5) * 16, this.floor(0, 11.6 + R() * 0.6) + 0.02, 11.4 + R() * 0.9, 0, R() * 6.28, 0.35 + R() * 0.5]); // o que a última vaga deixou
+      for (const s of [-1, 1]) for (let i = 0; i < 30; i++) { const a = R() * 6.28, h = R() * R() * 1.4; list[h > 0.9 ? 'craca' : 'mexilhao'].push([s * 6.2 + Math.sin(a) * 0.55, this.floor(6.2, 13.6) + 0.75 + h, 13.6 + Math.cos(a) * 0.55, Math.PI / 2, a, 0.45 + R() * 0.4]); }
+      for (const k of ['craca', 'mexilhao', 'sargaco'] as const) shore(this, k, list[k]);
+    }
     // argolas
     for (const s of [-1, 1]) { this.add('ferro', new THREE.TorusGeometry(0.2, 0.035, 8, 20).rotateY(Math.PI / 2).translate(s * 8.36, 2.7, 9.6), '#8a6a4a'); this.add('ferro', new THREE.SphereGeometry(0.07, 8, 6).translate(s * 8.38, 2.9, 9.6), '#8a6a4a'); }
     // barreira da quarentena: o rio já levou o meio, e pela brecha vê-se a praça
     for (let i = -11; i <= 11; i++) {
       const x = i * 3.4, c = i % 2 ? '#8c9490' : '#7d8682';
       if (Math.abs(i) <= 2) { this.add('ferro', new THREE.BoxGeometry(3.2, 0.12, 5.2).rotateX(0.05 + (i & 1) * 0.06).rotateY(i * 0.31).translate(x * 1.25, LAND + 0.16, -14.5 - Math.abs(i) * 0.8), c); continue; }
-      this.box('ferro', x, LAND, -13, 3.3, 5.4, 0.22, 0, c); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
+      this.box(this.paint(c, 0.62), x, LAND, -13, 3.3, 5.4, 0.22, 0); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
     }
     this.sign('ZONA DE QUARENTENA\nNÃO ATRAVESSAR', 11.9, LAND + 3.6, -12.83, 2.8, 0.9, 0, '#d9b21c', '#14130e');
     this.seg(-45, -12.7, -8.6, -12.7); this.seg(8.6, -12.7, 45, -12.7); this.seg(-8.6, -12.7, -8.6, -29); this.seg(8.6, -12.7, 8.6, -29); this.seg(-8.6, -29, 8.6, -29);
@@ -75,11 +87,13 @@ export class Cais extends Place {
     this.boat.add(launch(this));
     this.boat.rotation.y = Math.PI;
     this.boat.position.set(0.4, 0.1, 22.4); this.world.add(this.boat);
-    if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { parent: q, ground: false, landmarks: true, follow: false, reach: 0 }); }
+    if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { skyline: true, parent: q, ground: false, landmarks: true, follow: false, reach: 0 }); }
     const flash = nightSky(this, { k: 1.25 });
     rain(this, 3600);
     this.hemi('#6f8a94', '#1a211f', 0.85);
-    this.lamp(-9.4, LAND + 3.4, 1.4, '#ffb05a', 12, 15);
+    this.lamp(-9.4, LAND + 3.4, 1.4, '#ffb05a', 46, 24); this.glare(-9.4, LAND + 3.3, 1.2, '#ffb05a', 3.4, 0.6);
+    // a claridade fria da praça, por trás de tudo
+    this.glare(5, LAND + 1, -58, '#8fb4c4', 34, 0.34); this.shaft([5, LAND, -58], [-12, 58, -86], 1.5, 11, '#a8c8d8', 0.15);
     this.lightning([-0.7, 0.75, 0.9], 3.6, 7, flash);
     this.tick((dt, t) => {
       if (this.loose > 0) { this.loose += dt; const v = Math.min(5.5, this.loose * 1.3); this.boat.position.z += dt * v; this.boat.position.x -= dt * v * 0.12; this.boat.rotation.y = Math.min(this.boat.rotation.y + dt * 0.9, Math.PI * 2 - 0.12); this.boat.visible = this.boat.position.z < 95; }
@@ -89,7 +103,9 @@ export class Cais extends Place {
   }
   private swell = 0;
   /** a vazante puxa pelos tornozelos, de volta ao rio */
-  current(x: number, z: number): [number, number] { return z > 12 ? [Math.sin(this.time * 0.5 + x) * 0.12, 0.34 + Math.sin(this.time * 0.72) * 0.2] : [0, 0]; }
+  current(x: number, z: number): [number, number] { const far = Math.max(0, Math.min(1, (18.4 - z) / 0.7)); return z > 12 && !this.talking ? [Math.sin(this.time * 0.5 + x) * 0.05, (0.26 + Math.sin(this.time * 0.72) * 0.2) * far] : [0, 0]; }
+  /** atrás do jogador só há rio: a câmara pode recuar sobre a água */
+  cameraRoom(x: number, z: number, tx: number, tz: number): number { return tz > 14 && z > 12 && Math.abs(tx) < 7.6 ? 1 : super.cameraRoom(x, z, tx, tz); }
   private ferry(): void {
     const g = new THREE.Group(), white = this.paint('#c9ccc0', 0.6), or = this.paint('#a8481c', 0.6), h = new THREE.Shape();
     h.moveTo(-13, 0); h.quadraticCurveTo(-15.5, 1.5, -15.5, 3.2); h.lineTo(15.5, 3.2); h.quadraticCurveTo(15.5, 1.5, 13, 0); h.closePath();
@@ -113,10 +129,13 @@ export class Cais extends Place {
     this.plate = 'A ÁGUA — 22:17';
     this.hurry = false;
     yield* this.pause(2);
-    this.plate = null; this.veil = 'none'; this.frozen = false;
+    this.plate = null; this.veil = 'none';
     this.loose = 0.01;
     this.strike(1);
     storyAudio.outboard(9);
+    // rente à água: a coluna inteira, os degraus a sair do rio e, lá em cima, a claridade da praça
+    yield* this.film({ from: [6.9, 0.75, 23.4], to: [5.5, 1.05, 21.9], look: [-3.4, 4.3, 6], lookTo: [-3.9, 4.6, 6], time: 5, fov: 50 }, { from: [5.5, 1.05, 21.9], to: this.host.eye?.().from ?? [0, 2, 20], look: [-3.9, 4.6, 6], lookTo: this.host.eye?.().look ?? [0, 2, 0], time: 1.6, fov: 50, fovTo: this.host.eye?.().fov ?? 60 });
+    this.frozen = false;
     let surf = 0.35; this.tick((dt) => { if ((surf -= dt) < 0) { surf = 2.6 + Math.random() * 2; storyAudio.wave(this.player.z > 6 ? 1 : 0.4); } });
     // a primeira vez que a lanterna sobe, vê-se a hora
     let up = false; const T0 = this.time;

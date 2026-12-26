@@ -1,7 +1,9 @@
 /** Terreiro do Paço, com a triagem abandonada; a porta do Arco fecha a praça a norte. */
 import * as THREE from 'three';
+import { braziers } from './lume';
+import { drawn } from '../textures';
 import { city, nightSky, rain, type City } from '../city';
-import { Place, type PlaceCtx, type Script } from '../place';
+import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { bags, cobbles, cot, crate, hera, many, put, root, tent, tram, type Spray } from './props';
 
@@ -17,20 +19,20 @@ export class Terreiro extends Place {
     super(c);
     this.cell = 1;
     this.startWeapons = ['pistol', 'axe'];
-    this.fog = ['#0f1b1d', 0.013];
+    this.fog = ['#21323a', 0.012];
     this.far = 800;
-    this.ambient = 0.3;
+    this.ambient = 0.42;
     this.view.fov = 60;
     this.clean = true;
     // água das sarjetas a subir pela praça
     this.water = 4.26; this.tideLine = 4.5;
     const nav = c.renderer || typeof document !== 'undefined';
-    this.town = city(this, 43, 372, 210, { landmarks: true, reach: nav && !c.soft ? 60 : 0 });
+    this.town = city(this, 43, 372, 210, { skyline: true, landmarks: true, reach: nav && !c.soft ? 60 : 0 });
     this.nodes.push(...this.town.segs);
     this.door = this.town.local(15.8, 284.2);
     const [dx, dz] = this.door, y = (x: number, z: number) => this.floor(x, z);
     // a barreira, do lado de dentro, com a brecha por onde se entra
-    for (let i = -20; i <= 20; i++) { if (Math.abs(i) <= 2) continue; const x = i * 3.4, z = 52; this.box('ferro', x, y(x, z) - 0.2, z, 3.3, 5.6, 0.22, 0, i % 2 ? '#8c9490' : '#7d8682'); this.bar('ferro', [x, y(x, z) + 4, z - 0.1], [x, y(x, z), z - 3.4], 0.1, '#6d7370'); }
+    for (let i = -20; i <= 20; i++) { if (Math.abs(i) <= 2) continue; const x = i * 3.4, z = 52; this.box(this.paint(i % 2 ? '#8c9490' : '#7d8682', 0.62), x, y(x, z) - 0.2, z, 3.3, 5.6, 0.22, 0); this.bar('ferro', [x, y(x, z) + 4, z - 0.1], [x, y(x, z), z - 3.4], 0.1, '#6d7370'); }
     this.seg(-70, 51.6, 70, 51.6);
     for (const x of [-20, 22]) bags(this, x, y(x, 50), 50, 7, 4);
     // triagem: tendas, macas, cadeiras em fila
@@ -46,20 +48,26 @@ export class Terreiro extends Place {
     // projetores caídos a varrer a praça
     for (const [x, z, s] of [[10, 36, 1], [-9, 2, -1]]) {
       this.bar('ferro', [x, y(x, z) + 0.1, z], [x + s * 2.4, y(x, z) + 0.35, z - 0.6], 0.05, '#c9a21c');
-      this.box(this.glow('#fff0cc', 5), x + s * 2.5, y(x, z) + 0.2, z - 0.6, 0.5, 0.4, 0.3, 0.3);
+      this.box(this.glow('#fff0cc', 5), x + s * 2.5, y(x, z) + 0.2, z - 0.6, 0.5, 0.4, 0.3, 0.3); this.glare(x + s * 2.5, y(x, z) + 0.6, z - 0.7, '#ffe6b4', 3, 0.6);
       const l = new THREE.SpotLight('#ffe6b4', 260, 60, 0.42, 0.6, 1.6); l.position.set(x + s * 2.5, y(x, z) + 0.6, z - 0.6); this.world.add(l, l.target);
       this.tick((_, t) => l.target.position.set(l.position.x + Math.sin(t * 0.3 * s + z) * 16 - s * 12, 4.6, l.position.z - 18));
     }
-    this.lamp(-26, y(-26, 3) + 2.1, 3, '#ffcf8a', 12, 12);
+    this.lamp(-26, y(-26, 3) + 2.1, 3, '#ffcf8a', 12, 12); this.glare(-26, y(-26, 3) + 2.1, 3, '#ffcf8a', 2.6, 0.5);
+    // um projetor do exército ficou aceso do outro lado do Arco: é para lá que se vai
+    { const h = y(dx, dz - 24), s = new THREE.SpotLight('#cfe4ff', 560, 120, 0.2, 0.5, 1.35); s.position.set(dx + 0.6, h + 5.4, dz - 23); s.target.position.set(dx - 1.6, 3, dz + 34); this.world.add(s, s.target);
+      for (const e of [-1, 1]) { this.bar('ferro', [dx + 0.6 + e * 0.9, h, dz - 23.4], [dx + 0.6, h + 5.2, dz - 23.2], 0.05, '#2a2c2c'); this.box(this.glow('#e6f0ff', 6), dx + 0.6 + e * 0.32, h + 5.2, dz - 23.1, 0.5, 0.42, 0.2); }
+      this.glare(dx + 0.6, h + 5.4, dz - 22.6, '#cfe4ff', 9, 0.85); this.shaft([dx + 0.6, h + 5.4, dz - 22.6], [dx - 1.6, 5.4, dz + 40], 0.7, 7.5, '#a9c4dc', 0.2); }
     this.wild(dx, dz);
+    // lume aceso junto às arcadas, dos dois lados do Arco
+    braziers(this, [dx - 13, dx + 13, dx - 30, dx + 30].map((x) => [x, Math.max(y(x, dz + 9), this.water) - 0.02, dz + 9]), 130, 34);
     this.street(dx, dz);
     this.key = new THREE.Group();
     this.box('latao', 0, 0, 0, 0.05, 0.02, 0.2, 0, null, this.key); this.add('latao', new THREE.TorusGeometry(0.06, 0.014, 6, 14).rotateX(Math.PI / 2).translate(0, 0.01, -0.14), null, this.key);
     this.key.position.set(dx - 4.4, y(dx - 4.4, dz - 26) + 0.85, dz - 26);
     this.world.add(this.key);
-    const flash = nightSky(this, { k: 1.2 });
+    const flash = nightSky(this, { k: 1.5, top: '#131f27', hor: '#34474f' });
     rain(this);
-    this.hemi('#6b8c94', '#2a322e', 0.8);
+    this.hemi('#6b8c94', '#2a322e', 1.5);
     this.sea(0, -18, 150, 150, { mirror: true, colour: '#0d1715' });
     // o relâmpago vem do rio: a sombra do cavalo cai na fachada norte
     this.lightning([-0.12, 0.32, 1], 4.2, 6, flash);
@@ -77,11 +85,15 @@ export class Terreiro extends Place {
     const caps: Spray[] = [];
     for (const [i, c] of [-8.9, -5.6, 5.6, 8.9].entries()) for (const f of [1, -1]) {
       const z = dz + f * 7.25, b = y(dx + c, z);
-      hera(this, dx + c, b + 0.2, z + f * 0.8, f > 0 ? 0 : Math.PI, 1.9, 13, 90, 50 + i * 3 + f);
+      // a coluna da seta fica limpa em baixo
+      const up = c === 5.6 && f > 0 ? 3.2 : 0.2;
+      hera(this, dx + c, b + up, z + f * 0.8, f > 0 ? 0 : Math.PI, 1.9, 13.2 - up, 90, 50 + i * 3 + f);
       for (const e of [-1, 1]) hera(this, dx + c + e * 0.7, b + 0.2, z, e * Math.PI / 2, 1.5, 9, 34, 70 + i * 3 + f + e);
       for (let k = 0; k < 8; k++) { const a = (k * 2.4) % 6.283; caps.push([dx + c + Math.sin(a) * 0.62, b + 2.6 + k * 0.95, z + Math.cos(a) * 0.62, 0, a, 0, 1.3 + (k % 3) * 0.6]); }
     }
-    this.chalk('seta', dx + 5.6, y(dx + 5.6, dz + 8) + 1.6, dz + 8.13, 0, 0.55); // ainda húmida, do lado de quem chega
+    // a água escorre pela pedra e escurece-a, sem contorno
+    this.decal(drawn(256, 512, (g) => { const R = seeded(12); for (let i = 0; i < 260; i++) { const u = (R() + R() + R()) / 3, x = 12 + u * 232, w = 5 + R() * 20, a = 0.05 + R() * 0.12, h0 = R() * 60, h1 = 300 + R() * 210, q = g.createLinearGradient(0, h0, 0, h1), k = `rgba(24,24,20,${a})`; q.addColorStop(0, 'rgba(24,24,20,0)'); q.addColorStop(0.3, k); q.addColorStop(0.7, k); q.addColorStop(1, 'rgba(24,24,20,0)'); g.fillStyle = q; g.beginPath(); g.ellipse(x, (h0 + h1) / 2, w / 2, (h1 - h0) / 2, 0, 0, 7); g.fill(); } }), dx + 5.6, y(dx + 5.6, dz + 8) + 1.75, dz + 8.12, 1.66, 3.3, 0, 0);
+    this.chalk('seta', dx + 5.6, y(dx + 5.6, dz + 8) + 1.6, dz + 8.14, 0, 1.05); // ainda húmida, do lado de quem chega
     many(this, 'cogumelo', 'hi', caps);
     hera(this, dx, y(dx, F) + 9.4, F + 0.35, 0, 18, 6.5, 170, 91); for (const e of [-1, 1]) hera(this, dx + e * 4.05, y(dx, dz) + 0.1, dz, -e * Math.PI / 2, 12, 7.5, 130, 95 + e);
     // fachadas norte, de cada lado do Arco
@@ -91,7 +103,10 @@ export class Terreiro extends Place {
     for (const [x, z, t] of [[-7, 34, 0.02], [8, -14, 0.14], [-11, -44, -0.1], [13, -70, 0.05], [-13, -76, -0.22]]) { put(this, 'candeeiro', 'hi', x, y(x, z), z, 0, 1.15, 0, t); this.round(x, z, 0.25); }
     for (const [x, z, k] of [[-4, 33, 0], [6, -9, 1], [-7, -36, 2], [4, -47, 0], [-3, -70, 1], [7, -78, 2]]) put(this, 'ramos', `r${k}`, x, y(x, z) + 0.05, z, x * 1.7, 1.5);
     // o 28
-    tram(this, 10.5, y(10, -36) - 0.42, -36, 0.7 + Math.PI);
+    // o 28 ainda tem corrente: uma lâmpada lá dentro e o farol, a falhar
+    const car = tram(this, 10.5, y(10, -36) - 0.42, -36, 0.7 + Math.PI), inn = this.lamp(0, 2.1, 0.4, '#ffb45a', 26, 13, car), eye = this.glare(0, 1.25, 4.35, '#ffd9a0', 3.4, 0.75, car), fr = new THREE.SpotLight('#ffd9a0', 190, 34, 0.42, 0.75, 1.6);
+    fr.position.set(0, 1.3, 4.3); fr.target.position.set(0, 0.2, 14); car.add(fr, fr.target);
+    this.tick((_, t) => { const k = Math.sin(t * 13) * Math.sin(t * 3.1) * Math.sin(t * 0.7) > 0.32 ? 0.25 : 1; inn.intensity = 26 * k; fr.intensity = 190 * k; if (eye) (eye.material as THREE.SpriteMaterial).opacity = 0.75 * k; });
     this.bar('ferro', [8.2, y(8, -39) + 0.2, -39.2], [this.rag.x, y(8, -39) + 1.35, this.rag.z], 0.03, '#7a4a2c');
     const cloth = this.paint('#e0b81c', 0.6), g = new THREE.PlaneGeometry(0.62, 0.075, 10, 1), q = g.attributes.position;
     this.strip.add(new THREE.Mesh(g, cloth)); this.strip.position.set(this.rag.x - 0.3, y(8, -39) + 1.3, this.rag.z); this.world.add(this.strip);

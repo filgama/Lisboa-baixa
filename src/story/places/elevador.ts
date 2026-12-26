@@ -1,7 +1,7 @@
 /** Elevador de Santa Justa. A cabina está parada na origem; é a torre e a cidade que descem. */
 import * as THREE from 'three';
-import { city, nightSky, rain } from '../city';
-import { Place, type Foe, type PlaceCtx, type Script } from '../place';
+import { carve, city, nightSky, rain } from '../city';
+import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
 import { storyAudio } from '../audio';
 import { propMesh } from '../../ue5/models/library';
@@ -41,6 +41,10 @@ export function tower(p: Place, parent: THREE.Object3D, z0 = -3.6, open = -1): v
   // casa das máquinas e passadiço
   p.box('ferro', 0, TOP - 0.1, z0, W + 4, 0.35, D + 3, 0, IRON, parent);
   p.box('ferro', 0, TOP + 4.8, z0, W + 4, 0.35, D + 3, 0, IRON, parent);
+  // por baixo da cobertura: madres, longarinas e beiral com friso
+  for (let k = -5; k <= 5; k++) p.box('ferro', 0, TOP + 4.52, z0 + k * 1.6, W + 3.8, 0.28, 0.12, 0, '#93a097', parent);
+  for (const x of [-4, 0, 4]) p.box('ferro', x, TOP + 4.42, z0, 0.16, 0.3, D + 2.8, 0, '#93a097', parent);
+  for (const s of [-1, 1]) { p.box('ferro', (s * (W + 4)) / 2, TOP + 4.5, z0, 0.1, 0.75, D + 3, 0, '#93a097', parent); p.box('ferro', 0, TOP + 4.5, z0 + (s * (D + 3)) / 2, W + 4, 0.75, 0.1, 0, '#93a097', parent); }
 }
 
 /** caixilho neogótico: dois arcos quebrados e um quadrifólio por cima */
@@ -63,10 +67,13 @@ function tracery(): THREE.Texture | null {
 /** o que resta do vidro: cacos presos ao caixilho */
 function shards(): THREE.Texture | null {
   return drawn(512, 512, (g) => {
-    g.fillStyle = 'rgba(176,204,206,.3)'; g.strokeStyle = 'rgba(226,242,242,.8)'; g.lineWidth = 2.5;
+    g.fillStyle = 'rgba(150,176,178,.2)'; g.strokeStyle = 'rgba(214,236,238,.62)'; g.lineWidth = 1.6;
     const cut = (q: number[]) => { g.beginPath(); for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.closePath(); g.fill(); g.stroke(); };
     cut([20, 500, 20, 300, 70, 372, 92, 430, 128, 452, 160, 500]); cut([240, 500, 246, 390, 214, 440, 190, 500]); cut([500, 210, 500, 500, 428, 500, 446, 420, 402, 372, 464, 316]);
     cut([20, 20, 180, 20, 150, 88, 96, 104, 62, 190, 20, 214]); cut([500, 20, 330, 20, 352, 70, 420, 96, 456, 170, 500, 180]); cut([270, 500, 274, 420, 300, 470, 322, 500]);
+    // lascas miúdas a toda a volta, rachas e pó
+    const R = seeded(12); for (let i = 0; i < 46; i++) { const s = Math.floor(R() * 4), t = 24 + R() * 464, w = 8 + R() * 22, d = 10 + R() * R() * 74, k = (R() - 0.5) * 22, P = (a: number, b: number) => (s === 0 ? [a, 20 + b] : s === 1 ? [a, 500 - b] : s === 2 ? [20 + b, a] : [500 - b, a]); cut([...P(t - w / 2, 0), ...P(t + k, d), ...P(t + w / 2, 0)]); }
+    g.globalCompositeOperation = 'source-atop'; g.lineWidth = 0.8; for (let i = 0; i < 40; i++) { let x = R() * 512, y = R() * 512; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (R() - 0.5) * 60; y += (R() - 0.5) * 60; g.lineTo(x, y); } g.stroke(); } for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(30,34,28,${R() * 0.35})`; g.fillRect(R() * 512, R() * 512, 1 + R() * 3, 1 + R() * 16); }
   });
 }
 /** corrimão de ferro com aros, ao longo das janelas */
@@ -76,6 +83,15 @@ function rail(p: Place, parent: THREE.Object3D, x: number, z0: number, z1: numbe
   for (let i = 0; i < n; i++) p.add(m, new THREE.TorusGeometry(0.082, 0.011, 6, 16).rotateY(Math.PI / 2).translate(x, 1.21, z0 + ((i + 0.5) / n) * l), null, parent);
 }
 
+/** fiada de rebites: calotes baixas, encostadas à face que olha para `n` */
+function rivets(p: Place, parent: THREE.Object3D, a: [number, number, number], b: [number, number, number], step: number, n: 'x' | '-x' | 'z' | '-z' | '-y', r = 0.013): void {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), k = Math.max(1, Math.round(l / step)), m = p.paint('#6b5646', 0.45, 0.3);
+  for (let i = 0; i <= k; i++) {
+    const g = new THREE.SphereGeometry(r, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1), t = i / k;
+    if (n === 'x') g.rotateZ(-Math.PI / 2); else if (n === '-x') g.rotateZ(Math.PI / 2); else if (n === 'z') g.rotateX(Math.PI / 2); else if (n === '-z') g.rotateX(-Math.PI / 2); else g.rotateX(Math.PI);
+    p.add(m, g.translate(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t), null, parent);
+  }
+}
 /** cabina de madeira escura e ferro: painéis, janelas neogóticas partidas, banco corrido e manípulo */
 export function cabin(p: Place, parent: THREE.Object3D, lit = true): THREE.PointLight | null {
   const wood = '#7d6350', dark = '#5b4a3c', W = 3.6, D = 4.4, H = 2.75, LO = 0.98, HI = 2.42;
@@ -84,7 +100,7 @@ export function cabin(p: Place, parent: THREE.Object3D, lit = true): THREE.Point
   // teto em caixotões
   for (let i = -2; i <= 2; i++) p.box('madeira', 0, H - 0.07, i * 0.88, W, 0.08, 0.1, 0, dark, parent);
   for (const x of [-1.2, 0, 1.2]) p.box('madeira', x, H - 0.05, 0, 0.09, 0.06, D, 0, dark, parent);
-  const frame = new THREE.MeshStandardMaterial({ map: tracery(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.55, color: '#a3968a', metalness: 0.25 }), glass = new THREE.MeshStandardMaterial({ map: shards(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.06, metalness: 0.1 });
+  const frame = new THREE.MeshStandardMaterial({ map: tracery(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.55, color: '#a3968a', metalness: 0.25 }), glass = new THREE.MeshStandardMaterial({ map: shards(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.12, metalness: 0, color: '#46565a' });
   const pane = (x: number, z: number, w: number, ry: number) => {
     for (const d of [-0.03, 0, 0.03]) p.add(frame, new THREE.PlaneGeometry(w, HI - LO).translate(0, 0, d).rotateY(ry).translate(x, (HI + LO) / 2, z), null, parent, true, true);
     if (typeof document !== 'undefined') p.add(glass, new THREE.PlaneGeometry(w, HI - LO).rotateY(ry).translate(x, (HI + LO) / 2, z), null, parent, false, true);
@@ -102,6 +118,17 @@ export function cabin(p: Place, parent: THREE.Object3D, lit = true): THREE.Point
     p.box('madeira', x - s * 0.05, LO - 0.05, 0, 0.16, 0.06, D, 0, dark, parent);
     rail(p, parent, x - s * 0.13, -D / 2 + 0.1, D / 2 - 0.1);
   }
+  // ferragens: chapas nos montantes, cantoneira em cima e em baixo, rodapé de ferro batido
+  const iron = '#6f5f50';
+  for (const s of [-1, 1]) {
+    const x = s * (W / 2 - 0.08), f = s > 0 ? '-x' : 'x';
+    for (const z of [-D / 2 + 0.09, -0.75, 0.75, D / 2 - 0.09]) for (const [y, h] of [[0.02, 0.3], [0.86, 0.26], [HI - 0.3, 0.24]]) { p.box('ferro', x, y, z, 0.012, h, 0.12, 0, iron, parent); rivets(p, parent, [x - s * 0.006, y + 0.045, z], [x - s * 0.006, y + h - 0.045, z], 0.08, f); }
+    p.box('ferro', x + s * 0.02, 0, 0, 0.02, 0.11, D - 0.1, 0, iron, parent); p.box('ferro', x - s * 0.015, H - 0.075, 0, 0.09, 0.012, D, 0, iron, parent); p.box('ferro', x + s * 0.02, H - 0.17, 0, 0.012, 0.1, D, 0, iron, parent);
+    rivets(p, parent, [x + s * 0.012, H - 0.12, -D / 2 + 0.1], [x + s * 0.012, H - 0.12, D / 2 - 0.1], 0.15, f); rivets(p, parent, [x + s * 0.01, 0.055, -D / 2 + 0.2], [x + s * 0.01, 0.055, D / 2 - 0.2], 0.22, f, 0.01);
+  }
+  for (let i = -2; i <= 2; i++) { p.box('ferro', 0, H - 0.084, i * 0.88, W - 0.1, 0.012, 0.05, 0, iron, parent); rivets(p, parent, [-W / 2 + 0.2, H - 0.084, i * 0.88], [W / 2 - 0.2, H - 0.084, i * 0.88], 0.3, '-y', 0.01); }
+  // verga de ferro sobre a cancela, com friso
+  p.box('ferro', 0, HI - 0.02, D / 2 - 0.08, W - 0.1, 0.05, 0.05, 0, iron, parent); p.box('ferro', 0, HI + 0.05, D / 2 - 0.05, W - 0.1, 0.16, 0.02, 0, iron, parent); rivets(p, parent, [-W / 2 + 0.15, HI + 0.13, D / 2 - 0.061], [W / 2 - 0.15, HI + 0.13, D / 2 - 0.061], 0.17, '-z');
   p.box('madeira', 0, 0, -D / 2, W, H, 0.09, 0, wood, parent);
   for (const x of [-1.3, 0, 1.3]) p.box('madeira', x, 0.16, -D / 2 + 0.06, 1.05, 0.66, 0.04, 0, dark, parent);
   const mir = new THREE.MeshStandardMaterial({ color: '#8f9a94', roughness: 0.12, metalness: 0.95 });
@@ -109,8 +136,9 @@ export function cabin(p: Place, parent: THREE.Object3D, lit = true): THREE.Point
   // bancos corridos
   for (const x of [-1, 1]) { p.box('madeira', x * (W / 2 - 0.27), 0.42, -0.5, 0.44, 0.07, 3, 0, wood, parent); for (const z of [-1.8, -0.5, 0.8]) p.box('madeira', x * (W / 2 - 0.27), 0, z, 0.3, 0.42, 0.06, 0, dark, parent); }
   // manípulo e chapa
-  p.cyl('latao', 1.42, 0, 1.75, 0.07, 1.0, null, 12, 0.07, parent);
-  p.add('latao', new THREE.CylinderGeometry(0.19, 0.19, 0.07, 20).rotateX(Math.PI / 2).translate(1.42, 1.08, 1.75), null, parent);
+  p.cyl('latao', 1.42, 0, 1.75, 0.055, 1.0, '#a08050', 20, 0.055, parent); p.cyl('latao', 1.42, 0, 1.75, 0.13, 0.05, '#a08050', 24, 0.11, parent); for (const h of [0.3, 0.86]) p.cyl('latao', 1.42, h, 1.75, 0.068, 0.03, '#a08050', 20, 0.068, parent);
+  p.add('latao', new THREE.TorusGeometry(0.19, 0.02, 10, 32).translate(1.42, 1.08, 1.75), '#a08050', parent); p.bar('latao', [1.42, 1.08, 1.68], [1.56, 1.26, 1.62], 0.014, '#a08050', false, parent); p.add(p.paint('#1c1512', 0.35), new THREE.SphereGeometry(0.032, 16, 12).translate(1.57, 1.27, 1.615), null, parent);
+  p.add('latao', new THREE.CylinderGeometry(0.19, 0.19, 0.07, 20).rotateX(Math.PI / 2).translate(1.42, 1.08, 1.75), '#7d633c', parent);
   p.sign('ASCENSOR DE SANTA JUSTA\nLISBOA · 1902\nLOTAÇÃO 25 PESSOAS', 0, 2.52, D / 2 - 0.03, 1.2, 0.3, Math.PI, '#8c6d36', '#241a0c', 0.05).removeFromParent();
   // chão molhado
   const wet = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.1, D - 0.1), new THREE.MeshStandardMaterial({ color: '#0d0f0e', roughness: 0.05, metalness: 0.35, transparent: true, opacity: 0.55, depthWrite: false }));
@@ -139,6 +167,7 @@ export function gate(p: Place, parent: THREE.Object3D, z: number, torn = false):
 
 type Pass = 1 | 2 | 3;
 export class Elevador extends Place {
+  override beam = 0.62;
   spawn = { x: 0.1, z: -0.4, yaw: 0 };
   private readonly cab = new THREE.Group();
   private readonly other = new THREE.Group();
@@ -149,9 +178,12 @@ export class Elevador extends Place {
   private want = 0;
   private flicker = 0;
   private out = false;
+  private dent = 0;
   /** quem subiu antes deste instante larga a grade e cai */
   private shed = -1;
   private surge = 0;
+  /** no plano do salto a mão fica a um palmo da lâmpada: menos luz, para não estourar */
+  private key = 1;
   private dry = false;
   constructor(c: PlaceCtx, readonly pass: Pass) {
     super(c);
@@ -168,6 +200,8 @@ export class Elevador extends Place {
     this.lampLight = this.cab.children.find((o) => (o as THREE.PointLight).isPointLight) as THREE.PointLight;
     this.bulb = this.cab.getObjectByName('lampada') as THREE.Mesh;
     this.grate = gate(this, this.cab, 2.2, true);
+    // a grade cede para dentro a cada puxão
+    this.tick((dt, t) => { this.dent *= Math.exp(-6 * dt); if (!this.grate) return; this.grate.position.z = 2.2 - Math.sin(t * 46) * 0.035 * this.dent; this.grate.rotation.x = Math.sin(t * 39) * 0.02 * this.dent; });
     this.beams();
     this.drips();
     this.sign('ASCENSOR DE SANTA JUSTA\nLISBOA · 1902 · LOTAÇÃO 25', 0, 2.55, 2.13, 1.5, 0.24, Math.PI, '#8c6d36', '#241a0c', 0.08).removeFromParent();
@@ -186,9 +220,9 @@ export class Elevador extends Place {
     this.box('madeira', 0, LANDING + 3, 4.5, 6.4, 0.12, 4.4);
     // cidade às escuras em volta
     const base = -0.2;
-    if (c.data) { const q = new THREE.Group(); q.position.set(0, base - 7.5, -3.6); this.world.add(q); city(this, -206.3, -124, c.soft ? 80 : 130, { parent: q, follow: false, reach: c.soft ? 0 : 40 }); }
+    if (c.data) { const q = new THREE.Group(); q.position.set(0, base - 7.5, -3.6); this.world.add(q); const town = city(this, -206.3, -124, c.soft ? 80 : 130, { skyline: true, parent: q, follow: false, reach: c.soft ? 0 : 40 }); carve(town, [{ min: [-3.7, -60, -3.7], max: [3.7, 90, 3.7] }]); }
     const flash = nightSky(this);
-    rain(this, 2600);
+    rain(this, 3200, [[-1.86, -0.3, -2.25], [1.86, 2.85, 2.2]]);
     this.hemi('#6b8088', '#26221a', 0.75);
     this.lightning([0.7, 0.6, 0.5], 3.4, 7, flash);
     // paredes da cabina e do patamar
@@ -209,8 +243,8 @@ export class Elevador extends Place {
     this.flicker = Math.max(0, this.flicker - dt);
     const on = this.out ? 0 : this.flicker > 0 && Math.sin(t * 47) + Math.sin(t * 29) > 0.1 ? 0.08 : 1;
     this.surge = Math.max(0, this.surge - dt * 0.4);
-    this.lampLight.intensity = (9 + this.surge * 190) * on;
-    (this.bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = (5 + this.surge * 60) * on;
+    this.lampLight.intensity = (9 * this.key + this.surge * 8) * on;
+    (this.bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = (5 + this.surge * 45) * on;
     if (this.pass !== 1) this.dread = 0.25 + this.lift / 60;
   }
   /** vigas em cruz à volta da cabina, encharcadas e com musgo: é por elas que eles trepam */
@@ -229,7 +263,7 @@ export class Elevador extends Place {
   /** pingos que caem do teto e da lâmpada */
   private drips(): void {
     if (typeof document === 'undefined') return;
-    const m = new THREE.MeshBasicMaterial({ color: '#c8d6d2', transparent: true, opacity: 0.5 }), n = 14, mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.05, 0.004), m, n), o = new THREE.Object3D(), d = Array.from({ length: n }, (_, i) => ({ x: i < 4 ? (Math.random() - 0.5) * 0.2 : (Math.random() - 0.5) * 3.2, z: i < 4 ? 0.25 : (Math.random() - 0.5) * 4, y: Math.random() * 2.6, v: 0 }));
+    const m = new THREE.MeshBasicMaterial({ color: '#c8d6d2', transparent: true, opacity: 0.32 }), n = 5, mesh = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0022, 0.016, 3, 6), m, n), o = new THREE.Object3D(), d = Array.from({ length: n }, (_, i) => ({ x: [0.12, 0.05, -1.5, 1.42, 0.8][i], z: [0.95, 1.02, -0.9, 1.7, 2][i], y: Math.random() * 2.6, v: 0 }));
     mesh.frustumCulled = false; this.cab.add(mesh);
     this.tick((dt) => { d.forEach((q, i) => { q.v += dt * 9.8; q.y -= q.v * dt; if (q.y < 0) { q.y = 2.68 + Math.random() * 2; q.v = 0; } o.position.set(q.x, Math.min(2.68, q.y), q.z); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); mesh.instanceMatrix.needsUpdate = true; });
   }
@@ -239,17 +273,22 @@ export class Elevador extends Place {
 
   /** sombra que trepa pela torre, por fora da grade */
   private climber(x: number, z: number, from: number, speed: number): Foe {
+    // os que chegam à grade colam-se a ela; os outros sobem pelas vigas
+    const near = Math.abs(x) < 1.8, stop = near ? 0.05 + Math.abs(Math.sin(x * 9 + from)) * 0.5 : 9, side = x > 0 ? 1 : -1;
+    if (near) z = 2.58;
     const f = this.host.spawn(`trepa${x}${this.time}`, 'runner', x, z, true);
     let y = from, bite = 0; const born = this.time;
+    f.hold = { z: z - 2.22, reach: 0, side };
     f.hp = 40;
     f.script = (m: Foe & { sees?: boolean }, dt) => {
       m.sees = true;
       if (this.shed >= born) { y -= dt * 11; m.y = y; m.hp = Math.min(m.hp, 1); if (y < -45) { m.hp = 0; m.dead = true; } return 0; }
-      const stop = Math.abs(x) < 1.8 ? 0 : 9;
       y = Math.min(stop, y + (speed + (Math.abs(this.want - this.lift) > 0.01 ? -0.3 : 0)) * dt);
-      m.x = x; m.z = z; m.y = y; m.yaw = Math.atan2(-x * 0.2, -z);
-      if (stop === 0 && y >= -0.05) {
-        if ((bite += dt) > 1.7) { bite = 0; this.flicker = 0.5; storyAudio.clank(0.8); this.host.shake(0.3); if (Math.hypot(this.player.x - x, this.player.z - z) < 1.5) this.host.hurt(9); }
+      m.x = x; m.z = z; m.y = y; m.yaw = Math.PI;
+      if (y >= 8.98) { m.hp = 0; m.dead = true; if (m.root) m.root.visible = false; return 0; }
+      if (near && y >= stop - 0.02) {
+        m.hold!.reach = Math.min(1, m.hold!.reach + dt * 1.6);
+        if ((bite += dt) > 1.7) { bite = 0; this.flicker = 0.5; storyAudio.clank(0.8); this.host.shake(0.3); this.dent = 1; this.host.sparks(x, 1.5 + y, 2.2, 14, '#ffcf8a', 2.6); if (Math.hypot(this.player.x - x, this.player.z - z) < 1.5) this.host.hurt(9); }
         return 0.4;
       }
       return 1;
@@ -261,11 +300,13 @@ export class Elevador extends Place {
     const x = side * 2.14, f = this.host.spawn(`janela${side}${z}${this.time}`, 'runner', x, z, true);
     let y = from, bite = 0;
     f.hp = 60;
+    f.hold = { z: 0.34, reach: 0, side: z > this.player.z ? side : -side };
     f.script = (m: Foe & { sees?: boolean }, dt) => {
       m.sees = true;
       y = Math.min(0.12, y + speed * dt);
       m.x = x; m.z = z; m.y = y; m.yaw = -side * Math.PI / 2;
       if (y < 0.12) return 1;
+      m.hold!.reach = Math.min(1, m.hold!.reach + dt * 1.6);
       if ((bite += dt) > 2.4) { bite = 0; storyAudio.glass(0.7); storyAudio.clank(0.5); this.host.shake(0.25); this.host.sparks(side * 1.78, 1.6, z, 10, '#cfe2e2', 2); if (Math.abs(this.player.x - side * 1.8) < 1.9 && Math.abs(this.player.z - z) < 1.3) this.host.hurt(6); }
       return 0.4;
     };
@@ -290,15 +331,21 @@ export class Elevador extends Place {
     storyAudio.motor(true);
     const a = this.wristShot();
     for (let i = 0; i < 6; i++) this.tick(((at: number) => (dt: number) => { if (at > 0 && (at -= dt) <= 0) storyAudio.beat(0.4 - at, i % 2 === 1); })(0.5 + i * 0.5));
-    yield* this.film({ from: a.from, to: [a.from[0] * 0.98, a.from[1] - 0.01, a.from[2]], look: a.look, time: 3.2, fov: 30 });
+    yield* this.film({ from: a.from, to: [a.from[0] * 0.98, a.from[1] - 0.01, a.from[2]], look: a.look, time: 3.2, fov: 27 });
     this.wrist = 0;
     const e = this.host.eye?.();
-    if (e) yield* this.film({ from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 3.6, fov: 30, fovTo: e.fov, arc: [0.25, 0.5] });
+    if (e) yield* this.film({ from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 3.6, fov: 27, fovTo: e.fov, arc: [0.25, 0.5] });
     this.frozen = false;
     // a lâmpada chia sempre que o cabo estremece
     let shiver = 1.2, live = true;
     this.tick((dt) => { if (!live || (shiver -= dt) > 0) return; shiver = this.out ? 5 + Math.random() * 4 : 2.2 + Math.random() * 2; storyAudio.strand(); this.host.shake(0.16); if (!this.out) { this.flicker = 0.7; storyAudio.sizzle(0.5); } });
-    yield 13;
+    // alguém passa pelas vigas, do lado de fora, a caminho do telhado
+    yield 2.4;
+    storyAudio.scrape(); this.climber(2.35, 3.3, -3.4, 3.6);
+    yield 1.5;
+    storyAudio.creak(0.7); storyAudio.clank(0.5); this.host.shake(0.28); this.flicker = 0.8; storyAudio.sizzle(0.7);
+    this.climber(-2.3, 3.4, -3.4, 4.2);
+    yield 2.6;
     // o gerador falha um segundo
     this.want = this.lift; storyAudio.motor(false); storyAudio.clank(1.7); storyAudio.creak(1.3);
     this.host.shake(0.95); this.out = true; this.dread = 0.35;
@@ -317,7 +364,7 @@ export class Elevador extends Place {
     ];
     for (const [i, w] of waves.entries()) {
       let t = 0; const from = this.time;
-      yield () => { t = this.time - from; return left() <= 0 || (standing() === 0 && t > 1.6) || t > 26; };
+      yield () => { t = this.time - from; return left() <= 0 || (standing() === 0 && t > 4.5) || t > 26; };
       if (left() <= 0) break;
       this.dread = 0.45 + i * 0.13;
       storyAudio.scrape(); storyAudio.strand(); this.host.shake(0.3);
@@ -337,13 +384,21 @@ export class Elevador extends Place {
     live = false;
     // rasga a fresta e atira-se para dentro, e nesse instante tudo volta
     let k = 0;
-    last.script = (m, dt) => { k = Math.min(1, k + dt * 2.6); m.x = side * (2.14 - k * 1.15); m.y = 0.12 + Math.sin(k * Math.PI) * 0.5; m.z = z; m.yaw = -side * Math.PI / 2; return 2; };
+    // neste plano só pode haver um: os outros já caíram
+    for (const m of this.host.foes()) if (m !== last) { m.hold = null; m.script = (q) => { q.y = -40; return 2; }; }
+    last.hold = null;
+    last.script = (m, dt) => { k = Math.min(0.95, k + dt * (k < 0.7 ? 1.5 : 0.8)); m.x = side * (2.14 - k * 1.15) + (side * this.player.x > 0.05 ? side * 0.3 : 0); m.y = 0.12 + Math.sin(k * Math.PI) * 0.4; m.z = z; m.lunge = Math.min(1, k * 1.8); m.yaw = -side * Math.PI / 2; return 0; };
     storyAudio.shout(true); storyAudio.glass(1.4);
     yield 0.24;
-    this.out = false; this.flicker = 0; this.surge = 1; this.strike(1); this.bolt();
+    this.out = false; this.flicker = 0; this.key = 0.42; this.surge = 0.12; this.strike(1); this.bolt(); this.host.lantern(false);
+    // contraluz frio pela janela rasgada: a criatura recorta-se, a cara fica na sombra
+    for (const [dx, y, dz, k] of [[2.3, 2.3, 0.7, 24], [2.3, 0.9, -0.8, 14]]) this.lamp(side * dx, y, z + dz, '#cfe2ff', k, 7);
     this.dread = 0;
     storyAudio.hush(3.2, 0.05);
-    yield 0.13;
+    // o último instante, ao lado da cara dele: a criatura no ar, de mãos abertas, a encher o vão
+    const P = this.player, eye: [number, number, number] = [P.x + side * 0.02, 1.54, P.z + 0.38];
+    this.cine = { shots: [{ from: eye, to: [eye[0] - side * 0.1, 1.47, eye[2] + 0.03], look: [side * 1.5, 1.42, z], time: 3, fov: 54, fovTo: 48 }], i: 0, t: 0 };
+    yield 0.36;
     this.cut('calar');
   }
   /** o raio sobre o Carmo, lá em cima */
@@ -376,7 +431,13 @@ export class Elevador extends Place {
       yield* this.lever('Forçar o manípulo');
       this.want = 20;
       this.climber(0.2, 2.75, -9, 1.7);
-      yield 13;
+      // alguém passa pelas vigas, do lado de fora, a caminho do telhado
+    yield 2.4;
+    storyAudio.scrape(); this.climber(2.35, 3.3, -3.4, 3.6);
+    yield 1.5;
+    storyAudio.creak(0.7); storyAudio.clank(0.5); this.host.shake(0.28); this.flicker = 0.8; storyAudio.sizzle(0.7);
+    this.climber(-2.3, 3.4, -3.4, 4.2);
+    yield 2.6;
       this.flicker = 2;
       this.cut('grade');
       return;

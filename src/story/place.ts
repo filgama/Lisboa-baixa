@@ -1,5 +1,6 @@
 /** Um lugar da história: cenário, colisões, água, luz, personagens e guião. Corre também sem ecrã, nos testes. */
 import * as THREE from 'three';
+import { cap, lobe, shelf, veins } from './places/fungo';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mirrorWater } from '../ue5/render/water';
 import { BUMP_GLSL, CAUSTIC_GLSL, clock } from '../ue5/render/shade';
@@ -24,6 +25,8 @@ export interface Foe {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   script?: ((m: any, dt: number) => number) | null;
   root?: THREE.Object3D;
+  /** agarrado a uma grade: distância a ela, quanto um braço entra e qual */
+  hold?: { z: number; reach: number; side: number } | null;
 }
 export interface Host {
   spawn(id: string, a: EnemyArchetype, x: number, z: number, alert: boolean): Foe;
@@ -84,7 +87,6 @@ export class Npc {
   crouch = false; dead = false; torch = false; aim = false;
   weapon: WeaponId = 'pistol';
   bare = true;
-  private phase = 0;
   constructor(readonly rig: SurvivorRig | null, x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; }
   update(dt: number, time: number, ground: (x: number, z: number) => number): void {
     let moving = false;
@@ -95,10 +97,9 @@ export class Npc {
     }
     const r = this.rig;
     if (!r) return;
-    if (moving) this.phase += dt * this.speed * 2.3;
     r.root.position.set(this.x, this.y ?? ground(this.x, this.z), this.z);
     r.root.rotation.y = this.yaw;
-    r.pose({ walkPhase: this.phase, moving, backwards: false, sprinting: this.speed > 3.4 && moving, crouching: this.crouch, aiming: this.aim, weapon: this.weapon, melee: null, meleeT: 0, recoil: 0, reload: 0, pitch: 0, flashlight: this.torch, inspect: this.bare, dead: this.dead, time }, dt);
+    r.pose({ ground: this.y === null ? ground : undefined, moving, sprinting: this.speed > 3.4 && moving, crouching: this.crouch, aiming: this.aim, weapon: this.weapon, melee: null, meleeT: 0, recoil: 0, reload: 0, pitch: 0, flashlight: this.torch, inspect: this.bare, dead: this.dead, time }, dt);
   }
 }
 
@@ -129,6 +130,8 @@ export abstract class Place implements Level {
   cine: { shots: Shot[]; i: number; t: number } | null = null;
   frozen = false;
   barehands = false;
+  /** força mínima do feixe junto a uma parede; as grades da cabina contam como parede mas deixam passar a luz */
+  beam = 0.12;
   mask = false;
   /** ecrã limpo: nem mira, nem objetivo, nem ajudas escritas */
   clean = false;
@@ -170,7 +173,7 @@ export abstract class Place implements Level {
   private sayT = 0;
   private readonly ticks: Array<(dt: number, t: number, v: LevelView) => void> = [];
   private readonly floaters: Floater[] = [];
-  private readonly batches = new Map<string, { mat: THREE.Material; p: number[]; n: number[]; u: number[]; c: number[]; parent: THREE.Object3D; cast: boolean }>();
+  private readonly batches = new Map<string, { mat: THREE.Material; p: number[]; n: number[]; u: number[]; c: number[]; w: number[]; parent: THREE.Object3D; cast: boolean }>();
   private readonly mats = new Map<Surface, THREE.MeshStandardMaterial>();
   protected readonly tideU = { value: new THREE.Vector2(-99, -99) };
   /** nível atual da água e linha que ela já atingiu */
@@ -201,6 +204,8 @@ export abstract class Place implements Level {
 
   /** dentro de casa, num lugar ao ar livre */
   indoors(_x: number, _z: number): boolean { return false; }
+  /** chamado a cada pé que assenta dentro de água */
+  step: ((x: number, z: number, vx: number, vz: number) => void) | null = null;
   /** fecha a construção: junta a geometria e calcula os caminhos */
   finish(): this {
     this.flush();
@@ -216,6 +221,7 @@ export abstract class Place implements Level {
       g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+      if (b.w.length) g.setAttribute('aWall', new THREE.Float32BufferAttribute(b.w, 2));
       const m = new THREE.Mesh(g, b.mat);
       m.castShadow = b.cast && !this.ctx.soft;
       m.receiveShadow = !this.ctx.soft;
@@ -234,13 +240,22 @@ export abstract class Place implements Level {
     m.customProgramCacheKey = () => 'mare';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTide = this.tideU; sh.uniforms.uAgua = clock;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTide=(modelMatrix*vec4(position,1.)).xyz;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aWall;varying vec2 vWall;varying vec3 vTide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall=10.-aWall;vTide=(modelMatrix*vec4(position,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vTide;uniform vec2 uTide;uniform float uAgua;float slime;${CAUSTIC_GLSL}${BUMP_GLSL}float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}`)
+        .replace('#include <common>', `#include <common>\nvarying vec2 vWall;varying vec3 vTide;uniform vec2 uTide;uniform float uAgua;float slime;${CAUSTIC_GLSL}${BUMP_GLSL}float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float tq=tn(vec2(vTide.x+vTide.z,vTide.x-vTide.z)*2.3)*.5+tn(vec2(vTide.x+vTide.z,vTide.y*2.)*7.)*.5;
+          // uso: tons largos que quebram a repetição, salpicos junto ao chão, humidade no teto e escorridos
+          float al=vTide.x+vTide.z*1.13,wide=tn(vec2(al,vTide.y*1.2+vTide.x*.4)*.43)*.62+tn(vec2(al*1.7,vTide.y*2.+vTide.x)*.9)*.38;
+          diffuseColor.rgb*=.74+.46*wide;
+          if(vWall.x<9.5){
+            float fray=tn(vec2(al*3.1,vTide.y*2.7)),run=tn(vec2(al*7.3,vTide.y*.33))*tn(vec2(al*2.1,3.7));
+            float low=smoothstep(1.05,.0,vWall.x+(fray-.5)*.9),top=smoothstep(.95,.0,vWall.y+(fray-.5)*.8);
+            diffuseColor.rgb*=mix(vec3(1.),vec3(.36,.34,.28),low*.8)*mix(vec3(1.),vec3(.42,.42,.38),top*.7)*(1.-.5*smoothstep(.3,.62,run)*smoothstep(3.4,.3,vWall.y));
+            diffuseColor.rgb*=1.-.55*smoothstep(.12,.0,vWall.x);
+          }
           float over=vTide.y-uTide.x-(tq-.5)*.16;slime=smoothstep(.02,-.22,over);
-          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.42,.26)+vec3(.004,.008,.002),slime*(.7+.3*tq));
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*mix(vec3(.46,.46,.36),vec3(.2,.3,.1),smoothstep(.35,.75,wide*.6+tq*.4))+vec3(.003,.006,.002),slime*(.7+.3*tq));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.49,.38),smoothstep(.05,.0,abs(over-.015))*smoothstep(.35,.75,tq)*.55*step(-50.,uTide.x));`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.28),slime);')
         // luz que a água refrata no fundo e devolve às paredes e aos tetos
@@ -257,11 +272,11 @@ export abstract class Place implements Level {
     return m;
   }
   /** junta uma geometria já colocada; as coordenadas da textura são em metros */
-  add(s: Surface | THREE.Material, g: THREE.BufferGeometry, tint: string | null = null, parent: THREE.Object3D = this.world, cast = true, keepUv = false): void {
+  add(s: Surface | THREE.Material, g: THREE.BufferGeometry, tint: string | null = null, parent: THREE.Object3D = this.world, cast = true, keepUv = false, wall: [number, number] | null = null): void {
     const named = typeof s === 'string', mat = named ? this.mat(s) : s, key = `${named ? s : mat.uuid}|${parent.uuid}|${cast}`;
     let b = this.batches.get(key);
-    if (!b) this.batches.set(key, (b = { mat, p: [], n: [], u: [], c: [], parent, cast }));
-    const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal, uv = q.attributes.uv, m = named ? surfaceDef(s).m || 1 : 1, c = tint ? new THREE.Color(tint) : WHITE, e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), f = new THREE.Vector3();
+    if (!b) this.batches.set(key, (b = { mat, p: [], n: [], u: [], c: [], w: [], parent, cast }));
+    const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal, uv = q.attributes.uv, own = q.attributes.color, m = named ? surfaceDef(s).m || 1 : 1, c = tint ? new THREE.Color(tint) : WHITE, e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), f = new THREE.Vector3();
     for (let i = 0; i < p.count; i += 3) {
       f.crossVectors(e1.set(p.getX(i + 1) - p.getX(i), p.getY(i + 1) - p.getY(i), p.getZ(i + 1) - p.getZ(i)), e2.set(p.getX(i + 2) - p.getX(i), p.getY(i + 2) - p.getY(i), p.getZ(i + 2) - p.getZ(i))).normalize();
       const ax = Math.abs(f.x), ay = Math.abs(f.y), az = Math.abs(f.z);
@@ -274,13 +289,14 @@ export abstract class Place implements Level {
         if (keepUv && uv) b.u.push(uv.getX(k), uv.getY(k));
         else if (ay > 0.75 && ay >= ax && ay >= az) b.u.push(x / m, z / m);
         else b.u.push((x * tx + z * tz) / m, y / m);
-        b.c.push(c.r, c.g, c.b);
+        if (own) b.c.push(c.r * own.getX(k), c.g * own.getY(k), c.b * own.getZ(k)); else b.c.push(c.r, c.g, c.b);
+        if (named) { if (wall) b.w.push(10 - (y - wall[0]), 10 - (wall[1] - y)); else b.w.push(0, 0); }
       }
     }
   }
   /** caixa; `y` é a base */
-  box(s: Surface | THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, tint: string | null = null, parent?: THREE.Object3D): void {
-    this.add(s, new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z), tint, parent);
+  box(s: Surface | THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, tint: string | null = null, parent?: THREE.Object3D, wall: [number, number] | null = null): void {
+    this.add(s, new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z), tint, parent, true, false, wall);
   }
   cyl(s: Surface | THREE.Material, x: number, y: number, z: number, r: number, h: number, tint: string | null = null, n = 14, r1 = r, parent?: THREE.Object3D): void {
     this.add(s, new THREE.CylinderGeometry(r1, r, h, n, 1).translate(x, y + h / 2, z), tint, parent);
@@ -301,9 +317,11 @@ export abstract class Place implements Level {
     const l = Math.hypot(x2 - x1, z2 - z1), dx = (x2 - x1) / l, dz = (z2 - z1) / l, ry = Math.atan2(-dz, dx);
     const piece = (a: number, b: number, y0: number, y1: number) => {
       if (b - a < 0.01 || y1 - y0 < 0.01) return;
-      const m = (a + b) / 2, lo = dado ? Math.min(y1, y + dado[1]) : y0;
-      if (dado && lo > y0) this.box(dado[0], x1 + dx * m, y0, z1 + dz * m, b - a, lo - y0, t + 0.03, ry);
-      if (y1 > lo) this.box(s, x1 + dx * m, lo, z1 + dz * m, b - a, y1 - lo, t, ry, tint);
+      const m = (a + b) / 2, lo = dado ? Math.max(y0, Math.min(y1, y + dado[1])) : y0;
+      if (dado && lo > y0) this.box(dado[0], x1 + dx * m, y0, z1 + dz * m, b - a, lo - y0, t + 0.03, ry, null, undefined, [y, y + h]);
+      // rodapé e régua a rematar o azulejo
+      if (dado && lo > y0 && lo - y > dado[1] - 0.01) { const X = x1 + dx * m, Z = z1 + dz * m; if (y0 - y < 0.01) this.box('madeira', X, y, Z, b - a, 0.13, t + 0.075, ry, '#4b3a28'); this.box('madeira', X, lo - 0.02, Z, b - a, 0.055, t + 0.09, ry, '#5f4b34'); }
+      if (y1 > lo) this.box(s, x1 + dx * m, lo, z1 + dz * m, b - a, y1 - lo, t, ry, tint, undefined, [y, y + h]);
     };
     let at = 0;
     for (const [a, w, gh, gy = 0] of [...gaps].sort((p, q) => p[0] - q[0])) {
@@ -324,7 +342,10 @@ export abstract class Place implements Level {
   }
   /** abóbada de berço ao longo de z (ou de x, com `ry`) */
   vault(s: Surface, x: number, y: number, z: number, r: number, len: number, ry = 0, tint: string | null = null, squash = 1): void {
-    this.add(s, new THREE.CylinderGeometry(r, r, len, 22, Math.max(1, Math.round(len / 3)), true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).rotateZ(Math.PI).scale(1, -squash, 1).rotateY(ry).translate(x, y, z), tint);
+    const g = new THREE.CylinderGeometry(r, r, len, 26, Math.max(1, Math.round(len / 3)), true, -Math.PI / 2, Math.PI), uv = g.attributes.uv, m = surfaceDef(s).m || 1, arc = Math.PI * r * (1 + squash) / 2;
+    // as fiadas seguem o comprimento e sobem com o arco, a partir do nascimento
+    for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), a = Math.min(u, 1 - u); uv.setXY(i, (uv.getY(i) * len) / m, (y + (u < 0.5 ? a : 1 - a) * arc) / m); }
+    this.add(s, g.rotateX(-Math.PI / 2).rotateZ(Math.PI).scale(1, -squash, 1).rotateY(ry).translate(x, y, z), tint, this.world, true, true);
   }
   /** arco de pedra num plano: vão `w`, arranque a `y0`, espessura `d` */
   arch(s: Surface, x: number, y: number, z: number, w: number, y0: number, h: number, outer: number, d: number, ry = 0, pointed = false, tint: string | null = null): void {
@@ -340,6 +361,25 @@ export abstract class Place implements Level {
   }
   glow(colour: string, k = 1): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: k, roughness: 0.4 }); }
   paint(colour: string, rough = 0.7, metal = 0): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, roughness: rough, metalness: metal, side: THREE.DoubleSide }); }
+  /** halo de uma luz na chuva: um clarão que encara a câmara */
+  glare(x: number, y: number, z: number, colour: string, size: number, opacity = 0.6, parent: THREE.Object3D = this.world): THREE.Sprite | null {
+    const t = glareMap(); if (!t) return null;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: colour, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.position.set(x, y, z); s.scale.setScalar(size); parent.add(s);
+    return s;
+  }
+  /** feixe visível no ar molhado, de `a` para `b` */
+  shaft(a: V3, b: V3, r0: number, r1: number, colour: string, opacity = 0.1): THREE.Mesh | null {
+    if (typeof document === 'undefined') return null;
+    const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), l = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, l, 40, 12, true).translate(0, l / 2, 0), new THREE.ShaderMaterial({
+      uniforms: { c: { value: new THREE.Color(colour) }, o: { value: opacity }, t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying float k;varying vec3 n,v,w;void main(){k=uv.y;vec4 q=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-q.xyz;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*q;}',
+      fragmentShader: 'uniform vec3 c;uniform float o,t;varying float k;varying vec3 n,v,w;void main(){float e=abs(dot(normalize(n),normalize(v)));float m=.8+.2*sin(w.x*.9+t*.5+sin(w.y*1.3-t*.8)*1.4)*sin(w.z*.7-t*.3);gl_FragColor=vec4(c*o*pow(e,1.8)*pow(1.-k,1.5)*smoothstep(0.,.03,k)*m,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    }));
+    m.position.copy(A); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.renderOrder = 20; this.world.add(m);
+    this.tick((_, t) => { (m.material as THREE.ShaderMaterial).uniforms.t.value = t; });
+    return m;
+  }
   lamp(x: number, y: number, z: number, colour: string, power: number, dist = 12, parent: THREE.Object3D = this.world): THREE.PointLight { const p = new THREE.PointLight(colour, power, dist, 1.7); p.position.set(x, y, z); parent.add(p); return p; }
   hemi(top: string, low: string, k: number): THREE.HemisphereLight { const h = new THREE.HemisphereLight(top, low, k * 2.1); this.root.add(h); return h; }
   mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = this.world): THREE.Mesh { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !this.ctx.soft; parent.add(o); return o; }
@@ -379,7 +419,7 @@ export abstract class Place implements Level {
   tape(a: V3, b: V3): void {
     const n = 12, l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.PlaneGeometry(1, 0.075, n, 1), p = g.attributes.position, uv = g.attributes.uv, sag = l * 0.05, seed = a[0] * 3 + a[2];
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * l * 0.9);
-    const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tapeMap(), roughness: 0.55, side: THREE.DoubleSide }));
+    const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tapeMap(), color: '#a8a8a8', roughness: 0.95, side: THREE.DoubleSide }));
     o.frustumCulled = false;
     const set = (t: number) => { for (let i = 0; i < p.count; i++) { const k = (i % (n + 1)) / n, w = Math.sin(k * Math.PI); p.setXYZ(i, a[0] + (b[0] - a[0]) * k + Math.sin(t * 2.1 + k * 9 + seed) * 0.05 * w, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k) + (i > n ? -0.0375 : 0.0375), a[2] + (b[2] - a[2]) * k + Math.cos(t * 1.7 + k * 7 + seed) * 0.05 * w); } p.needsUpdate = true; };
     set(0);
@@ -388,10 +428,23 @@ export abstract class Place implements Level {
     this.tick((_, t) => set(t));
   }
   /** fungo que cresce sobre superfícies: cachos e fios */
-  growth(x: number, y: number, z: number, r: number, n = 18, seed = 1): void {
-    const R = seeded(Math.round(seed * 97 + x * 13 + z * 7));
-    for (let i = 0; i < n; i++) { const a = R() * 6.283, e = R() * 1.57, q = r * (0.3 + R() * 0.7), s = r * (0.1 + R() * 0.24), g = R() < 0.4 ? new THREE.CylinderGeometry(s, s * 0.35, s * 0.3, 9) : new THREE.IcosahedronGeometry(s, 1); this.add('fungo', g.rotateX(R() * 2 - 1).rotateZ(R() * 2 - 1).translate(x + Math.cos(a) * Math.cos(e) * q, y + Math.sin(e) * q * 0.8, z + Math.sin(a) * Math.cos(e) * q), R() < 0.3 ? '#ffb25e' : R() < 0.5 ? '#9a6a48' : null); }
-    for (let i = 0; i < n / 2; i++) { const a = R() * 6.283, l = r * (0.8 + R()); this.bar('fungo', [x, y + 0.05, z], [x + Math.cos(a) * l, y + R() * 0.12, z + Math.sin(a) * l], 0.018 + R() * 0.02, '#8a5a34'); }
+  growth(x: number, y: number, z: number, r: number, n = 18, seed = 1, wall: [number, number] | null = null): void {
+    const M = new THREE.Matrix4().makeTranslation(x, y, z);
+    // numa parede o cacho cresce deitado: o `cima` local passa a ser a normal
+    if (wall) M.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(wall[0], 0, wall[1]))));
+    const put = (g: THREE.BufferGeometry, t: string | null = null) => this.add('fungo', g.applyMatrix4(M), t);
+    const R = seeded(Math.round(seed * 97 + x * 13 + z * 7)), big = Math.max(1, Math.round(n / 7));
+    if (wall) {
+      // políporos em andares: cada leque sai na horizontal, os maiores em baixo
+      const yaw = Math.atan2(wall[0], wall[1]), N = Math.round(n * 1.1);
+      for (let i = 0; i < N; i++) { const h = (i + R() * 0.8) / N, w = r * 0.75 * Math.sin(Math.min(1, h * 1.15 + 0.12) * Math.PI) + r * 0.1, o = (R() * 2 - 1) * w, s = r * (0.2 + R() * 0.26) * (1.15 - h * 0.55); this.add('fungo', shelf(R, s).rotateX((R() - 0.4) * 0.22).rotateZ((R() - 0.5) * 0.3).rotateY(yaw).translate(x - wall[0] * 0.02 + wall[1] * o, y - r * 0.75 + h * r * 1.5, z - wall[1] * 0.02 - wall[0] * o)); }
+      for (let i = 0; i < n / 2; i++) { const a = R() * 6.283, q = r * (0.6 + R() * 0.5); put(cap(R, r * (0.05 + R() * 0.06)).translate(Math.cos(a) * q, -0.01, Math.sin(a) * q)); }
+    } else {
+    for (let i = 0; i < big; i++) { const a = (i / big) * 6.283 + R(), q = r * 0.38 * R(), s = r * (0.26 + R() * 0.2); put(lobe(R, s, 3).translate(Math.cos(a) * q, s * 0.35, Math.sin(a) * q)); }
+    for (let i = 0; i < n * 0.6; i++) { const a = R() * 6.283, h = R(), q = r * (0.42 - h * 0.18), s = r * (0.22 + R() * 0.28) * (1 - h * 0.4); put(shelf(R, s).rotateX((R() - 0.5) * 0.3).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * q, h * r * 0.62, Math.sin(a) * q)); }
+    for (let i = 0; i < n * 0.7; i++) { const a = R() * 6.283, q = r * (0.55 + R() * 0.55); put(cap(R, r * (0.06 + R() * 0.1)).translate(Math.cos(a) * q, -0.01, Math.sin(a) * q)); }
+    }
+    if (r >= 0.5) for (const g of veins(R, 5, r * 1.9, 0.012 + r * 0.02, (u, v) => new THREE.Vector3(u, 0.012 + 0.008 * Math.sin(u * 9 + v * 7), v))) put(g, '#b98a5c');
   }
   /** raiz que segue uma linha */
   root3(pts: V3[], r: number): void { const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))); this.add('fungo', new THREE.TubeGeometry(c, pts.length * 5, r, 6), '#9b6a3e'); }
@@ -481,8 +534,8 @@ export abstract class Place implements Level {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d') as CanvasRenderingContext2D, q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     q.addColorStop(0, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
-    const map = new THREE.CanvasTexture(c), puffs = Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: '#8d9290', transparent: true, depthWrite: false, opacity: 0 })); this.root.add(s); return { s, t: i / n, x: 0 }; });
-    this.tick((dt) => { const o = at(); for (const p of puffs) { p.t += dt / 1.9; if (p.t >= 1) { p.t %= 1; p.x = Math.random() - 0.5; if (o) p.s.position.copy(o); } p.s.visible = !!o; p.s.position.y += dt * 0.34; p.s.position.x += dt * p.x * 0.12; p.s.scale.setScalar(0.04 + p.t * 0.24); (p.s.material as THREE.SpriteMaterial).opacity = 0.34 * Math.sin(p.t * Math.PI); } });
+    const map = new THREE.CanvasTexture(c), puffs = Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: '#4c5254', transparent: true, depthWrite: false, opacity: 0 })); this.root.add(s); return { s, t: i / n, x: 0 }; });
+    this.tick((dt) => { const o = at(); for (const p of puffs) { p.t += dt / 1.9; if (p.t >= 1) { p.t %= 1; p.x = Math.random() - 0.5; if (o) p.s.position.copy(o); } p.s.visible = !!o; p.s.position.y += dt * 0.34; p.s.position.x += dt * p.x * 0.12; p.s.scale.setScalar(0.04 + p.t * 0.24); (p.s.material as THREE.SpriteMaterial).opacity = 0.24 * Math.sin(p.t * Math.PI); } });
   }
   skip(): void { this.hurry = true; if (this.cine && this.cine.t > 0.6) this.cine = null; }
   /** olha para o relógio sem tirar o jogador do sítio */
@@ -492,7 +545,7 @@ export abstract class Place implements Level {
     this.wrist = 1; this.frozen = true;
     yield 0.5;
     const a = this.wristShot();
-    yield* this.film({ from: e.from, to: a.from, look: e.look, lookTo: a.look, time: 0.8, fov: e.fov, fovTo: 30, arc: [0.25, 0.5] }, { ...a, time, fov: 30 }, { from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 0.9, fov: 30, fovTo: e.fov, arc: [0.25, 0.5] });
+    yield* this.film({ from: e.from, to: a.from, look: e.look, lookTo: a.look, time: 0.8, fov: e.fov, fovTo: 27, arc: [0.25, 0.5] }, { ...a, time, fov: 27 }, { from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 0.9, fov: 27, fovTo: e.fov, arc: [0.25, 0.5] });
     this.wrist = 0; this.frozen = false;
   }
   /** plano fechado do punho esquerdo, de frente para o mostrador */
@@ -501,7 +554,8 @@ export abstract class Place implements Level {
     if (!w) return { from: [p.x, p.y + 1.6, p.z], look: [p.x, p.y + 1.3, p.z + 0.3] };
     w.updateWorldMatrix(true, false);
     const c = new THREE.Vector3().setFromMatrixPosition(w.matrixWorld), n = new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 2), h = new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 1);
-    c.addScaledVector(h, -0.035);
+    // chega o quadro à mão: a manga entra pela esquerda, o casaco fica de fora
+    c.addScaledVector(h, -0.03).addScaledVector(new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 0), 0.026);
     const f = c.clone().addScaledVector(n, 0.3).add(new THREE.Vector3(0, 0.05, 0));
     return { from: [f.x, f.y, f.z], look: [c.x, c.y, c.z] };
   }
@@ -630,8 +684,8 @@ export function chalkTexture(k: Mark): THREE.Texture | null {
     g.lineCap = 'round';
     // três passagens de giz, desencontradas
     for (let p = 0; p < 3; p++) {
-      g.strokeStyle = `rgba(240,238,226,${0.5 - p * 0.1})`; g.lineWidth = 15 - p * 4;
-      const j = () => (R() - 0.5) * 7;
+      g.strokeStyle = `rgba(248,246,236,${0.85 - p * 0.15})`; g.lineWidth = 17 - p * 5;
+      const j = () => (R() - 0.5) * 15;
       g.beginPath();
       if (k === 'circulo') g.arc(128 + j(), 128 + j(), 84 + j(), 0.2, 6.6);
       else if (k === 'onda') for (const y of [92, 140, 188]) { g.moveTo(30, y + j()); g.bezierCurveTo(70, y - 46, 100, y + 46, 132, y + j()); g.bezierCurveTo(164, y - 46, 194, y + 46, 228, y + j()); }
@@ -639,11 +693,22 @@ export function chalkTexture(k: Mark): THREE.Texture | null {
       else { g.moveTo(34, 128 + j()); g.lineTo(108, 128 + j()); g.moveTo(140, 110 + j()); g.lineTo(152, 146 + j()); g.moveTo(166, 128 + j()); g.lineTo(222, 128 + j()); g.moveTo(182, 84 + j()); g.lineTo(222, 128); g.lineTo(182, 172 + j()); }
       g.stroke();
     }
+    // a chuva já o fez escorrer
+    const im = g.getImageData(0, 0, 256, 256).data;
+    for (let i = 0; i < 46; i++) { const x = 20 + R() * 216, y = 40 + R() * 170; if (im[(Math.round(y) * 256 + Math.round(x)) * 4 + 3] < 90) continue; const l = 14 + R() * R() * 90, q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, 'rgba(240,238,228,.5)'); q.addColorStop(1, 'rgba(240,238,228,0)'); g.strokeStyle = q; g.lineWidth = 1.5 + R() * 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (R() - 0.5) * 5, y + l / 2, x + (R() - 0.5) * 4, y + l); g.stroke(); }
     g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.8})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 2); }
+    // o giz só pega no grão da pedra
+    for (let i = 0; i < 5200; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.75})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 2.4); }
+    for (let i = 0; i < 16; i++) { g.strokeStyle = `rgba(0,0,0,${0.2 + R() * 0.4})`; g.lineWidth = 1 + R() * 2.5; g.beginPath(); const y = R() * 256; g.moveTo(0, y); g.lineTo(256, y + (R() - 0.5) * 60); g.stroke(); }
   });
   chalks.set(k, t);
   return t;
+}
+let glow1: THREE.Texture | null = null;
+function glareMap(): THREE.Texture | null {
+  return (glow1 ??= drawn(256, 256, (g) => {
+    for (const [r, a] of [[128, 0.16], [70, 0.22], [26, 0.6], [9, 1]]) { const q = g.createRadialGradient(128, 128, 0, 128, 128, r); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(0.4, `rgba(255,255,255,${a * 0.28})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); }
+  }));
 }
 let dial: THREE.Texture | null = null;
 export function dialTexture(): THREE.Texture | null {

@@ -19,8 +19,10 @@ export const CREDITS: Credit[] = [
   cc('Relógio de pulso', 'Old Wrist Watch DH', 'TwilightFox', '438651fc63e84a8aaf5f58202a79c157'),
   cc('Cogumelos nas colunas', 'Shelf Mushroom', 'Xuuya', '7da70e1dfdab4d69b505e3983bdc624e'),
   { use: 'Lâmpada da cabina, candeeiros, ramos e boia', title: 'Industrial Wall Lamp, Street Lamp 01, Dry Branches Medium 01, Lifebuoy', author: 'Poly Haven', url: 'https://polyhaven.com/models', licence: 'CC0' },
+  { use: 'Monumento a D. José I: cavalos e elefante', title: 'Horse Statue 01, Carved Wooden Elephant', author: 'Poly Haven', url: 'https://polyhaven.com/models', licence: 'CC0' },
   { use: 'Tomás: cara, mãos, botas e mochila', title: 'Hiker (malha de origem gerada por IA, segundo a página)', author: 'Grab3D', url: 'https://grab3d.com/models/characters/hiker/', licence: 'CC0' },
   { use: 'Tomás: cabelo, blusão e calças', title: 'Casual Man (malha de origem gerada por IA, segundo a página)', author: 'Grab3D', url: 'https://grab3d.com/models/characters/man/', licence: 'CC0' },
   { use: 'Inês e roupa dos infetados', title: 'Microsoft Rocketbox Avatar Library', author: 'Microsoft', url: 'https://github.com/microsoft/Microsoft-Rocketbox', licence: 'MIT' },
+  { use: 'Formas de mexilhões, cracas, sargaço e raízes, reescritas a partir do código', title: 'TreeGen', author: 'SamG-Coder e colaboradores, © 2026', url: 'https://github.com/SamG-Coder/treegen-native', licence: 'MIT' },
 ];
 export const CHANGES = 'Todos os modelos foram alterados: pose, cores, texturas, menos polígonos e peças novas por cima.';

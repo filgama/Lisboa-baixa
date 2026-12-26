@@ -1,9 +1,11 @@
 /** Telhados da Baixa: águas de telha, paredes corta-fogo e tábuas entre prédios, com a rua lá em baixo. */
 import * as THREE from 'three';
+import { braziers } from './lume';
 import { nightSky, rain } from '../city';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { crate } from './props';
+import { coping, lantern, linen, papers, pipe, sash } from './vestir';
 
 const STREET = -16, ROOF = '#b3aaa0';
 /** plataformas: x, z, largura, fundo, altura; percorrem-se de sul para norte */
@@ -15,22 +17,23 @@ export class Telhados extends Place {
   constructor(c: PlaceCtx) {
     super(c);
     this.startWeapons = ['pistol', 'axe', 'shotgun'];
-    this.fog = ['#1a2523', 0.013];
+    this.fog = ['#22302d', 0.012];
     this.far = 600;
     this.ambient = 0.35;
     this.view = { arm: 2.3, height: 1.68, shoulder: 0.6, fov: 60, ceiling: 9 };
     for (const [i, [x, z, w, d, y]] of ROOFS.entries()) {
       // caleira de lajes a meio, águas de telha dos dois lados
       this.box('fachada', x, STREET, z, w, y - STREET - 0.25, d, 0, ['#c9b27a', '#b8c0a8', '#c8a084'][i]);
-      this.box('lioz', x, y - 0.25, z, w + 0.5, 0.25, d + 0.4);
+      this.box('betao', x, y - 0.25, z, w + 0.5, 0.25, d + 0.4, 0, '#8a8478');
+      this.roofKit(x, y, z, w, d, i);
       for (const s of [-1, 1]) {
         const g = new THREE.PlaneGeometry(3.7, d, 1, 1).rotateX(-Math.PI / 2).rotateZ(-s * 0.36).translate(x + s * (w / 2 - 1.55), y + 0.64, z); this.add('telha', g, ROOF);
         this.seg(x + s * (w / 2 - 3.2), z - d / 2, x + s * (w / 2 - 3.2), z + d / 2);
       }
       // mansarda e chaminés
       const s = i % 2 ? 1 : -1, mx = x + s * (w / 2 - 1.8);
-      this.box('estuque', mx, y, z + 2, 1.9, 2.1, 1.8, 0, '#d8ccb0'); this.box('telha', mx, y + 2.1, z + 2, 2.3, 0.14, 2.2, 0, ROOF); this.box(this.paint('#0d1416', 0.15), mx - s * 0.96, y + 0.75, z + 2, 0.03, 1, 0.9);
-      for (const k of [-3.6, -4.6]) { this.box('estuque', mx, y + 0.4, z + k, 0.6, 2.3, 0.5, 0, '#c9bda0'); this.cyl('tijolo', mx, y + 2.7, z + k, 0.13, 0.35, null, 10); }
+      this.box('estuque', mx, y, z + 2, 1.9, 2.1, 1.8, 0, '#b3a88e', undefined, [y, y + 2.1]); this.box('telha', mx, y + 2.1, z + 2, 2.3, 0.14, 2.2, 0, ROOF); sash(this, mx - s * 0.955, y + 0.55, z + 2, -s * Math.PI / 2, 0.85, 1.15, { board: i === 1 ? 2 : 0 });
+      for (const k of [-3.6, -4.6]) { this.box('estuque', mx, y + 0.4, z + k, 0.6, 2.3, 0.5, 0, '#a89d84', undefined, [y, y + 2.7]); this.box('lioz', mx, y + 2.62, z + k, 0.72, 0.09, 0.62, 0, '#8d8776'); this.cyl('tijolo', mx, y + 2.7, z + k, 0.13, 0.35, null, 10); }
       // antena e depósito
       this.bar('ferro', [x - s * (w / 2 - 1.6), y + 0.6, z - 3], [x - s * (w / 2 - 1.6), y + 4.2, z - 3], 0.025, '#aab0ac'); for (let k = 0; k < 6; k++) this.bar('ferro', [x - s * (w / 2 - 1.6) - 0.7 + k * 0.08, y + 4 - k * 0.12, z - 3], [x - s * (w / 2 - 1.6) + 0.7 - k * 0.08, y + 4 - k * 0.12, z - 3], 0.012, '#aab0ac');
     }
@@ -40,24 +43,57 @@ export class Telhados extends Place {
     for (const [x, a, b] of PLANKS) { for (const k of [-0.36, 0, 0.36]) this.box('madeira', x + k, this.plank(x, (a + b) / 2) - 0.06, (a + b) / 2, 0.33, 0.06, Math.abs(b - a) + 1, 0, '#b08a5c'); for (const s of [-1, 1]) { this.seg(x + s * 0.62, a, x + s * 0.62, b); this.seg(x + s * 0.62, a, x + s * 5.5, a); this.seg(x + s * 0.62, b, x + s * 5.5, b); } }
     this.seg(-7, 6.4, 7, 6.4); this.seg(-7, -39.4, 7, -39.4);
     // estendal, pombal, painéis partidos
-    this.bar('ferro', [-1.8, 2.1, -1], [1.8, 2.1, -1], 0.008, '#d8d4c4');
-    for (let i = 0; i < 4; i++) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.85), new THREE.MeshStandardMaterial({ color: ['#c9c4b0', '#7f9298', '#a87a5c', '#d8d2be'][i], side: THREE.DoubleSide, roughness: 0.95 })); o.position.set(-1.25 + i * 0.82, 1.65, -1); this.world.add(o); this.tick((_, t) => { o.rotation.x = Math.sin(t * 2.3 + i) * 0.3; }); }
+    linen(this, [-4.4, 2.35, -4.6], [2.9, 2.2, -5.2], [[0.1, 1.05, 1.35, '#8f8d80'], [0.29, 0.62, 0.8, '#566c74'], [0.45, 1.25, 1.5, '#a39d8a'], [0.68, 0.5, 0.95, '#6d3f31'], [0.86, 0.9, 1.2, '#7d7f74']]);
+    for (const [x, z] of [[-4.4, -4.6], [2.9, -5.2]]) this.bar('ferro', [x, 0, z], [x, 2.5, z], 0.03, '#7c807a');
     this.gate('roupa', null);
     this.solid('madeira', 1.4, 0.7, -14.4, 1, 1.3, 0.9, 0, '#8f9a88'); this.box('telha', 1.4, 2, -14.4, 1.3, 0.1, 1.2);
     for (const k of [0, 1]) { const g = new THREE.BoxGeometry(1.5, 0.05, 1).rotateX(-0.5).translate(-4.4, 1.9, -14 - k * 1.3); this.add(this.paint('#121c30', 0.12, 0.4), g); }
+    // lume de quem subiu para fugir à água: abrigo de lona, caldeiro, garrafões, cadeira
+    braziers(this, [[1.2, 0, -5.9], [3.3, 0.7, -19.2], [-3.4, 0, -36.6]], 40, 15);
+    { const tarp = new THREE.PlaneGeometry(3, 2.6, 18, 14), q = tarp.attributes.position; for (let i = 0; i < q.count; i++) { const a = q.getX(i) / 1.5, b = q.getY(i) / 1.3; q.setZ(i, -0.22 * (1 - a * a) * (1 - b * b) + Math.sin(a * 7 + b * 3) * 0.02 + Math.sin(b * 9) * 0.015); } tarp.computeVertexNormals();
+      const m = this.paint('#3c5a78', 0.55); this.add(m, tarp.rotateX(-Math.PI / 2).rotateZ(-0.32).translate(-4.9, 2.5, -19.8)); for (const [x, z] of [[-6.3, -21], [-6.3, -18.6], [-3.5, -21], [-3.5, -18.6]]) this.bar('madeira', [x, 0.7, z], [x, x < -5 ? 2.98 : 2.02, z], 0.035, '#7d6648');
+      this.box('pano', -5, 0.7, -20, 1.9, 0.12, 0.8, 0.1, '#6d7466'); this.box('pano', -5.6, 0.82, -20, 0.5, 0.1, 0.6, 0.2, '#8d8a78'); for (const [x, z] of [[-3.9, -20.6], [-3.75, -20.3], [-4.05, -20.25]]) { this.cyl(this.paint('#7fa3ab', 0.15), x, 0.7, z, 0.1, 0.3, null, 18); this.cyl(this.paint('#29508a', 0.4), x, 1, z, 0.035, 0.05, null, 12); } this.block(-5, -19.8, 2.6, 2.2); }
+    // vasos secos, antenas parabólicas, escada tombada
+    for (const [x, y, z, r] of [[-3.1, 0, 5.4, 0.17], [-2.7, 0, 5.6, 0.12], [2.2, 0, -5.9, 0.15], [4.7, 0.7, -22.9, 0.16], [2.6, 0, -28, 0.14]]) { this.add('tijolo', new THREE.CylinderGeometry(r, r * 0.7, r * 1.7, 20).translate(x, y + r * 0.85, z), '#b5714a'); this.add('tijolo', new THREE.TorusGeometry(r, 0.018, 6, 20).rotateX(Math.PI / 2).translate(x, y + r * 1.7, z), '#b5714a'); for (let k = 0; k < 7; k++) this.bar('madeira', [x, y + r * 1.6, z], [x + Math.sin(k * 2.4) * r * 1.7, y + r * (2.6 + (k % 3) * 0.8), z + Math.cos(k * 2.4) * r * 1.7], 0.005, '#6b5a35'); }
+    for (const [x, y, z, a] of [[3.6, 0.65, -4.2, 0.6], [-6.2, 1.5, -13, 2.4]]) { const d = new THREE.SphereGeometry(0.42, 28, 10, 0, 6.283, 0, 0.75).rotateX(-Math.PI / 2 - 0.5).rotateY(a); this.add(this.paint('#9ea39c', 0.5, 0.2), d.translate(x, y + 0.7, z)); this.bar('ferro', [x, y, z], [x, y + 0.9, z], 0.025, '#6d726c'); }
+    for (const s of [-0.17, 0.17]) this.bar('madeira', [-4 + s, 0.05, -29], [-2.6 + s, 0.05, -31.6], 0.028, '#8d7350'); for (let k = 0; k < 8; k++) this.bar('madeira', [-4.17 + k * 0.175 + 0.09, 0.06, -29.2 - k * 0.325], [-3.83 + k * 0.175 + 0.09, 0.06, -29.2 - k * 0.325], 0.016, '#8d7350');
     crate(this, -1.4, 0, 3, 0.7, 0.3); crate(this, 1.6, 0.7, -21, 0.7, 0.8);
     this.solid('estuque', 1, 0, -38, 4, 0.95, 0.35, 0, '#d8ccb0');
     this.chalk('seta', -4.2, 2, -10.18, 0, 0.7); this.chalk('circulo', 4.6, 1.6, -26.7, 0, 0.6);
     this.town();
     const flash = nightSky(this, { hor: '#33423f', k: 1.3 });
     rain(this, 4200);
-    this.hemi('#7d9694', '#24302c', 0.75);
-    this.lamp(1, STREET + 5, -62, '#ffb25e', 420, 46); this.lamp(-1.2, 2.2, -10, '#ffc277', 5, 9);
+    this.hemi('#7d9694', '#24302c', 1.05);
+    this.lamp(1, STREET + 5, -62, '#ffb25e', 420, 46); this.lamp(0.9, 1.75, -11.4, '#ffb161', 7, 9); lantern(this, 0.9, 1.4, -11.4); this.solid('madeira', 0.9, 0.7, -11.4, 0.5, 0.7, 0.45, 0.2, '#7a5f42');
     this.lightning([0.6, 0.6, -0.6], 3, 8, flash);
     this.root.add(this.runner);
   }
   private plank(x: number, z: number): number { const p = PLANKS.find(([a]) => Math.abs(a - x) < 2) as [number, number, number], k = (z - p[1]) / (p[2] - p[1]), i = PLANKS.indexOf(p); return ROOFS[i][4] + (ROOFS[i + 1][4] - ROOFS[i][4]) * Math.min(1, Math.max(0, k)); }
-  private firewall(x: number, z: number, w: number, y: number, gaps: Array<[number, number, number]>): void { this.wall('tijolo', x - w / 2, z, x + w / 2, z, y, 2.9, 0.4, gaps); }
+  private firewall(x: number, z: number, w: number, y: number, gaps: Array<[number, number, number]>): void {
+    this.wall('estuque', x - w / 2, z, x + w / 2, z, y, 2.9, 0.4, gaps, '#a89c84');
+    let at = 0;
+    for (const [a, g] of [...gaps, [w, 0]]) { if (a - at > 0.1) coping(this, x - w / 2 + (at + a) / 2, y + 2.9, z, a - at, 0.54); at = a + g; }
+    // onde a argamassa caiu vê-se o tijolo
+    const R = seeded(Math.round(w * 9 + z));
+    for (let i = 0; i < 5; i++) { const cx = x - w / 2 + 1 + R() * (w - 2); if (gaps.some(([a, g]) => cx > x - w / 2 + a - 1 && cx < x - w / 2 + a + g + 1)) continue; const s = new THREE.Shape(), r = 0.35 + R() * 0.6, cy = y + 0.6 + R() * 1.4; for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283, q = r * (0.6 + R() * 0.45); s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q * 0.75); } for (const e of [-1, 1]) this.add('tijolo', new THREE.ShapeGeometry(s).translate(cx, cy, z + e * 0.206), '#9c8a7c'); }
+    for (const [a, g] of gaps) for (const e of [a - 0.09, a + g + 0.09]) this.box('lioz', x - w / 2 + e, y, z, 0.18, 2.9, 0.48, 0, '#9d9785');
+  }
+  /** claraboia, caleiras, tubos, cabos e o que se deixa num telhado */
+  private roofKit(x: number, y: number, z: number, w: number, d: number, i: number): void {
+    const s = i % 2 ? 1 : -1, e = x - s * (w / 2 - 2.6), iron = this.paint('#3c423f', 0.5, 0.6), glass = this.paint('#10191b', 0.08, 0.2);
+    // claraboia pombalina de ferro e vidro
+    const cz = z + 1.6; this.box('estuque', e, y, cz, 1.5, 0.5, 2.3, 0, '#9d937c', undefined, [y, y + 2]); this.block(e, cz, 1.5, 2.3);
+    for (const k of [-1, 1]) { this.add(glass, new THREE.PlaneGeometry(0.96, 2.3).rotateX(-Math.PI / 2).rotateZ(-k * 0.62).translate(e + k * 0.375, y + 0.77, cz)); for (let q = 0; q <= 5; q++) this.bar(iron, [e, y + 1.05, cz - 1.15 + q * 0.46], [e + k * 0.77, y + 0.5, cz - 1.15 + q * 0.46], 0.016); this.bar(iron, [e + k * 0.77, y + 0.5, cz - 1.16], [e + k * 0.77, y + 0.5, cz + 1.16], 0.022); }
+    this.bar(iron, [e, y + 1.06, cz - 1.17], [e, y + 1.06, cz + 1.17], 0.028);
+    // tubos, cabos soltos, ar condicionado
+    pipe(this, [[x + s * 2.4, y + 0.09, z - d / 2 + 0.6], [x + s * 2.4, y + 0.09, z + d / 2 - 1], [x + s * 2.4, y + 0.9, z + d / 2 - 1]], 0.045);
+    for (const k of [0, 1]) this.add(this.paint('#0d0f0f', 0.7), new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, q) => new THREE.Vector3(x - s * (1.6 + k * 0.25) + Math.sin(q * 1.7 + k * 2 + i) * 0.22, y + 0.015, z - d / 2 + (q / 8) * d))), 60, 0.012, 5));
+    const ax = x - s * 2.3, az = z - 3.4; this.box(this.paint('#8e9088', 0.55, 0.3), ax, y + 0.12, az, 0.42, 0.68, 0.92); this.block(ax, az, 0.42, 0.92); this.add(iron, new THREE.TorusGeometry(0.25, 0.012, 6, 28).rotateY(Math.PI / 2).translate(ax + s * 0.22, y + 0.46, az)); for (let q = 0; q < 6; q++) this.add(iron, new THREE.BoxGeometry(0.008, 0.5, 0.012).rotateX((q / 6) * Math.PI).translate(ax + s * 0.222, y + 0.46, az));
+    papers(this, x, y, z, 5, d - 2, 7, i + 2);
+    // poças: a laje não é direita
+    const R = seeded(i * 7 + 3), wet = new THREE.MeshStandardMaterial({ color: '#0a1113', roughness: 0.05, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    for (let k = 0; k < 6; k++) { const q = new THREE.Shape(), r = 0.45 + R() * 0.9, a0 = R() * 6; for (let n = 0; n < 26; n++) { const a = (n / 26) * 6.283, l = r * (0.72 + 0.2 * Math.sin(a * 2 + a0) + 0.1 * Math.sin(a * 5 + a0 * 2)); q[n ? 'lineTo' : 'moveTo'](Math.cos(a) * l, Math.sin(a) * l * 0.7); } this.add(wet, new THREE.ShapeGeometry(q).rotateX(-Math.PI / 2).rotateY(R() * 3).translate(x + (R() - 0.5) * 4.4, y + 0.004, z + (R() - 0.5) * (d - 3)), null, undefined, false); }
+  }
   /** rua em baixo e telhados até ao castelo e ao rio */
   private town(): void {
     const R = seeded(21), tint = ['#c9b27a', '#b8c0a8', '#c8a084', '#bfb8a0', '#a8b4b8'];

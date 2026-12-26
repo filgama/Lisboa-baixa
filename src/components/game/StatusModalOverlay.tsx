@@ -1,9 +1,9 @@
-import React from 'react';
-import { BookOpen, Play, RotateCcw } from 'lucide-react';
+import React, { useState } from 'react';
 import type { GameHudSnapshot } from '../../game/gameRules';
 import type { LevelId } from '../../game/levels/types';
 import victoryArt from '../../assets/images/victory_lisboa_art_1797194964495.jpg';
 import defeatArt from '../../assets/images/defeat_terreiro_art_1797194964181.jpg';
+import { ControlsTable, OptionsPanel } from './OptionsPanel';
 
 interface StatusModalOverlayProps {
   hud: GameHudSnapshot;
@@ -15,207 +15,40 @@ interface StatusModalOverlayProps {
   onStoryOption?: (k: 'help' | 'softFlash', on: boolean) => void;
   softFlash?: boolean;
 }
+const lapide = { fontFamily: "'Marcellus', 'Times New Roman', serif" };
 
-function formatTime(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-export const StatusModalOverlay: React.FC<StatusModalOverlayProps> = ({
-  hud,
-  level,
-  onResume,
-  onRestart,
-  onReturnTitle,
-  onOpenStudio,
-  onStoryOption,
-  softFlash,
-}) => {
-  if (hud.phase !== 'paused' && hud.phase !== 'victory' && hud.phase !== 'gameover') {
-    return null;
-  }
-
-  const isVictory = hud.phase === 'victory';
-  const isGameOver = hud.phase === 'gameover';
-  const accuracy =
-    hud.shotsFired > 0 ? Math.round((hud.shotsHit / hud.shotsFired) * 100) : 0;
-
+/** Pausa, fim e derrota: uma coluna, um botão principal, o resto em texto */
+export const StatusModalOverlay: React.FC<StatusModalOverlayProps> = ({ hud, level, onResume, onRestart, onReturnTitle, onStoryOption, softFlash }) => {
+  const [tab, setTab] = useState<'opcoes' | 'comandos' | null>(null);
+  if (hud.phase !== 'paused' && hud.phase !== 'victory' && hud.phase !== 'gameover') return null;
+  const won = hud.phase === 'victory', lost = hud.phase === 'gameover', paused = hud.phase === 'paused', preia = level === 'preia';
+  const title = won ? (preia ? 'Preia-mar, 04:17' : 'A insulina chegou a tempo') : lost ? (preia ? 'A maré não esperou' : level === 'baixa' ? 'A Baixa ficou às escuras' : 'O hospital venceu') : 'Pausa';
+  const text = won
+    ? preia ? 'Os relógios marcavam todos a mesma noite. A válvula tem outro final.' : level === 'baixa' ? 'Atravessaste a Baixa e largaste do Cais das Colunas com a insulina para a Sofia.' : 'Regressaste ao refúgio com a insulina para a Sofia.'
+    : lost ? (preia ? 'Recomeças no início desta parte.' : `Caíste em: ${hud.mission.title}.`) : hud.mission.title;
+  const link = 'py-2.5 text-left text-[17px] text-[#d3dcde] hover:text-white cursor-pointer';
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={isVictory ? 'Missão Concluída' : isGameOver ? 'Fim de Jogo' : 'Jogo em Pausa'}
-      className="fixed inset-0 z-30 bg-[#080b0d]/82 flex items-center justify-center p-6"
-    >
-      <div className="w-full max-w-[460px] bg-[#13181c] border border-[#2f3a42] p-6 sm:p-7 shadow-[0_18px_48px_rgba(0,0,0,0.7)] space-y-5 max-h-full overflow-y-auto">
-        {level === 'baixa' && hud.phase !== 'paused' && (
-          <img src={isVictory ? victoryArt : defeatArt} alt="" className="w-full h-36 object-cover" />
-        )}
-        <div>
-          <div
-            className={`font-mono-tech text-[11px] uppercase tracking-[0.2em] ${
-              isVictory
-                ? 'text-[#4ade80]'
-                : isGameOver
-                  ? 'text-[#ef4444]'
-                  : 'text-[#d99b38]'
-            }`}
-          >
-            {isVictory
-              ? level === 'preia' ? 'Fim' : 'Missão cumprida'
-              : isGameOver
-                ? 'Fim de jogo'
-                : 'Jogo parado'}
-          </div>
-          <h2 className="font-display font-bold text-[26px] text-[#eff4f7] mt-1">
-            {isVictory
-              ? level === 'preia' ? 'Preia-mar, 04:17' : 'A insulina chegou a tempo'
-              : isGameOver
-                ? level === 'preia' ? 'A maré não esperou' : level === 'baixa' ? 'A Baixa ficou às escuras' : 'O hospital venceu'
-                : 'Pausa'}
-          </h2>
-          <p className="text-[14px] text-[#aebcc5] mt-1.5 leading-relaxed">
-            {isVictory
-              ? level === 'preia'
-                ? 'Os relógios marcavam todos a mesma noite. A válvula tem outro final.'
-                : level === 'baixa'
-                ? 'Atravessaste a Baixa, derrotaste a Quimera e largaste do Cais das Colunas com a insulina para a Sofia.'
-                : 'Regressaste ao refúgio a tempo com a caixa térmica de insulina para a Sofia.'
-              : isGameOver
-                ? level === 'preia' ? 'Recomeças no início desta parte.' : `Caíste na etapa ${hud.mission.stepNumber}/${hud.mission.totalSteps}: ${hud.mission.title}.`
-                : level === 'preia' ? hud.mission.title : `Etapa atual (${hud.mission.stepNumber}/${hud.mission.totalSteps}): ${hud.mission.title}`}
-          </p>
-        </div>
-
-        {/* 3 Tabular Stat Tiles */}
-        <div className="grid grid-cols-3 gap-2.5 pt-1">
-          <div className="bg-[#0e1215] border border-[#242e35] p-3">
-            <div className="font-mono-tech text-[10px] uppercase text-[#889aa5]">Tempo</div>
-            <div className="font-mono-tech font-bold text-[19px] text-[#eef3f5] mt-1 tabular-nums">
-              {formatTime(hud.elapsedSec)}
-            </div>
-          </div>
-          <div className="bg-[#0e1215] border border-[#242e35] p-3">
-            <div className="font-mono-tech text-[10px] uppercase text-[#889aa5]">Abatidos</div>
-            <div className="font-mono-tech font-bold text-[19px] text-[#eef3f5] mt-1 tabular-nums">
-              {hud.kills}
-            </div>
-          </div>
-          <div className="bg-[#0e1215] border border-[#242e35] p-3">
-            <div className="font-mono-tech text-[10px] uppercase text-[#889aa5]">
-              {isVictory ? 'Precisão' : 'Críticos'}
-            </div>
-            <div className="font-mono-tech font-bold text-[19px] text-[#eef3f5] mt-1 tabular-nums">
-              {isVictory ? `${accuracy}%` : hud.headshots}
-            </div>
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-30 bg-[#04080a]/80 overflow-y-auto">
+      <div className="min-h-full flex flex-col sm:flex-row sm:items-center gap-8 sm:gap-20 px-6 py-8 sm:px-14">
+        <div className="w-full max-w-[380px]">
+          {level === 'baixa' && !paused && <img src={won ? victoryArt : defeatArt} alt="" className="w-full h-36 object-cover mb-5" />}
+          <h2 style={lapide} className="text-[clamp(34px,5vw,54px)] leading-[1.05] text-[#f3efe4] text-balance">{title}</h2>
+          <p className="mt-3 text-[16px] leading-relaxed text-[#c3ced1]">{text}</p>
+          <div className="mt-7 flex flex-col items-start">
+            <button type="button" data-start="true" style={lapide} onClick={(e) => { e.currentTarget.blur(); (paused ? onResume : onRestart)(); }} className="mb-3 px-9 py-3 rounded-sm bg-[#f0dfb8] hover:bg-white text-[#0c1113] text-[18px] cursor-pointer whitespace-nowrap">
+              {paused ? 'Continuar' : won ? 'Jogar outra vez' : 'Tentar outra vez'}
+            </button>
+            {paused && <button type="button" className={link} aria-expanded={tab === 'opcoes'} onClick={() => setTab(tab === 'opcoes' ? null : 'opcoes')}>Opções</button>}
+            {paused && <button type="button" className={link} aria-expanded={tab === 'comandos'} onClick={() => setTab(tab === 'comandos' ? null : 'comandos')}>Comandos</button>}
+            {paused && <button type="button" className={link} onClick={(e) => { e.currentTarget.blur(); onRestart(); }}>{preia ? 'Recomeçar esta parte' : 'Recomeçar'}</button>}
+            <button type="button" className={link} onClick={(e) => { e.currentTarget.blur(); onReturnTitle(); }}>Voltar ao início</button>
           </div>
         </div>
-
-        {/* Controls quick reference when paused */}
-        {hud.phase === 'paused' && (
-          <div className="bg-[#0e1215] border border-[#242e35] p-3 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono-tech text-[11px] text-[#a5b4be]">
-            <div>
-              <span className="text-[#d99b38]">WASD / Setas</span> · Andar & Rodar
-            </div>
-            <div>
-              <span className="text-[#d99b38]">Clique / Espaço</span> · Disparar
-            </div>
-            <div>
-              <span className="text-[#d99b38]">Shift / C</span> · Correr / Agachar
-            </div>
-            <div>
-              <span className="text-[#d99b38]">Clique Dir.</span> · Mirar (Zoom)
-            </div>
-            <div>
-              <span className="text-[#d99b38]">1 a 5 / V</span> · Armas / Faca
-            </div>
-            <div>
-              <span className="text-[#d99b38]">R / E / H / F</span> · Recarregar / Ação / Curar
-            </div>
+        {paused && tab && (
+          <div className="w-full max-w-[480px]">
+            {tab === 'opcoes' ? <OptionsPanel help={hud.story?.help} softFlash={softFlash} onStoryOption={hud.story ? onStoryOption : undefined} /> : <ControlsTable />}
           </div>
         )}
-
-        {hud.phase === 'paused' && hud.story && onStoryOption && (
-          <div className="text-[14px] text-[#d3dde3] space-y-2">
-            {([['help', 'Ajudas no ecrã', hud.story.help], ['softFlash', 'Suavizar relâmpagos', !!softFlash]] as const).map(([k, t, on]) => (
-              <label key={k} className="flex items-center gap-2.5 cursor-pointer w-fit">
-                <input type="checkbox" checked={on} onChange={(e) => onStoryOption(k, e.target.checked)} className="w-4 h-4 accent-[#d99b38]" />
-                {t}
-              </label>
-            ))}
-            <p className="text-[#a5b4be]">F acende a lanterna e mostra as horas, T mostra só as horas. R com a arma cheia mostra o carregador.</p>
-          </div>
-        )}
-
-        {/* Primary CTA + clean balanced secondary action row */}
-        <div className="space-y-2.5 pt-1">
-          {hud.phase === 'paused' ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onResume();
-              }}
-              className="w-full px-5 py-2.5 rounded-sm bg-[#d99b38] hover:bg-[#e7aa48] text-[#0d1012] font-display font-bold text-[14px] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Continuar</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-start="true"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onRestart();
-              }}
-              className="w-full px-5 py-2.5 rounded-sm bg-[#d99b38] hover:bg-[#e7aa48] text-[#0d1012] font-display font-bold text-[14px] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>{isVictory ? 'Jogar Novamente' : 'Tentar Novamente'}</span>
-            </button>
-          )}
-
-          <div className={`grid gap-2 ${hud.phase === 'paused' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {hud.phase === 'paused' && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  onRestart();
-                }}
-                className="px-3 py-2 rounded-sm border border-[#2f3a42] bg-[#181f24] hover:border-[#d99b38] text-[#dce5ea] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reiniciar</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onOpenStudio();
-              }}
-              className="px-3 py-2 rounded-sm border border-[#2f3a42] bg-[#181f24] hover:border-[#d99b38] text-[#dce5ea] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-[#d99b38]" />
-              <span>GDD & UE5</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onReturnTitle();
-              }}
-              className="px-3 py-2 rounded-sm border border-[#2f3a42] bg-[#181f24] hover:border-[#8c9ca6] text-[#aebcc5] text-[12px] inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Ecrã Inicial
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

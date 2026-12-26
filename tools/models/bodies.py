@@ -367,7 +367,7 @@ def heroine():
     hair = np.clip(hair, 0, 1)[..., None]
     ch = ch * [.9, .86, .84] * (1 - hair) + L * [.42, .29, .2] * hair
     grime = noise(np.dstack([xx * 14, yy * 14, xx * 0]), 3) * .6 + noise(np.dstack([xx * 45, yy * 45, xx * 0]), 5) * .4
-    ch *= (1 - smooth(.5, .8, grime) * .4)[..., None]
+    ch *= (1 - smooth(.35, .95, grime) * .2)[..., None]
     uv_h = atlas.add(2048, 0, 1024, 1024, ch, cloth_material(h[3], 'head', .55))
     out, J, meta = [], None, {}
     for src, what in ((a, 'body'), (h, 'head')):

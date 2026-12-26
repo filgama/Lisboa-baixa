@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { controls, PAD, shape } from '../game/controls';
 import type { SandboxLiveState, Ue5SceneParams } from './types';
 import { DEFAULT_UE5_PARAMS, LUT_PRESET_META, ev100ToExposure } from './ue5Calculations';
 import { createSandboxTextures, type SandboxTextureBundle } from './sandboxTextures';
@@ -44,6 +45,7 @@ import { Place, isHeavy, type Host } from '../story/place';
 import { storyAudio } from '../story/audio';
 import { PostFx, type Air, type PostLevel } from './render/post';
 import { clock, softenShadows } from './render/shade';
+import { mirrorEvery } from './render/water';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
 const MELEE_TIME = { axe: 0.52, knife: 0.26 } as const;
@@ -104,6 +106,7 @@ export class SurvivalHorrorSandbox {
   private inspectRimLight!: THREE.PointLight;
   private flashlightHead!: THREE.Object3D;
   private flashlightSpot!: THREE.SpotLight;
+  private readonly bounce = new THREE.PointLight('#d8c6a6', 0, 9, 1.6);
   private flashlightTarget!: THREE.Object3D;
   private flashlightBeamMesh!: THREE.Mesh;
   private flashlightBeamUniforms!: FlashlightBeamUniforms;
@@ -120,7 +123,6 @@ export class SurvivalHorrorSandbox {
   private owned = new Set<WeaponId>(['pistol']);
   private meleeWeapon: 'axe' | 'knife' = 'knife';
   private fireHeld = false;
-  private backwards = false;
   private stick = { x: 0, y: 0 };
   private lookPointer: number | null = null;
   private street: string | null = null;
@@ -172,7 +174,8 @@ export class SurvivalHorrorSandbox {
   private smoothedCamPos = new THREE.Vector3();
   private smoothedShoulderSign = 1;
   private smoothedFlashlightDir = new THREE.Vector3(0.05, -0.05, -1);
-  private walkPhase = 0;
+  private readonly pace = new THREE.Vector3();
+  private readonly footing = (x: number, z: number): number => this.level.height(x, z);
   private lastFootstepCycle = 0;
   private isMoving = false;
   private autoExposureDrift = 0;
@@ -316,7 +319,7 @@ export class SurvivalHorrorSandbox {
       const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
       this.story = new Director({
         renderer: this.contextLost ? null : this.renderer, textures: this.textures, data: baixaData, soft: this.isSoftwareGl, host: this.host(),
-        spawnPickup: (p) => createPickupSpawner(p.root as unknown as THREE.Scene, p.pickups, (x, z) => p.floor(x, z)),
+        spawnPickup: (p) => createPickupSpawner(p.root as unknown as THREE.Scene, p.pickups, (x, z) => p.floor(x, z), true),
         beacon: (root) => createObjectiveBeacon(root as unknown as THREE.Scene),
       }, loadSave(store, touch), store, (p) => this.enterPlace(p));
       this.level = this.story.place;
@@ -345,6 +348,7 @@ export class SurvivalHorrorSandbox {
     this.inspectRimLight = rig.inspectRimLight;
     this.flashlightHead = rig.flashlightHead;
     this.flashlightSpot = rig.flashlightSpot;
+    this.scene.add(this.bounce);
     this.flashlightTarget = rig.flashlightTarget;
     this.flashlightBeamMesh = rig.flashlightBeamMesh;
     this.flashlightBeamUniforms = rig.flashlightBeamUniforms;
@@ -770,9 +774,9 @@ export class SurvivalHorrorSandbox {
     // Audio & muzzle FX
     if (weaponId === 'pistol') {
       gameAudio.play('pistol_shot');
-      this.muzzleFlashTimer = 0.055;
+      this.muzzleFlashTimer = 0.075;
       this.muzzleFlashMesh.scale.set(0.8, 0.8, 0.9);
-      this.muzzleLight.intensity = 14;
+      this.muzzleLight.intensity = 13;
     } else if (weaponId === 'shotgun') {
       gameAudio.play('shotgun_shot');
       this.muzzleFlashTimer = 0.085;
@@ -965,14 +969,14 @@ export class SurvivalHorrorSandbox {
     this.vertexPaintUniforms.uRainRipples.value = next.rainRipples;
 
     const coneRad = THREE.MathUtils.degToRad(next.flashlightConeAngle);
-    this.flashlightSpot.angle = coneRad;
+    this.flashlightSpot.angle = this.flashlightSpot.map ? coneRad * 1.3 : coneRad;
     this.flashlightSpot.visible = !this.inspectMode && next.flashlightEnabled;
     this.flashlightBeamMesh.visible = !this.inspectMode && next.flashlightEnabled;
     this.flashlightLensMat.emissiveIntensity = next.flashlightEnabled ? 5.5 : 0.0;
 
     const beamRadius = Math.tan(coneRad) * 11.5 * 0.62;
     this.flashlightBeamMesh.scale.set(beamRadius, beamRadius, 1.0);
-    this.flashlightBeamUniforms.uIntensity.value = 0.088 * next.flashlightVolumetricIntensity;
+    this.flashlightBeamUniforms.uIntensity.value = 0.055 * next.flashlightVolumetricIntensity;
     this.flashlightBeamUniforms.uFogFactor.value = Math.min(
       2.2,
       Math.max(0.5, (next.fogDensity / 0.042) * next.volumetricScattering)
@@ -1202,18 +1206,16 @@ export class SurvivalHorrorSandbox {
 
       const moveForward =
         (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
-        (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) + this.stick.y;
+        (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) + this.stick.y + this.pad.y;
       const moveStrafe =
-        (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0) + this.stick.x;
+        (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0) + this.stick.x + this.pad.x;
       const wantsSprint =
-        (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.stick.y > 0.92) &&
+        (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.stick.y > 0.92 || this.pad.run) &&
         moveForward > 0 &&
         !this.crouching &&
         !this.aiming &&
         wadeNow.sprint &&
         this.stamina > (this.sprinting ? 0.5 : 12);
-      this.backwards = moveForward < -0.1;
-
       if (stage && !wadeNow.long && isHeavy(this.activeWeapon)) { this.activeWeapon = [...this.owned].find((w) => !isHeavy(w)) ?? this.activeWeapon; this.reloadTimer = this.reloadDuration = 0; }
       if (this.inspectMode && (moveForward !== 0 || moveStrafe !== 0)) {
         this.setInspectMode(false);
@@ -1234,28 +1236,37 @@ export class SurvivalHorrorSandbox {
         const rZ = fX;
         this._v1.set(fX * moveForward + rX * moveStrafe, 0, fZ * moveForward + rZ * moveStrafe);
         if (this._v1.lengthSq() > 0.0001) {
+          const gait = Math.min(1, this._v1.length()); // com o analógico anda-se devagar
           this._v1.normalize();
-          const speed = this.sprinting
+          const speed = (this.sprinting
             ? this.level.pace.sprint
             : this.crouching
               ? 1.75
               : this.aiming
                 ? 2.1
-                : this.level.pace.walk;
-          const pace = speed * (stage ? wadeNow.speed : 1) * simDt;
+                : this.level.pace.walk) * (stage ? wadeNow.speed : 1);
+          this._v1.multiplyScalar(speed * (this.sprinting ? 1 : Math.max(0.3, gait)));
+        }
+      }
+      // o corpo tem peso: ganha e perde velocidade em dois ou três passos
+      const want = this._v1.length(), rate = 1 - Math.exp(-(want > 0.01 ? 9 : 13) * simDt);
+      if (stage?.locked || this.inspectMode) this.pace.set(0, 0, 0); else this.pace.lerp(this._v1, rate);
+      if (want < 0.01 && this.pace.lengthSq() < 0.02) this.pace.set(0, 0, 0);
+      this.isMoving = false;
+      if (this.pace.lengthSq() > 0) {
           const stepRes = this.level.slide(
             this.playerPos.x,
             this.playerPos.z,
-            this._v1.x * pace,
-            this._v1.z * pace,
+            this.pace.x * simDt,
+            this.pace.z * simDt,
             0.36
           );
+          // contra uma parede o corpo para a sério: não fica a correr no mesmo sítio
+          const real = simDt > 0 ? Math.hypot(stepRes.x - this.playerPos.x, stepRes.z - this.playerPos.z) / simDt : 0, full = this.pace.length();
           this.playerPos.x = stepRes.x;
           this.playerPos.z = stepRes.z;
-          this.isMoving = stepRes.moved;
-        }
-      } else {
-        this.isMoving = false;
+          if (simDt > 0 && real < full * 0.3) this.pace.multiplyScalar(Math.max(0.25, real / Math.max(full, 0.01)));
+          this.isMoving = stepRes.moved && full > 0.35 && (simDt <= 0 || real > 0.3);
       }
 
       // Auto-pickup ammo & medkits on walk-over so resource scavenging feels effortless
@@ -1313,7 +1324,14 @@ export class SurvivalHorrorSandbox {
       if (p.kind === 'insulin') p.mesh.visible = !p.collected && this.isPharmacyUnlocked();
       if (p.collected) continue;
       const floater = p.mesh.getObjectByName('pickupFloat');
-      if (floater) {
+      if (floater && stage && p.mesh.userData.rest !== undefined) {
+        // pousado; se a água lá chega, boia
+        const rest = p.mesh.userData.rest as number, lift = stage.waterAt(p.x, p.z) - stage.floor(p.x, p.z) - 0.05, t = this.elapsedTime, afloat = lift > rest + 0.02;
+        floater.position.y = afloat ? lift + Math.sin(t * 1.3 + p.x) * 0.012 : rest;
+        floater.rotation.set(afloat ? Math.sin(t * 1.1 + p.z) * 0.06 : 0, afloat ? Math.sin(t * 0.23 + p.x) * 0.5 : 0, afloat ? Math.cos(t * 0.9 + p.x) * 0.06 : 0);
+        const g = p.mesh.getObjectByName('brilho') as THREE.Sprite, d = Math.hypot(p.x - this.playerPos.x, p.z - this.playerPos.z), k = Math.max(0, 1 - Math.abs(((t * 0.42 + p.x * 0.37 + p.z * 0.21) % 1) - 0.5) * 9), near = Math.min(1, Math.max(0, (11 - d) / 3)) * Math.min(1, Math.max(0, d - 0.8));
+        g.visible = k * near > 0.01; g.position.y = floater.position.y + 0.16; g.scale.setScalar(0.05 + 0.2 * k * near); g.material.opacity = k * near; g.material.rotation = k * 0.5;
+      } else if (floater) {
         floater.position.y = p.baseY + Math.sin(this.elapsedTime * 2.6 + p.x) * 0.055;
         floater.rotation.y = this.elapsedTime * 1.4;
       }
@@ -1348,11 +1366,11 @@ export class SurvivalHorrorSandbox {
     this.playerRoot.rotation.y = this.playerYaw;
 
     if (this.isMoving) {
-      this.walkPhase += dt * (this.sprinting ? 9.6 : this.crouching ? 4.8 : 7);
-      const stepCycle = Math.floor(this.walkPhase / Math.PI);
+      const stepCycle = Math.floor(this.rig.phase * 2);
       if (stepCycle !== this.lastFootstepCycle) {
         this.lastFootstepCycle = stepCycle;
         if (!this.crouching) gameAudio.play('footstep_wet');
+        if (stage?.step && this.depth > 0.015 && this.depth < 1.32) { const f = this.rig.lowFoot(this._v1); stage.step(f.x, f.z, this.pace.x, this.pace.z); }
         // correr dentro de água ouve-se; à chuva, menos
         if (stage && !this.crouching && (this.sprinting || this.depth > 0.03)) this.monsterSystem.alertMonstersInRadius(this.playerPos.x, this.playerPos.z, (this.sprinting ? 7 : 3.4) * wadeNow.noise * (stage.sky ? 0.6 : 1));
       }
@@ -1362,11 +1380,11 @@ export class SurvivalHorrorSandbox {
       if (c[0] || c[1]) { const r = stage.slide(this.playerPos.x, this.playerPos.z, c[0] * simDt, c[1] * simDt, 0.36); this.playerPos.x = r.x; this.playerPos.z = r.z; }
     }
     this.rig.pose({
-      walkPhase: this.walkPhase, moving: this.isMoving, backwards: this.backwards, sprinting: this.sprinting, crouching: this.crouching,
+      ground: this.depth < 1.32 ? this.footing : undefined, moving: this.isMoving, sprinting: this.sprinting, crouching: this.crouching,
       aiming: this.aiming || this.fireCooldownTimer > 0.02 && !WEAPON_SPECS[this.activeWeapon].isMelee && !this.sprinting,
       weapon: this.activeWeapon, melee: this.meleeSwingTimer > 0 ? this.meleeWeapon : null, meleeT: 1 - this.meleeSwingTimer / MELEE_TIME[this.meleeWeapon],
       recoil: this.recoilKick, reload: this.reloadDuration > 0 ? 1 - this.reloadTimer / this.reloadDuration : 0,
-      pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime, wrist: stage?.wrist,
+      pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime, wrist: stage?.wrist, hurt: this.damageFlash, cold: Math.min(1, Math.max(0, this.depth - 0.25) * 1.6),
     }, dt);
     if (this.muzzleFlashTimer > 0) {
       this.rig.muzzle.getWorldPosition(this.muzzleFlashMesh.position);
@@ -1430,7 +1448,12 @@ export class SurvivalHorrorSandbox {
       // junto a uma parede o feixe abre menos: evita queimar a imagem
       const fx = this.smoothedFlashlightDir.x, fz = this.smoothedFlashlightDir.z, fl = Math.hypot(fx, fz) || 1;
       const room = this.level.wallDistance(this._flashOrigin.x, this._flashOrigin.z, fx / fl, fz / fl, 9);
-      this.flashlightSpot.intensity += (15 * Math.min(1, (this.stage ? 0.12 : 0.3) + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
+      this.flashlightSpot.intensity += ((this.flashlightSpot.map ? 34 : 15) * Math.min(1, (this.stage ? this.stage.beam : 0.3) + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
+      this.flashlightBeamUniforms.uReach.value = Math.max(1.2, room);
+      // a parede iluminada devolve um pouco de luz à sala
+      const back = Math.min(room, 6) * 0.72;
+      this.bounce.position.copy(this._flashOrigin).addScaledVector(this.smoothedFlashlightDir, back);
+      this.bounce.intensity = this.flashlightSpot.visible ? (this.flashlightSpot.intensity / 34) * (room < 8.9 ? 1.6 : 0.4) : 0;
       this._flashAim.copy(this._flashOrigin).addScaledVector(this.smoothedFlashlightDir, 12);
       this.flashlightTarget.position.copy(this._flashAim);
       this.flashlightTarget.updateMatrixWorld();
@@ -1578,6 +1601,7 @@ export class SurvivalHorrorSandbox {
         return;
       }
 
+      this.readPad(rawDt);
       this.stepSimulation(rawDt);
       this.draw();
       if (!this.isSoftwareGl && FORCED === null) this.easeQuality(rawDt);
@@ -1596,6 +1620,7 @@ export class SurvivalHorrorSandbox {
   private draw(): void {
     clock.value = this.elapsedTime;
     const a = this.air, full = this.post?.level === 2;
+    mirrorEvery.value = full ? 1 : this.post?.level === 1 ? 2 : 3;
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
@@ -1689,8 +1714,7 @@ export class SurvivalHorrorSandbox {
       const dx = e.movementX || 0;
       const dy = e.movementY || 0;
       const k = this.camera.fov / 54;
-      this.desiredCamYaw -= dx * 0.0026 * k;
-      this.desiredCamPitch = THREE.MathUtils.clamp(this.desiredCamPitch - dy * 0.0022 * k, -0.52, 0.45);
+      this.look(-dx * 0.0026 * k * controls.sens, -dy * 0.0022 * k * controls.sens);
       return;
     }
 
@@ -1710,8 +1734,7 @@ export class SurvivalHorrorSandbox {
     }
 
     const k = this.camera.fov / 54;
-    this.desiredCamYaw -= dx * 0.0048 * k;
-    this.desiredCamPitch = THREE.MathUtils.clamp(this.desiredCamPitch - dy * 0.0038 * k, -0.52, 0.45);
+    this.look(-dx * 0.0048 * k * controls.sens, -dy * 0.0038 * k * controls.sens);
   };
 
   private handlePointerUp = (e: PointerEvent): void => {
@@ -1833,6 +1856,60 @@ export class SurvivalHorrorSandbox {
     }
   };
 
+  private look(yaw: number, pitch: number): void {
+    this.desiredCamYaw += yaw;
+    this.desiredCamPitch = THREE.MathUtils.clamp(this.desiredCamPitch + (controls.invertY ? -pitch : pitch), -0.52, 0.45);
+  }
+  private readonly pad = { x: 0, y: 0, run: false, was: new Set<number>(), menuT: 0 };
+  /** comando de consola: lido a cada fotograma, porque o browser não avisa */
+  private readPad(dt: number): void {
+    const g = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((q) => q?.connected && q.mapping === 'standard') : null, p = this.pad;
+    if (!g) { p.x = p.y = 0; p.run = false; return; }
+    const now = new Set<number>(); g.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.35) now.add(i); });
+    const hit = (i: number) => now.has(i) && !p.was.has(i), up = (i: number) => !now.has(i) && p.was.has(i), key = (code: string) => { this.handleKeyDown(new KeyboardEvent('keydown', { code })); this.keys.delete(code); };
+    if (this.phase !== 'playing') {
+      p.x = p.y = 0;
+      // menus: cruzeta ou analógico para escolher, A para confirmar
+      const dir = hit(PAD.DOWN) || hit(PAD.RIGHT) ? 1 : hit(PAD.UP) || hit(PAD.LEFT) ? -1 : 0, s = Math.abs(g.axes[1]) > 0.6 ? Math.sign(g.axes[1]) : 0;
+      p.menuT = Math.max(0, p.menuT - dt);
+      const step = dir || (s && p.menuT <= 0 ? s : 0);
+      if (step) {
+        p.menuT = 0.26;
+        const all = [...document.querySelectorAll<HTMLElement>('main button, main a, main input')].filter((o) => o.offsetParent !== null), i = all.indexOf(document.activeElement as HTMLElement);
+        all[i < 0 ? 0 : (i + step + all.length) % all.length]?.focus();
+      }
+      if (hit(PAD.A)) { const o = document.activeElement as HTMLElement | null, c = o && o !== document.body && document.contains(o) ? o : document.querySelector<HTMLElement>('[data-start]'); c?.click(); }
+      if (hit(PAD.START)) { if (this.phase === 'paused') this.setPhase('playing'); else document.querySelector<HTMLElement>('[data-start]')?.click(); }
+      if (hit(PAD.B) && this.phase === 'paused') this.setPhase('playing');
+      p.was = now;
+      return;
+    }
+    [p.x, p.y] = shape(g.axes[0] ?? 0, -(g.axes[1] ?? 0));
+    if (hit(PAD.L3)) p.run = true;
+    if (p.y < 0.35) p.run = false;
+    const [lx, ly] = shape(g.axes[2] ?? 0, g.axes[3] ?? 0);
+    if (lx || ly) {
+      // junto a um alvo a vista abranda
+      let near = 1;
+      for (const m of this.monsterSystem.monsters) { if (m.dead || m.state === 'ko' || !m.root.visible) continue; const a = Math.atan2(m.x - this.playerPos.x, m.z - this.playerPos.z) - this.desiredCamYaw, d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (d < 0.09) near = 0.55; }
+      const k = controls.padSens * near * (this.camera.fov / 54) * dt;
+      this.look(-lx * 2.9 * k, -ly * 1.7 * k);
+    }
+    if (hit(PAD.LT) || up(PAD.LT)) { this.aiming = now.has(PAD.LT); this.emitHudSnapshot(true); }
+    if (hit(PAD.RT)) this.setFire(true); else if (up(PAD.RT)) this.setFire(false);
+    if (hit(PAD.A)) key('KeyE');
+    if (hit(PAD.B)) key('KeyC');
+    if (hit(PAD.X)) key('KeyR');
+    if (hit(PAD.Y) || hit(PAD.RIGHT)) this.equipWeapon(cycleWeapon(this.activeWeapon, this.owned, 1));
+    if (hit(PAD.LEFT)) this.equipWeapon(cycleWeapon(this.activeWeapon, this.owned, -1));
+    if (hit(PAD.LB)) key('KeyF');
+    if (hit(PAD.RB)) key('KeyV');
+    if (hit(PAD.UP)) key('KeyH');
+    if (hit(PAD.DOWN)) key('KeyT');
+    if (hit(PAD.R3)) key('KeyQ');
+    if (hit(PAD.START)) this.setPhase('paused');
+    p.was = now;
+  }
   /** comandos de toque */
   public setStick(x: number, y: number): void {
     this.stick.x = x;

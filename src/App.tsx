@@ -8,7 +8,7 @@ import {
   saveParams,
 } from './ue5/ue5Calculations';
 import { SurvivalHorrorSandbox, detectSoftwareWebGL } from './ue5/SurvivalHorrorSandbox';
-import { creatureModel } from './ue5/creatures/infected';
+import { creatureModel, VARIANTS } from './ue5/creatures/infected';
 import { loadLibrary } from './ue5/models/library';
 import { survivorGeometry } from './ue5/creatures/survivor';
 import { weaponGeometry } from './ue5/creatures/weapons';
@@ -91,6 +91,7 @@ const pause = () => new Promise<void>((r) => setTimeout(r, 30));
 let baixaData: BaixaData = null;
 
 function softwareGl(): boolean {
+  if (new URLSearchParams(location.search).has('imagem')) return false; // qualidade escolhida à mão: modelos completos
   const gl = document.createElement('canvas').getContext('webgl2');
   if (!gl) return false;
   const soft = detectSoftwareWebGL(gl);
@@ -119,7 +120,7 @@ async function prepare(level: LevelId, report: (done: number, text: string) => v
   for (const [i, [k, name]] of kinds.entries()) {
     report(0.3 + i * 0.12, `Infetados: ${name}`);
     await pause();
-    creatureModel(k, soft);
+    for (let v = 0; v < (VARIANTS[k] ?? 1); v++) { creatureModel(k, soft, v); await pause(); }
   }
   report(0.92, level === 'baixa' ? 'A levantar os quarteirões' : level === 'preia' ? 'A encher o Tejo' : 'A abrir o hospital');
   await pause();

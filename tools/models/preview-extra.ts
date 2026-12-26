@@ -30,7 +30,7 @@ export async function build(id: string): Promise<THREE.Object3D> {
   return m;
 }
 
-/** boneco em pose: m=rig&w=pistol&aim=1&luz=1&s=walk&pack=axe,flamethrower&pulso=1&ph=1.2 */
+/** boneco em pose: m=rig&w=pistol&aim=1&luz=1&vel=2.9&ph=0.25&pack=axe,flamethrower&pulso=1 */
 export async function rig(): Promise<THREE.Object3D> {
   const { SurvivorRig } = await import('../../src/ue5/sandbox/SurvivorCharacterRig');
   const q = new URLSearchParams(location.search), n = (k: string, d = 0) => Number(q.get(k) ?? d);
@@ -39,7 +39,11 @@ export async function rig(): Promise<THREE.Object3D> {
   g.carry((q.get('pack') ?? '').split(',').filter(Boolean) as never[], weapon);
   g.tape.visible = n('fita') > 0; g.burn.visible = n('ferida') > 0;
   if (q.has('vazia')) g.slide(true);
-  for (let i = 0; i < 200; i++) g.pose({ walkPhase: n('ph'), moving: n('ph') !== 0, backwards: false, sprinting: n('corre') > 0, crouching: n('baixo') > 0, aiming: n('aim') > 0, weapon, melee: null, meleeT: 0, recoil: 0, reload: n('rl'), pitch: n('pitch'), flashlight: n('luz', 1) > 0, inspect: false, dead: false, time: 1, wrist: n('pulso') }, 0.05);
+  // vel=2.9&rumo=0: anda a essa velocidade nessa direção; ph=0..1 é a fase em que pára
+  const v = n('vel'), rumo = n('rumo'), go = (dt: number) => { g.root.position.x += Math.sin(rumo) * v * dt; g.root.position.z += Math.cos(rumo) * v * dt; g.pose({ moving: v > 0, sprinting: v > 4, crouching: n('baixo') > 0, aiming: n('aim') > 0, weapon, melee: null, meleeT: 0, recoil: 0, reload: n('rl'), pitch: n('pitch'), flashlight: n('luz', 1) > 0, inspect: false, dead: false, time: 1, wrist: n('pulso') }, dt); };
+  for (let i = 0; i < 240; i++) go(1 / 60);
+  if (v > 0) for (let i = 0; i < 900 && Math.abs(g.phase - n('ph')) > 0.012; i++) go(1 / 240);
+  g.root.position.set(0, 0, 0);
   g.root.updateMatrixWorld(true);
   return g.root;
 }

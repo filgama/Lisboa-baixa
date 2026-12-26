@@ -16,7 +16,8 @@ const Watch: React.FC<{ s: StoryHud }> = ({ s }) => {
       <svg viewBox="0 0 120 150">
         <path d="M34 0h52l-5 36H39zM39 114h42l5 36H34z" fill="#3b2a1d" /><path d="M36 6h48M37 12h46M38 138h44M37 144h46" stroke="#241910" strokeWidth="1.4" />
         <circle cx="60" cy="75" r="45" fill="#8e9293" /><circle cx="60" cy="75" r="41" fill="#23211c" /><circle cx="60" cy="75" r="38" fill="#e6dec6" />
-        {Array.from({ length: 12 }, (_, i) => <line key={i} x1="60" y1={i % 3 ? 42 : 40} x2="60" y2={i % 3 ? 46 : 49} stroke="#241f17" strokeWidth={i % 3 ? 1.6 : 3} transform={`rotate(${i * 30} 60 75)`} />)}
+        {Array.from({ length: 12 }, (_, i) => <line key={i} x1="60" y1="39" x2="60" y2="42.4" stroke="#241f17" strokeWidth="1.3" transform={`rotate(${i * 30} 60 75)`} />)}
+        {Array.from({ length: 12 }, (_, i) => <text key={i} x={60 + Math.sin(((i + 1) * Math.PI) / 6) * 26.5} y={75.5 - Math.cos(((i + 1) * Math.PI) / 6) * 26.5} fontSize="9.5" fontWeight="600" fontFamily="Georgia, 'Times New Roman', serif" textAnchor="middle" dominantBaseline="central" fill="#1d1912">{i + 1}</text>)}
         {s.timer !== null && <circle cx="60" cy="75" r="35" fill="none" stroke="#b5321c" strokeWidth="4" pathLength="90" strokeDasharray={`${s.timer} 90`} transform="rotate(-90 60 75)" />}
         <line x1="60" y1="79" x2="60" y2="54" stroke="#17130d" strokeWidth="4.4" strokeLinecap="round" transform={`rotate(${deg(h.hour)} 60 75)`} />
         <line x1="60" y1="81" x2="60" y2="44" stroke="#17130d" strokeWidth="2.8" strokeLinecap="round" transform={`rotate(${deg(h.minute)} 60 75)`} />

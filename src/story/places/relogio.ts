@@ -1,21 +1,29 @@
 /** Sala do Relógio, dentro do Arco: a máquina à escala da sala e o mostrador visto por trás. */
+import { desk } from './moveis';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clockHands } from '../core';
 import { nightSky } from '../city';
-import { Place, type PlaceCtx, type Script } from '../place';
+import { seeded, Place, type PlaceCtx, type Script } from '../place';
 import { drawn } from '../textures';
 import { storyAudio } from '../audio';
-import { crate, wreck } from './props';
+import { crate, rubble } from './props';
+import { wreck } from './painel';
+import { lantern, papers, pipe } from './vestir';
 
 const MX = -3.6;
 export function gear(r: number, teeth: number, t: number): THREE.BufferGeometry {
   const s = new THREE.Shape(), n = teeth * 4;
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, q = i % 4 < 2 ? r : r * 0.92; if (i) s.lineTo(Math.cos(a) * q, Math.sin(a) * q); else s.moveTo(q, 0); }
   for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.2832, h = new THREE.Path(); h.absarc(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52, r * 0.23, 0, Math.PI * 2); s.holes.push(h); }
-  return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 9 }).translate(0, 0, -t / 2);
+  return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelSize: Math.min(0.012, r * 0.03), bevelThickness: 0.012, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, -t / 2);
+}
+/** roda com aro, cubo e veio: a chapa lisa parecia recortada em cartão */
+function wheel(r: number, teeth: number, t: number): THREE.BufferGeometry {
+  return mergeGeometries([gear(r, teeth, t), new THREE.TorusGeometry(r * 0.83, t * 0.24, 8, 48).translate(0, 0, t / 2), new THREE.CylinderGeometry(r * 0.2, r * 0.23, t * 2.2, 24).rotateX(Math.PI / 2), new THREE.CylinderGeometry(r * 0.07, r * 0.07, t * 4.5, 14).rotateX(Math.PI / 2)].map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 export class Relogio extends Place {
-  spawn = { x: -4.2, z: 5.2, yaw: Math.PI * 0.85 };
+  spawn = { x: -4.2, z: 3.5, yaw: Math.PI * 0.88 };
   private going = 0;
   private wound = 0;
   private readonly weights: THREE.Mesh[] = [];
@@ -50,7 +58,8 @@ export class Relogio extends Place {
     const hands = [1.25, 1.95].map((l, i) => { const m = this.mesh(new THREE.BoxGeometry(i ? 0.1 : 0.16, l, 0.03).translate(0, l * 0.42, 0), this.paint('#0c0b08', 0.5), 0, 3.05, -D / 2 - 0.02 + i * 0.05); return m; });
     this.tick(() => { const h = clockHands(this.minute); hands[0].rotation.z = h.hour; hands[1].rotation.z = h.minute; });
     // máquina
-    const spin: Array<[THREE.Mesh, number]> = [], G = (r: number, x: number, y: number, z: number, v: number, t = 0.1) => { const m = this.mesh(gear(r * 0.72, Math.round(r * 26), t), this.paint('#8a6b36', 0.42, 0.7), x * 0.72 + MX, y * 0.72, z); spin.push([m, v]); return m; };
+    const brass = this.paint('#6f5630', 0.38, 0.85);
+    const spin: Array<[THREE.Mesh, number]> = [], G = (r: number, x: number, y: number, z: number, v: number, t = 0.1) => { const m = this.mesh(wheel(r * 0.72, Math.round(r * 26), t), brass, x * 0.72 + MX, y * 0.72, z); spin.push([m, v]); return m; };
     // a máquina fica à esquerda, para o mostrador se ver inteiro
     for (const x of [-1.5, 1.5]) for (const z of [-2.3, 0.1]) this.box('ferro', x + MX, 0, z, 0.14, 2.9, 0.14, 0, '#8a9484');
     for (const y of [0.4, 2.8]) for (const z of [-2.3, 0.1]) this.box('ferro', MX, y, z, 3.1, 0.12, 0.12, 0, '#8a9484');
@@ -62,8 +71,26 @@ export class Relogio extends Place {
     this.bar('madeira', [0, 0, 0], [0, -4.1, 0], 0.035, null, false, pend); this.add('latao', new THREE.CylinderGeometry(0.42, 0.42, 0.1, 30).rotateX(Math.PI / 2).translate(0, -4.15, 0), null, pend);
     let beat = 0;
     this.tick((dt, t) => { const k = this.going; for (const [m, v] of spin) m.rotation.z += v * dt * k; pend.rotation.z = Math.sin(t * 2.1) * 0.24 * k; this.weights.forEach((w, i) => { w.position.y += ((i < this.wound ? 4.3 : 1) - w.position.y) * dt * 0.9; }); if (k && (beat -= dt) <= 0) { beat = 1.5; storyAudio.tick(); } });
-    // estante, bancada, mapa
-    this.solid('madeira', 4.9, 0, 3.4, 0.7, 2.1, 2.2, 0, '#8d6a42'); this.solid('madeira', -5, 0, 2.6, 0.8, 0.85, 2, 0, '#c9a679');
+    // janela: caixilho de madeira, vidros sujos (um em falta) e parapeito de pedra
+    { const X = 6, z0 = -1.2, y0 = 1.1, w = 1.4, h = 2.6, tk = '#4a3a29', pane = new THREE.MeshStandardMaterial({ color: '#33464c', roughness: 0.2, transparent: true, opacity: 0.5 });
+      for (const e of [-1, 0, 1]) this.box('madeira', X, y0, z0 + e * (w / 2 - 0.03), 0.07, h, e ? 0.08 : 0.055, 0, tk);
+      for (let k = 0; k <= 5; k++) this.box('madeira', X, y0 + (k / 5) * (h - 0.05), z0, 0.06, k % 5 ? 0.035 : 0.075, w, 0, tk);
+      for (let a = 0; a < 2; a++) for (let k = 0; k < 5; k++) if (a !== 1 || k !== 2) this.add(pane, new THREE.PlaneGeometry(w / 2 - 0.05, h / 5 - 0.03).rotateY(-Math.PI / 2).translate(X, y0 + (k + 0.5) * (h / 5), z0 + (a - 0.5) * (w / 2)), null, this.world, false);
+      const sh = new THREE.Shape([[0, 0], [0.3, 0.06], [0.18, 0.24], [0.04, 0.4]].map(([a, b]) => new THREE.Vector2(a, b))); this.add(pane, new THREE.ShapeGeometry(sh).rotateY(-Math.PI / 2).translate(X, y0 + (h * 2) / 5 + 0.02, z0 + 0.05), null, this.world, false);
+      this.box('lioz', X - 0.22, y0 - 0.12, z0, 0.36, 0.12, w + 0.36, 0, '#b3aa94'); this.box('lioz', X - 0.24, y0 + h, z0, 0.12, 0.26, w + 0.5, 0, '#b3aa94'); for (const e of [-1, 1]) this.box('lioz', X - 0.24, y0, z0 + e * (w / 2 + 0.12), 0.1, h, 0.24, 0, '#b3aa94'); }
+    // asnas: linhas, escoras e ferragens
+    for (const z of [-4, 0, 4]) for (const s of [-1, 1]) { this.bar('madeira', [s * 5.8, 4.1, z], [s * 4.2, 5.95, z], 0.11, '#6d5238'); this.box('lioz', s * 5.6, 3.86, z, 0.34, 0.3, 0.42, 0, '#a39a84'); this.box('ferro', s * 4.3, 5.8, z, 0.5, 0.46, 0.34, 0, '#3b3f3c'); }
+    // estante com ferramentas, frascos e rodas de reserva
+    { const X = 5.55, z0 = 3.4, w = '#8d6a42', R = seeded(12); for (const e of [-1.08, 1.08]) this.box('madeira', X, 0, z0 + e, 0.5, 2.1, 0.05, 0, w); for (let k = 0; k < 5; k++) this.box('madeira', X, 0.08 + k * 0.49, z0, 0.48, 0.035, 2.16, 0, w); this.box('madeira', X + 0.24, 0, z0, 0.02, 2.1, 2.16, 0, '#5d4630');
+      for (let k = 0; k < 4; k++) for (let i = 0; i < 8; i++) { const z = z0 - 0.95 + i * 0.27 + R() * 0.05, y = 0.116 + k * 0.49, q = R(); if (q < 0.2) continue;
+        if (q < 0.42) this.cyl(this.paint(['#3d4a3c', '#5b4a2e', '#2f3c44'][i % 3], 0.18, 0.1), X - 0.04, y, z, 0.05, 0.17 + R() * 0.12, null, 14);
+        else if (q < 0.6) this.box('madeira', X, y, z, 0.32, 0.16 + R() * 0.14, 0.2, (R() - 0.5) * 0.4, ['#6b563c', '#7d6a4a'][i % 2]);
+        else if (q < 0.8) { const r = 0.08 + R() * 0.07; this.add('latao', wheel(r, Math.round(r * 150), 0.02).rotateY(Math.PI / 2 - 0.25).translate(X - 0.05, y + r, z), '#8a744c'); }
+        else for (let b = 0; b < 4; b++) this.box(this.paint(['#5b2f26', '#2f3f36', '#6a5a3c', '#33343c'][b], 0.8), X - 0.02 + R() * 0.03, y, z - 0.08 + b * 0.05, 0.2, 0.24 + R() * 0.08, 0.042); } }
+    this.block(5.55, 3.4, 0.6, 2.25);
+    // cordas enroladas e ferramentas penduradas na parede
+    for (const [z, r] of [[-4.6, 0.2], [-3.9, 0.15]]) for (let k = 0; k < 4; k++) this.add('pano', new THREE.TorusGeometry(r + (k % 2) * 0.02, 0.018, 6, 26).scale(1, 1.25, 1).rotateY(Math.PI / 2).translate(5.68 - k * 0.018, 1.75 - k * 0.012, z), '#8a7550');
+    this.box('madeira', 5.7, 1.98, -4.25, 0.05, 0.09, 1.5, 0, '#5d4630'); desk(this, -5, 0, 2.6, 2, 0.85, 0.8, Math.PI / 2, '#7a5636');
     crate(this, 4.6, 0, -4.8, 0.8, 0.2); crate(this, 4.9, 0.8, -4.8, 0.5, 0.6, false);
     wreck(this, -5.72, 2.6, 2.6, Math.PI / 2, 0, 2.2);
     this.chalk('seta', 5.72, 1.7, 0.6, -Math.PI / 2, 0.7);
@@ -72,8 +99,16 @@ export class Relogio extends Place {
     this.box(this.paint('#0a0f11', 1), 40, -26, 0, 60, 14, 160); 
     this.hemi('#6d7a72', '#2a2010', 0.22);
     this.lamp(0, 3, -8.4, '#ffe2a0', 60, 16);
-    this.lamp(-4.6, 2, 2.6, '#ffae5c', 9, 9);
-    this.box(this.glow('#ffae5c', 4), -4.8, 0.85, 2.6, 0.14, 0.24, 0.14);
+    const flame = this.lamp(-4.6, 1.35, 2.7, '#ffa650', 9, 9);
+    lantern(this, -4.85, 0.85, 2.9, 1.15);
+    this.tick((_, t) => { flame.intensity = 9 * (0.88 + 0.08 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 23.7)); });
+    // bancada de relojoeiro: rodas, óleo, trapo, papéis; o resto está pelo chão há meses
+    for (const [x, z, r] of [[-5.1, 2.2, 0.11], [-4.8, 2.05, 0.07], [-5.15, 3.3, 0.06]]) this.add('latao', gear(r, 14, 0.012).rotateX(-Math.PI / 2).translate(x, 0.87, z));
+    this.cyl(this.paint('#2c3a34', 0.3, 0.6), -4.75, 0.85, 1.9, 0.045, 0.15, null, 16); this.bar('ferro', [-4.75, 1, 1.9], [-4.62, 1.16, 1.9], 0.006);
+    for (const y of [0.55, 1.05, 1.55]) this.box('madeira', 4.9, y, 3.4, 0.74, 0.03, 2.14, 0, '#6b4e30');
+    papers(this, -5, 0.86, 3.2, 0.5, 0.5, 4, 4); papers(this, 0.5, 0, 1.5, 7, 7, 14, 6); rubble(this, 5, 0, -2, 0.9, 16); rubble(this, -5.2, 0, -5, 0.8, 14);
+    pipe(this, [[5.68, 0, -3.4], [5.68, 5.6, -3.4]], 0.045); for (const z of [-5.2, 5.2]) for (const x of [-5.9, 5.9]) this.box('lioz', x, 0, z, 0.5, 5.6, 0.7, 0, '#a49b84', undefined, [0, 5.8]);
+    this.box('lioz', 0, 0, 6.42, 11.9, 0.3, 0.12, 0, '#8a8370'); for (const x of [-5.93, 5.93]) this.box('lioz', x, 0, 0, 0.14, 0.3, 12.6, 0, '#8a8370');
     this.lightning([0.9, 0.5, -0.4], 1.6, 9, flash);
   }
   protected *play(): Script {
