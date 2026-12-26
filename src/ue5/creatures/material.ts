@@ -58,7 +58,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
   const tex = detail();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   mat.userData.u = u;
-  mat.customProgramCacheKey = () => 'organic-v17';
+  mat.customProgramCacheKey = () => 'organic-v18';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { tSkin: { value: tex.skin }, tFungus: { value: tex.fungus }, tCloth: { value: tex.cloth }, tBody: { value: maps.albedo }, tBodyN: { value: maps.normal } });
     s.vertexShader = s.vertexShader
@@ -72,7 +72,9 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         uniform sampler2D tBody,tBodyN;vec3 gBody;float gOwn;
         uniform sampler2D tSkin,tFungus,tCloth;uniform float uFlash,uTele,uBurn,uWet,uHero,uTear;uniform vec3 uTeleColor,uDye,uTone;
         float gLum;float gMat;float gNear;vec3 gHairT;
-        vec3 tri(sampler2D t,vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=(w.x+w.y+w.z);return texture2D(t,p.zy).rgb*w.x+texture2D(t,p.xz).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}
+        // as derivadas tiram-se antes dos ramos: dentro deles a placa não garante que o píxel vizinho exista
+        vec3 gPx,gPy;
+        vec3 tri(sampler2D t,float k,vec3 n){vec3 w=pow(abs(n),vec3(4.)),p=vBP*k,x=gPx*k,y=gPy*k;w/=(w.x+w.y+w.z);return textureGrad(t,p.zy,x.zy,y.zy).rgb*w.x+textureGrad(t,p.xz,x.xz,y.xz).rgb*w.y+textureGrad(t,p.xy,x.xy,y.xy).rgb*w.z;}
         float is(float m){return clamp(1.-abs(gMat-m)*3.,0.,1.);}
         float hh(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}`
       )
@@ -80,27 +82,31 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         '#include <color_fragment>',
         `#include <color_fragment>
         gMat=vSurf.x;
-        vec3 bn=normalize(vBN);
-        vec3 tx=tri(tSkin,vBP*1.9,bn)*2.55*is(0.)+vec3(.62+.85*dot(tri(tFungus,vBP*2.2,bn),vec3(.33)))*is(1.)+tri(tCloth,vBP*2.6,bn)*2.35*is(2.);
-        float cover=is(0.)+is(1.)+is(2.);
-        vec3 dt=mix(vec3(1.),tx,cover*.85);
+        vec3 bn=normalize(vBN);gPx=dFdx(vBP);gPy=dFdy(vBP);
+        // cada textura só se lê onde a matéria a usa: o corpo com textura própria poupa nove leituras por píxel
+        vec3 dt=vec3(1.);
+        if(is(0.)>0.)dt=mix(dt,tri(tSkin,1.9,bn)*2.55*is(0.),is(0.)*.85);
+        if(is(1.)>0.)dt=mix(dt,vec3(.62+.85*dot(tri(tFungus,2.2,bn),vec3(.33)))*is(1.),is(1.)*.85);
+        if(is(2.)>0.)dt=mix(dt,tri(tCloth,2.6,bn)*2.35*is(2.),is(2.)*.85);
         if(is(5.)>0.){float g=sin(vBP.x*420.+sin(vBP.z*21.)*2.4+vBP.y*260.)*.5+.5;dt*=mix(1.,.74+.34*g,is(5.));}
-        if(is(4.)>0.){vec3 g=tri(tCloth,vBP*5.5,bn);float wear=smoothstep(.30,.52,g.r);dt*=mix(1.,.55+.75*wear,is(4.));}
+        if(is(4.)>0.){vec3 g=tri(tCloth,5.5,bn);float wear=smoothstep(.30,.52,g.r);dt*=mix(1.,.55+.75*wear,is(4.));}
         // tinta gasta (9): lascas até ao metal, riscos e lama
-        if(is(9.)>0.){float a=tri(tCloth,vBP*4.3,bn).g,b9=tri(tSkin,vBP*11.,bn).r,l9=dot(tri(tFungus,vBP*2.1,bn),vec3(.33)),w9=a*1.5+b9*.95,ch=smoothstep(1.16,1.3,w9);
+        if(is(9.)>0.){float a=tri(tCloth,4.3,bn).g,b9=tri(tSkin,11.,bn).r,l9=dot(tri(tFungus,2.1,bn),vec3(.33)),w9=a*1.5+b9*.95,ch=smoothstep(1.16,1.3,w9);
           dt*=.55+.45*w9;dt=mix(dt,vec3(.3,.24,.2)/max(vColor.rgb,vec3(.06)),ch*.55);dt*=mix(.4,1.,smoothstep(.05,.22,l9));}
         // de esguelha, o nível de detalhe subia até misturar o atlas todo e lia-se metal em cabelo e lona
         {vec2 du=dFdx(vBU),dv=dFdy(vBU);float lod=.5*log2(max(dot(du,du),dot(dv,dv))*float(textureSize(tBodyN,0).x)*float(textureSize(tBodyN,0).x)+1e-8);
-        gBody=lod>3.5?textureLod(tBodyN,vBU,3.5).rgb:texture2D(tBodyN,vBU).rgb;}
+        gBody=lod>3.5?textureLod(tBodyN,vBU,3.5).rgb:textureGrad(tBodyN,vBU,du,dv).rgb;}
         gOwn=max(max(is(6.),is(7.)),is(8.));
         vec4 own=texture2D(tBody,vBU);dt=mix(dt,own.rgb,gOwn);
         if(is(8.)>.5&&own.a<.42)discard;
-        if(is(7.)>.5){float cut=(vSurf.y-.5)*.25+(dot(tri(tCloth,vBP*9.,bn),vec3(.33))-.3)*.05+uTear;if(cut>0.)discard;dt*=uDye;dt*=mix(.45,1.,smoothstep(0.,-.012,cut));}
+        if(is(7.)>.5){dt*=uDye;float cut=(vSurf.y-.5)*.25+uTear;
+          // longe do rasgão a fibra não chega a contar
+          if(cut>-.048){cut+=(dot(tri(tCloth,9.,bn),vec3(.33))-.3)*.05;if(cut>0.)discard;dt*=mix(.45,1.,smoothstep(0.,-.012,cut));}}
         dt*=mix(vec3(1.),uTone,is(6.));
         gLum=mix(dot(dt,vec3(.33)),.5,gOwn);
         // grão de couro e poros: só de perto, onde a textura própria já não chega
         gNear=max(is(6.),is(7.))*smoothstep(1.5,.45,length(vViewPosition));
-        if(gNear>0.){float g1=dot(tri(tSkin,vBP*13.,bn),vec3(.33)),g2=dot(tri(tFungus,vBP*31.,bn),vec3(.33));dt*=mix(1.,.7+1.*g1+.35*g2,gNear);}
+        if(gNear>0.){float g1=dot(tri(tSkin,13.,bn),vec3(.33)),g2=dot(tri(tFungus,31.,bn),vec3(.33));dt*=mix(1.,.7+1.*g1+.35*g2,gNear);}
         diffuseColor.rgb*=dt;
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.13+vec3(.012,.01,.008),uBurn);`
       )
@@ -136,9 +142,9 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
             o.directSpecular+=L.color*lit*(s1*.045+s2*m.diffuseColor*.42);
             o.directDiffuse+=L.color*m.diffuseColor*RECIPROCAL_PI*pow(saturate(dot(V,-L.direction)),6.)*.5*(1.-uBurn);}
           float nl=dot(N,L.direction),rv=dot(N,V),nv=saturate(rv);
-          float wrap=max(0.,pow(saturate((nl+.45)/1.45),2.)-saturate(nl));
+          if(gSss>0.){float wrap=max(0.,pow(saturate((nl+.45)/1.45),2.)-saturate(nl));
           float thru=pow(saturate(dot(V,-normalize(L.direction+N*.35))),4.);
-          o.directDiffuse+=L.color*m.diffuseColor*RECIPROCAL_PI*gBlood*gSss*(wrap*1.1+thru*.45);
+          o.directDiffuse+=L.color*m.diffuseColor*RECIPROCAL_PI*gBlood*gSss*(wrap*1.1+thru*.45);}
           o.directSpecular+=L.color*(1.-.8*dot(gHair,gHair))*pow(1.-nv,3.5)*smoothstep(-.15,.9,-dot(L.direction,V))*smoothstep(-.5,.3,nl)*smoothstep(.0,.3,rv)*.17*(1.-uBurn);
         }
         #undef RE_Direct
