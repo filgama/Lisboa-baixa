@@ -158,11 +158,11 @@ export function buildCity(data, scene) {
   const dormMat = new THREE.MeshStandardMaterial({ color: '#d9cbb4', roughness: .95 });
   const roofTint = roofMat.clone(); roofTint.color.set('#a4634a');
   const M = openings(), ARC = arcadeBay(), chunks = new Map(), colliders = [], arcInst = [], dorm = [], wallLamps = [];
-  const PART = { stone: stoneMat, wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), iron: new THREE.MeshStandardMaterial({ color: '#23282a', vertexColors: true, roughness: .5, metalness: .55 }), glass: glassMaterial(false, null) };
+  const PART = { stone: stoneMat, wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), iron: new THREE.MeshStandardMaterial({ color: '#23282a', vertexColors: true, roughness: .5, metalness: .55 }), glass: glassMaterial(false, null) }; PART.lace = PART.iron.clone(); PART.lace.side = THREE.DoubleSide;
   const tileMat = new THREE.MeshStandardMaterial({ color: '#8a5038', vertexColors: true, roughness: .9 }), metal = new THREE.MeshStandardMaterial({ color: '#6d7375', vertexColors: true, roughness: .55, metalness: .5 }), plankMat = new THREE.MeshStandardMaterial({ color: '#7a6549', vertexColors: true, roughness: .95 }), shopGlass = glassMaterial(true, art[0]);
   const matOf = (k, p) => k === 'eave' ? tileMat : k === 'pipe' || k.startsWith('roller') ? metal : k.startsWith('boards') ? plankMat : k === 'shop' && p === 'glass' ? shopGlass : PART[p];
   M.awning = { cloth: awning() };
-  const skins = [wallMat, cutMat, stoneMat, PART.wood, PART.iron, tileMat, metal, plankMat, dormMat, roofTint];
+  const skins = [wallMat, cutMat, stoneMat, PART.wood, PART.iron, PART.lace, tileMat, metal, plankMat, dormMat, roofTint];
   const shopsBy = new Map();
   for (const [b, w, s, n, k] of data.shops) { const id = b + ':' + w; (shopsBy.get(id) || shopsBy.set(id, []).get(id)).push([s, n, k]); }
 
