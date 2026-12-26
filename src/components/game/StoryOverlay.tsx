@@ -109,6 +109,7 @@ export const StoryOverlay: React.FC<Props> = ({ hud, story: s, onPause, onSkip, 
         {!s.help && <button type="button" onClick={onPause} aria-label="Pausa" className="w-10 h-10 grid place-items-center rounded-sm bg-black/45 text-white/80 hover:text-white cursor-pointer"><Pause className="w-4 h-4" /></button>}
       </div>
       <div className="absolute inset-0" style={{ background: s.fade === 'white' ? '#dfe9ee' : '#000', opacity: s.fade === 'none' ? 0 : 1, transition: dry ? 'none' : `opacity ${s.fade === 'none' ? 900 : s.fade === 'white' ? 90 : 220}ms` }} />
+      {s.fade === 'black' && <div className="absolute inset-x-0 bottom-[12%] text-center text-[13px] text-white/60 historia-espera">A preparar a cena</div>}
       {s.plate && <div className="absolute inset-0 grid place-items-center text-[clamp(17px,2.2vw,26px)] tracking-[.18em] text-white" style={lapide}>{s.plate}</div>}
       {s.banner && <div className="absolute inset-x-0 top-[34%] text-center text-[clamp(44px,8vw,96px)] leading-none text-white/90 historia-cartao" style={{ ...lapide, textShadow: sombra }}>{s.banner}</div>}
       {s.fade === 'cut' && <button type="button" onClick={onSkip} className="absolute right-3 top-3 h-10 px-4 text-[13px] text-white/45 hover:text-white pointer-events-auto cursor-pointer">Saltar</button>}

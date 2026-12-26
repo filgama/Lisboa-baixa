@@ -386,7 +386,7 @@ export class SurvivalHorrorSandbox {
 
     if (!this.isSoftwareGl && !this.contextLost) {
       if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
-      this.renderer.compile(this.scene, this.camera);
+      if (!this.warming) this.renderer.compile(this.scene, this.camera);
       this.renderer.setRenderTarget(null);
     }
 
@@ -432,8 +432,38 @@ export class SurvivalHorrorSandbox {
     this.placeAtSpawn();
     this.camera.updateProjectionMatrix();
     this.snapCameraImmediate();
-    if (!this.isSoftwareGl) { refineClear(); refineLater(rig.root); refineLater(p.root); refineStep(600); }
+    if (!this.isSoftwareGl) { refineClear(); refineLater(rig.root); refineLater(p.root); }
+    this.warmUp();
+  }
+
+  private warming: { asked: boolean; ready: boolean; drawn: number; since: number } | null = null;
+  /**
+   * Tudo o que um lugar novo obriga a preparar faz-se com o ecrã ainda escuro: programas compilados em paralelo,
+   * malhas leves, mapas de sombra e o reflexo da rua. Quando a cena abre já não há nada por fazer.
+   */
+  private warmUp(): void {
     this.governor?.hold();
+    if (this.isSoftwareGl || this.contextLost || !this.story) return;
+    this.warming = { asked: false, ready: false, drawn: 0, since: performance.now() };
+  }
+  /** um passo do aquecimento; devolve true enquanto o ecrã deve continuar escuro */
+  private warm(): boolean {
+    const w = this.warming; if (!w) return false;
+    // ao fim de 12 segundos abre de qualquer maneira
+    const late = performance.now() - w.since > 12000;
+    if (!w.asked) {
+      // só agora, um fotograma depois de entrar: o protagonista e quem o espera já estão em cena
+      w.asked = true; this.stepSimulation(0.001); cullFields(this.scene, this.camera); this.emitHudSnapshot(true);
+      if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
+      void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined).then(() => { w.ready = true; });
+      this.renderer.setRenderTarget(null);
+    }
+    if (!refineStep(24) && !late) return true;
+    if (!w.ready && !late) return true;
+    this.draw();
+    if (++w.drawn < 3 && !late) return true;
+    this.warming = null as typeof this.warming; this.lastTickMs = performance.now(); this.governor?.hold();
+    return false;
   }
 
   private host(): Host {
@@ -1627,10 +1657,13 @@ export class SurvivalHorrorSandbox {
         return;
       }
 
-      this.readPad(rawDt);
-      this.stepSimulation(rawDt);
-      this.draw();
-      if (!this.isSoftwareGl && FORCED === null) this.easeQuality(rawDt);
+      const cold = this.warm();
+      if (!cold) {
+        this.readPad(rawDt);
+        this.stepSimulation(rawDt);
+        this.draw();
+      }
+      if (!cold && !this.isSoftwareGl && FORCED === null) this.easeQuality(rawDt);
 
       if (this.isSoftwareGl) {
         this.afterDraw(tick);

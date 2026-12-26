@@ -100,8 +100,9 @@ export function refineLater(root: THREE.Object3D, least = 2500): void {
   });
 }
 /** trata a fila sem passar de `budget` ms; as mais pesadas primeiro */
-export function refineStep(budget: number): void {
-  if (!queue.length || !able) return;
+/** devolve true quando já não há nada à espera */
+export function refineStep(budget: number): boolean {
+  if (!queue.length || !able) return true;
   if (queue.length > 1) queue.sort((a, b) => size(a.geometry) - size(b.geometry));
   const t = performance.now();
   while (queue.length && performance.now() - t < budget) {
@@ -111,5 +112,6 @@ export function refineStep(budget: number): void {
     if (twin.has(g)) m.geometry = twin.get(g)!;
     wire(m);
   }
+  return !queue.length;
 }
 export function refineClear(): void { queue = []; }
