@@ -46,9 +46,9 @@ import { storyAudio } from '../story/audio';
 import { PostFx, type Air, type PostLevel } from './render/post';
 import { clock, softenShadows, skipDarkLights } from './render/shade';
 import { mirrorEvery, drawMirrors } from './render/water';
-import { refineClear, refineLater, refineStep } from './render/lod';
+import { refineClear, refineLater, refineStep, spreadCull } from './render/lod';
 import { Governor, ladder } from './render/governor';
-import { cullFields } from '../baixa/field.js';
+import { cullFields, around } from '../baixa/field.js';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
 const MELEE_TIME = { axe: 0.52, knife: 0.26 } as const;
@@ -432,7 +432,7 @@ export class SurvivalHorrorSandbox {
     this.placeAtSpawn();
     this.camera.updateProjectionMatrix();
     this.snapCameraImmediate();
-    if (!this.isSoftwareGl) { refineClear(); refineLater(rig.root); refineLater(p.root); }
+    refineClear();
     this.warmUp();
   }
 
@@ -453,7 +453,7 @@ export class SurvivalHorrorSandbox {
     const late = performance.now() - w.since > 12000;
     if (!w.asked) {
       // só agora, um fotograma depois de entrar: o protagonista e quem o espera já estão em cena
-      w.asked = true; this.stepSimulation(0.001); cullFields(this.scene, this.camera); this.emitHudSnapshot(true);
+      w.asked = true; this.stepSimulation(0.001); refineLater(this.playerRoot); if (this.stage) refineLater(this.stage.root); this.choose(); this.emitHudSnapshot(true);
       if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
       void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined).then(() => { w.ready = true; });
       this.renderer.setRenderTarget(null);
@@ -1676,6 +1676,8 @@ export class SurvivalHorrorSandbox {
 
   private post: PostFx | null = null;
   private readonly air: Air = { density: 0, colour: new THREE.Color(), floor: 0, time: 0, lamp: null };
+  /** escolhe as peças repetidas que o olhar apanha */
+  private choose(): void { cullFields(this.scene, this.camera); spreadCull(this.scene, this.camera, around.value); }
   private draw(): void {
     clock.value = this.elapsedTime;
     const a = this.air, full = !!this.post?.level;
@@ -1685,7 +1687,7 @@ export class SurvivalHorrorSandbox {
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
     refineStep(3);
     this.post?.timer.begin();
-    cullFields(this.scene, this.camera);
+    this.choose();
     drawMirrors(this.renderer, this.scene, this.camera);
     if (this.post) this.post.render(this.scene, this.camera, a); else this.renderer.render(this.scene, this.camera);
     this.post?.timer.end();

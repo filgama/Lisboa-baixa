@@ -85,7 +85,7 @@ export function many(p: Place, id: PropId, part: string, list: Spray[], parent: 
   const m = new THREE.InstancedMesh(q.geo, q.mat, list.length), o = new THREE.Object3D();
   o.rotation.order = 'YXZ';
   list.forEach(([x, y, z, rx, ry, rz, s], i) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
-  m.castShadow = m.receiveShadow = !p.ctx.soft;
+  m.castShadow = m.receiveShadow = !p.ctx.soft; m.userData.espalhado = true;
   m.computeBoundingSphere();
   parent.add(m);
 }

@@ -88,10 +88,10 @@ function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: 
   const grate: THREE.BufferGeometry[] = [new THREE.BoxGeometry(0.62, 0.02, 0.03).translate(0, 0, 0.17), new THREE.BoxGeometry(0.62, 0.02, 0.03).translate(0, 0, -0.17), new THREE.BoxGeometry(0.66, 0.004, 0.36).translate(0, -0.012, 0)]; for (let i = 0; i <= 9; i++) grate.push(new THREE.BoxGeometry(0.026, 0.022, 0.34).translate(-0.3 + i * 0.0667, 0, 0));
   const inlay: number[] = []; for (const [z0, rows] of [[0.5, 3], [0.88, 1]]) for (let j = 0; j < rows; j++) for (let i = 0; i < 14; i++) { const q = 1.02 / 14, x = i * q - 0.51, z = z0 + j * q, e = () => 0.004 + R() * 0.013, a = [x + e(), z + e()], b = [x + e(), z + q - e()], c = [x + q - e(), z + q - e()], d = [x + q - e(), z + e()]; for (const [u, v] of [a, b, c, a, c, d]) inlay.push(u, 0, v); }
   const band = new THREE.BufferGeometry(); band.setAttribute('position', new THREE.Float32BufferAttribute(inlay, 3)); band.computeVertexNormals();
-  // por quarteirões, para que só se desenhe o que se vê
+  // sem placa gráfica, por quarteirões; com ela, a escolha faz-se peça a peça (`espalhado`)
   for (const [geo, mat, list, cast] of [[band, new THREE.MeshStandardMaterial({ color: '#191b1f', roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), bands, false], [slab, new THREE.MeshStandardMaterial({ color: '#8d8573', roughness: 0.62 }), stones, false], [post, new THREE.MeshStandardMaterial({ color: '#1f2826', roughness: 0.5, metalness: 0.5 }), posts, true], [mergeGeometries(grate), new THREE.MeshStandardMaterial({ color: '#101514', roughness: 0.55, metalness: 0.6 }), drains, false]] as const) {
-    const cells = new Map<string, THREE.Matrix4[]>(); for (const m of list) { const k = `${Math.floor(m.elements[12] / 45)},${Math.floor(m.elements[14] / 45)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(m); }
-    for (const q of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, q.length); q.forEach((v, i) => m.setMatrixAt(i, v)); m.receiveShadow = true; m.castShadow = cast; m.computeBoundingSphere(); group.add(m); }
+    const cells = new Map<string, THREE.Matrix4[]>(); for (const m of list) { const k = p.ctx.soft ? `${Math.floor(m.elements[12] / 45)},${Math.floor(m.elements[14] / 45)}` : ''; (cells.get(k) ?? cells.set(k, []).get(k)!).push(m); }
+    for (const q of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, q.length); q.forEach((v, i) => m.setMatrixAt(i, v)); m.receiveShadow = true; m.castShadow = cast; m.computeBoundingSphere(); m.userData.espalhado = true; group.add(m); }
   }
   weather({ traverse: (f: (o: unknown) => void) => group.children.slice(-1).forEach(f) } as any);
   return out;

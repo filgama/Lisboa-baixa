@@ -104,7 +104,7 @@ export function shore(p: Place, kind: keyof typeof KIND, list: Array<[number, nu
     const own = list.filter((_, i) => i % 3 === k); if (!own.length) continue;
     const mesh = new THREE.InstancedMesh(make(k), mat(m), own.length);
     own.forEach(([x, y, z, rx, ry, s], i) => { o.position.set(x, y, z); o.rotation.set(rx, ry, 0); o.scale.setScalar(s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
-    mesh.castShadow = kind === 'sargaco' && !p.ctx.soft; mesh.receiveShadow = !p.ctx.soft; mesh.computeBoundingSphere(); parent.add(mesh);
+    mesh.castShadow = kind === 'sargaco' && !p.ctx.soft; mesh.receiveShadow = !p.ctx.soft; mesh.computeBoundingSphere(); mesh.userData.espalhado = true; parent.add(mesh);
   }
 }
 
