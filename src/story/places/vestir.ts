@@ -114,3 +114,15 @@ export function terrace(p: Place, x: number, y: number, z: number, seed = 1): vo
   }
   p.block(x, z, 0.7, 0.7);
 }
+/** rodapé, friso e sanca moldados à volta de uma sala; `gaps` são os vãos: [lado, de, até], lado 0 = z menor, 1 = x maior, 2 = z maior, 3 = x menor */
+export function mouldings(p: Place, x0: number, x1: number, z0: number, z1: number, y: number, h: number, gaps: Array<[number, number, number]> = [], tint = '#8f8770', rail = 0): void {
+  const strip = (side: number, a: number, b: number, y0: number, hh: number, t: number): void => {
+    const m = (a + b) / 2, l = b - a; if (l < 0.05) return;
+    if (side % 2) p.box('estuque', side === 1 ? x1 - t / 2 : x0 + t / 2, y0, m, t, hh, l, 0, tint); else p.box('estuque', m, y0, side ? z1 - t / 2 : z0 + t / 2, l, hh, t, 0, tint);
+  };
+  for (let side = 0; side < 4; side++) {
+    const [lo, hi] = side % 2 ? [z0, z1] : [x0, x1], cut = gaps.filter((g) => g[0] === side).sort((a, b) => a[1] - b[1]); let at = lo;
+    for (const [, a, b] of [...cut, [side, hi, hi] as [number, number, number]]) { for (const [q, hh, t] of [[0, 0.17, 0.03], [0.17, 0.025, 0.042], [0.195, 0.02, 0.022]]) strip(side, at, a, y + q, hh, t); if (rail) { strip(side, at, a, y + rail, 0.05, 0.034); strip(side, at, a, y + rail + 0.05, 0.02, 0.05); } at = b; }
+    for (const [q, hh, t] of [[-0.2, 0.03, 0.035], [-0.17, 0.05, 0.06], [-0.12, 0.05, 0.1], [-0.07, 0.07, 0.15]]) strip(side, lo, hi, y + h + q, hh, t);
+  }
+}

@@ -1,7 +1,7 @@
 /** Átrio do Elevador, 04:08: o Incinerator, a fita amarela e o coldre vazio. */
 import { booth, desk } from './moveis';
 import * as THREE from 'three';
-import { nightSky, rain } from '../city';
+import { quarter, nightSky, rain } from '../city';
 import { Place, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { cabin, gate, tower } from './elevador';
@@ -27,9 +27,10 @@ export class Atrio extends Place {
     // paredes do átrio e fachadas da rua
     this.wall('lioz', -7, 2.6, -1.7, 2.6, 0, 5.2, 0.4); this.wall('lioz', 1.7, 2.6, 7, 2.6, 0, 5.2, 0.4);
     this.box('lioz', 0, 2.75, 2.6, 3.4, 2.45, 0.4);
-    this.wall('estuque', -7, 2.6, -7, 14, 0, 15, 0.4, [], '#c4a667'); this.wall('estuque', 7, 14, 7, 2.6, 0, 15, 0.4, [], '#a9ab98');
+    // as casas são as mesmas da rua, com os vãos abertos
+    this.seg(-6.8, 2.6, -6.8, 14); this.seg(6.8, 14, 6.8, 2.6); this.seg(-7, 13.8, 7, 13.8);
+    quarter(this, [{ x: -13.8, z: 8.3, w: 14, d: 11.4, y: 0, floors: [4.2, 3.7, 3.5, 3.2], open: [1, 0, 1, 1] }, { x: 13.8, z: 8.3, w: 14, d: 11.4, y: 0, floors: [4.3, 3.6, 3.4, 3], open: [1, 1, 1, 0] }, { x: 0, z: 20.8, w: 27.6, d: 14, y: 0, floors: [4.2, 3.8, 3.5, 3.1] }], [], 60);
     this.fronts();
-    this.wall('estuque', -7, 14, 7, 14, 0, 15, 0.4, [[3, 3, 3.6]], '#b08a74'); this.seg(-4, 14.2, -1, 14.2); this.box(this.paint('#05090a', 1), -2.5, -0.5, 15.6, 7, 6, 0.1);
     this.block(0, 0, 3.4, 4.3); this.nodes.splice(this.nodes.length - 2, 1); this.seg(-1.7, 2.2, -1.7, 2.6); this.seg(1.7, 2.2, 1.7, 2.6);
     for (const x of [-1, 1]) this.block(x * 1.53, -0.5, 0.44, 3);
     this.sign('ELEVADOR DE SANTA JUSTA', 0, 3.5, 2.83, 3.2, 0.42, 0, '#efe7d2', '#2a241a', 0.2);
@@ -51,17 +52,6 @@ export class Atrio extends Place {
   }
   /** prédios da Rua do Ouro com cantaria, sacadas e caixilhos a sério */
   private fronts(): void {
-    for (const s of [-1, 1]) {
-      const X = s * 6.79, ry = -s * Math.PI / 2;
-      for (const z of [4.4, 6.9, 9.4, 11.9]) {
-        if (!(s > 0 && z < 6) && !(s < 0 && z === 6.9)) sash(this, X, 0.1, z, ry, 1.25, 2.55, { door: true, board: z === 9.4 ? 3 : 0 });
-        sash(this, X, 4.25, z, ry, 1.05, 2.15, { balcony: true, board: s < 0 && z === 4.4 ? 2 : 0 }); sash(this, X, 7.9, z, ry, 1.05, 1.9); sash(this, X, 11.3, z, ry, 1, 1.6);
-      }
-      for (const [y, h, t] of [[0, 0.55, 0.12], [3.45, 0.24, 0.2], [7.1, 0.16, 0.14], [14.4, 0.3, 0.5]]) this.box('lioz', X, y, 8.3, t * 2, h, 11.4, 0, '#aaa18b');
-      pipe(this, [[X - s * 0.06, 14.4, 5.65], [X - s * 0.06, 0.2, 5.65]], 0.055);
-    }
-    for (const x of [-5.4, 2.4, 5]) { if (x > -4 && x < -1) continue; sash(this, x, 0.1, 13.79, Math.PI, 1.2, 2.55, { door: true, board: x > 4 ? 2 : 0 }); }
-    for (const x of [-5.2, -2.5, 0.2, 2.9, 5.6]) { sash(this, x, 4.25, 13.79, Math.PI, 1.05, 2.15, { balcony: true }); sash(this, x, 7.9, 13.79, Math.PI, 1.05, 1.9); }
     // guarnição do vão da torre e cornija
     for (const e of [-1, 1]) this.box('lioz', e * 1.86, 0, 2.86, 0.3, 2.72, 0.14, 0, '#b8ae97'); this.box('lioz', 0, 2.72, 2.88, 4.1, 0.24, 0.2, 0, '#b8ae97');
     this.box('lioz', 0, 5.2, 2.72, 14, 0.2, 0.8, 0, '#a89f89'); this.box('lioz', 0, 5.05, 2.78, 14, 0.15, 0.5, 0, '#a89f89'); this.box('lioz', 0, 0, 2.84, 14, 0.45, 0.12, 0, '#8d8572');
