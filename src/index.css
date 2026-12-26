@@ -78,3 +78,17 @@ input[type='range'].ue-slider::-moz-range-thumb {
 .ue-scroll::-webkit-scrollbar-thumb:hover {
   background: #3a4650;
 }
+
+/* Preia-Mar */
+@keyframes historia-cartao {
+  0% { opacity: 0; transform: translateY(10px); }
+  14%, 78% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+.historia-cartao { animation: historia-cartao 4.6s ease-out both; }
+@keyframes historia-bafo { 0%, 100% { opacity: .35; } 45% { opacity: 1; } }
+.historia-bafo { animation: historia-bafo 3.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .historia-cartao, .historia-bafo { animation-duration: 0.01ms; animation-iteration-count: 1; }
+  .historia-cartao { opacity: 1; animation: none; }
+}

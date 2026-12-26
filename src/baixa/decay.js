@@ -1,5 +1,6 @@
 // A Baixa depois do abandono: tempestade, chuva, hera, carros parados, ervas, detritos e cabos.
 import * as THREE from 'three';
+import { BUMP_GLSL } from '../ue5/render/shade';
 import { rng, hash, canvas, texture, merge, boxAt } from './util.js';
 
 const O = new THREE.Object3D();
@@ -29,7 +30,8 @@ export function weather(root) {
         #endif
         vGw=(modelMatrix*g).xyz;vGu=normalize(gn).y;}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vGw;varying float vGu;float gh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
+        varying vec3 vGw;varying float vGu;float gH=0.,gR=0.;${BUMP_GLSL}
+        float gh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
         float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}`)
         .replace('#include <roughnessmap_fragment>', `{float u=vGw.x+vGw.z*1.13,y=vGw.y;
         float big=gn(vec2(u*.16,y*.2))*.6+gn(vec2(u*.7,y*.6))*.4,run=gn(vec2(u*3.1,y*.16))*.65+gn(vec2(u*9.,y*.4))*.35,fine=gn(vec2(u*17.,y*17.));
@@ -37,8 +39,12 @@ export function weather(root) {
         vec3 c=mix(diffuseColor.rgb,vec3(lum),.28);c*=mix(1.,.38,d)*(.86+.24*fine);
         float moss=smoothstep(.55,.8,big*.7+fine*.18+run*.2)*(.35+.65*smoothstep(.2,.9,vGu));c=mix(c,vec3(.075,.1,.045)*(.7+fine*.6),moss*.6);
         float bare=smoothstep(.735,.75,gn(vec2(u*.42+7.,y*.5))*.72+gn(vec2(u*2.3,y*2.3))*.22+fine*.1);c=mix(c,vec3(.23,.17,.125)*(.6+.6*fine),bare*step(.12,lum)*.8);
-        diffuseColor.rgb=c*.84;}
-        #include <roughnessmap_fragment>`); };
+        diffuseColor.rgb=c*.84;
+        // relevo e brilho saem da mesma sujidade: reboco caído fica fundo, escorrido fica húmido
+        gH=(lum*.010+fine*.004+run*.003-bare*step(.12,lum)*.014)*smoothstep(42.,14.,length(vViewPosition));gR=fine*.14-d*.26+moss*.2+bare*.1;}
+        #include <roughnessmap_fragment>
+        roughnessFactor=roughnessFactor>.25?clamp(roughnessFactor+gR,.3,1.):roughnessFactor;`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=relief(normal,vViewPosition,gH);'); };
     m.customProgramCacheKey = () => key + '|gasto'; m.needsUpdate = true; });
 }
 
@@ -54,7 +60,7 @@ export function buildRain(scene, n = 5200) {
       void main(){vec3 S=vec3(26.,15.,26.);vec3 q=position*S;q.y-=t*(15.+position.x*5.);q.x+=t*1.6;
       vec3 w=mod(q-c+S*.5,S)-S*.5+c;w+=vec3(-.035,.36,0.)*e;float d=distance(w,c);a=smoothstep(13.,5.,d)*smoothstep(.5,1.6,d);
       gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-    fragmentShader: 'uniform float o;varying float a;void main(){gl_FragColor=vec4(.68,.76,.82,a*o);}',
+    fragmentShader: 'uniform float o;varying float a;void main(){gl_FragColor=vec4(.42,.54,.64,a*o*.55);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
   })); m.frustumCulled = false; scene.add(m);
   return (time, cam) => { U.t.value = time; U.c.value.copy(cam); };
 }

@@ -12,6 +12,8 @@ interface StatusModalOverlayProps {
   onRestart: () => void;
   onReturnTitle: () => void;
   onOpenStudio: () => void;
+  onStoryOption?: (k: 'help' | 'softFlash', on: boolean) => void;
+  softFlash?: boolean;
 }
 
 function formatTime(sec: number): string {
@@ -27,6 +29,8 @@ export const StatusModalOverlay: React.FC<StatusModalOverlayProps> = ({
   onRestart,
   onReturnTitle,
   onOpenStudio,
+  onStoryOption,
+  softFlash,
 }) => {
   if (hud.phase !== 'paused' && hud.phase !== 'victory' && hud.phase !== 'gameover') {
     return null;
@@ -59,26 +63,28 @@ export const StatusModalOverlay: React.FC<StatusModalOverlayProps> = ({
             }`}
           >
             {isVictory
-              ? 'Missão cumprida'
+              ? level === 'preia' ? 'Fim' : 'Missão cumprida'
               : isGameOver
                 ? 'Fim de jogo'
                 : 'Jogo parado'}
           </div>
           <h2 className="font-display font-bold text-[26px] text-[#eff4f7] mt-1">
             {isVictory
-              ? 'A insulina chegou a tempo'
+              ? level === 'preia' ? 'Preia-mar, 04:17' : 'A insulina chegou a tempo'
               : isGameOver
-                ? level === 'baixa' ? 'A Baixa ficou às escuras' : 'O hospital venceu'
+                ? level === 'preia' ? 'A maré não esperou' : level === 'baixa' ? 'A Baixa ficou às escuras' : 'O hospital venceu'
                 : 'Pausa'}
           </h2>
           <p className="text-[14px] text-[#aebcc5] mt-1.5 leading-relaxed">
             {isVictory
-              ? level === 'baixa'
+              ? level === 'preia'
+                ? 'Os relógios marcavam todos a mesma noite. A válvula tem outro final.'
+                : level === 'baixa'
                 ? 'Atravessaste a Baixa, derrotaste a Quimera e largaste do Cais das Colunas com a insulina para a Sofia.'
                 : 'Regressaste ao refúgio a tempo com a caixa térmica de insulina para a Sofia.'
               : isGameOver
-                ? `Caíste na etapa ${hud.mission.stepNumber}/${hud.mission.totalSteps}: ${hud.mission.title}.`
-                : `Etapa atual (${hud.mission.stepNumber}/${hud.mission.totalSteps}): ${hud.mission.title}`}
+                ? level === 'preia' ? 'Recomeças no início desta parte.' : `Caíste na etapa ${hud.mission.stepNumber}/${hud.mission.totalSteps}: ${hud.mission.title}.`
+                : level === 'preia' ? hud.mission.title : `Etapa atual (${hud.mission.stepNumber}/${hud.mission.totalSteps}): ${hud.mission.title}`}
           </p>
         </div>
 
@@ -127,6 +133,18 @@ export const StatusModalOverlay: React.FC<StatusModalOverlayProps> = ({
             <div>
               <span className="text-[#d99b38]">R / E / H / F</span> · Recarregar / Ação / Curar
             </div>
+          </div>
+        )}
+
+        {hud.phase === 'paused' && hud.story && onStoryOption && (
+          <div className="text-[14px] text-[#d3dde3] space-y-2">
+            {([['help', 'Ajudas no ecrã', hud.story.help], ['softFlash', 'Suavizar relâmpagos', !!softFlash]] as const).map(([k, t, on]) => (
+              <label key={k} className="flex items-center gap-2.5 cursor-pointer w-fit">
+                <input type="checkbox" checked={on} onChange={(e) => onStoryOption(k, e.target.checked)} className="w-4 h-4 accent-[#d99b38]" />
+                {t}
+              </label>
+            ))}
+            <p className="text-[#a5b4be]">F acende a lanterna e mostra as horas, T mostra só as horas. R com a arma cheia mostra o carregador.</p>
           </div>
         )}
 

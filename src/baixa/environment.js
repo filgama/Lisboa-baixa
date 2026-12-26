@@ -1,5 +1,6 @@
 // Relevo, calçada, rio, céu, árvores, candeeiros, elétrico e transeuntes.
 import * as THREE from 'three';
+import { BUMP_GLSL } from '../ue5/render/shade';
 import { rng, hash, pick, canvas, texture, Batch, merge, boxAt } from './util.js';
 import { night } from './facades.js';
 
@@ -53,19 +54,22 @@ function noiseTex(seed, base, amp) {
   g.putImageData(im, 0, 0); return texture(c, { repeat: true });
 }
 
+// pesadas de pintar e iguais em todos os cenários da cidade
+const kept = {};
 export function buildGround(data, H, scene, wet = null) {
-  const [mA, mB] = masks(data), step = 5, nx = 236, nz = 260, P = [], I = [], N = [];
+  const [mA, mB] = kept.masks ??= masks(data), step = 5, nx = 236, nz = 260, P = [], I = [], N = [];
   const gx0 = data.grid.x, gz0 = data.grid.z;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = gx0 + i * step, z = gz0 + j * step; P.push(x, H(x, z), z); const a = H(x + 3, z) - H(x - 3, z), b = H(x, z + 3) - H(x, z - 3), l = Math.hypot(a, 6, b); N.push(-a / l, 6 / l, -b / l); }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const o = j * nx + i; I.push(o, o + nx, o + 1, o + 1, o + nx, o + nx + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
   const mat = new THREE.MeshStandardMaterial({ roughness: .9 });
-  const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: cobbles() }, noi: { value: noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null } };
+  const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: kept.cob ??= cobbles() }, noi: { value: kept.noise ??= noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null } };
+  mat.addEventListener('dispose', () => { mA.dispose(); mB.dispose(); });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW;uniform sampler2D mA,mB,cob,noi;uniform float uPud,uT,uRip;uniform samplerCube uCube;float wetR;float gPud;
+      varying vec3 vW;uniform sampler2D mA,mB,cob,noi;uniform float uPud,uT,uRip;uniform samplerCube uCube;float wetR;float gPud;${BUMP_GLSL}
       float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       // anéis da chuva: gradiente de ondas circulares em células
       vec2 rip(vec2 p,float t){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?1.7:2.9)+float(k)*7.3,i=floor(q),f=fract(q)-.5;float r=hs(i),a=fract(t*(.7+.5*r)+r*9.);vec2 o=f-(vec2(hs(i+3.1),hs(i+5.7))-.5)*.5;float d=length(o);g+=o/(d+.001)*sin((d-a*.5)*62.)*smoothstep(.09,.0,abs(d-a*.5))*(1.-a);}return g;}`)
@@ -103,10 +107,11 @@ export function buildGround(data, H, scene, wet = null) {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.06,.045),gPud*.55);
       wetR=mix(mix(wetR,.66,step(.001,uPud)),.5,gPud);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal=relief(normal,vViewPosition,(st.r*(1.-as)+par.r*as*.7)*.016*(1.-gPud)*smoothstep(24.,8.,length(vViewPosition)));
       if(uPud>.001){vec2 w=rip(vW.xz,uT)*uRip*.16*smoothstep(26.,3.,length(vViewPosition));
       vec2 wq=vW.xz+(texture2D(noi,vW.xz/19.+uT*.004).rg-.5)*6.;w+=vec2(sin(wq.x*3.1+wq.y*1.7+uT*1.3),cos(wq.y*2.7-wq.x*1.9+uT*1.1))*.011*smoothstep(38.,4.,length(vViewPosition));
       normal=normalize(mix(normal,normalize((viewMatrix*vec4(w.x,1.,w.y,0.)).xyz),gPud));}`)
-      .replace('#include <opaque_fragment>', `if(uPud>.001){vec3 nw=inverseTransformDirection(normal,viewMatrix),vd=normalize(vW-cameraPosition),rr=reflect(vd,normalize(mix(vec3(0.,1.,0.),nw,.75)));rr.y=abs(rr.y);
+      .replace('#include <opaque_fragment>', `if(uPud>.001){vec3 nw=inverseTransformDirection(normal,viewMatrix),vd=inverseTransformDirection(normalize(-vViewPosition),viewMatrix),rr=reflect(vd,normalize(mix(vec3(0.,1.,0.),nw,.75)));rr.y=abs(rr.y);
         float fr=.05+.95*pow(1.-max(dot(-vd,nw),0.),4.);vec3 mir=textureCube(uCube,vec3(-rr.x,rr.yz)).rgb;outgoingLight=mix(outgoingLight,mir,clamp(fr*(gPud*.92+(1.-gPud)*.16),0.,.95));}
       #include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=wetR;');
@@ -144,6 +149,7 @@ export function buildWater(scene) {
   for (let i = 0; i < 40; i++) { const f = i / 40, y = f => 78 + 110 * (2 * f - 1) ** 2, z0 = A[1] + f * 1010, z1 = z0 + 25.4; br.box(-3440, (y(f) + y(f + 1 / 40)) / 2, (z0 + z1) / 2, 1, 0, 5, 5 + Math.abs(y(f) - y(f + 1 / 40)), 26, red); }
   br.box(-3050, 110, 2900, 1, 0, 14, 82, 14, wh); br.box(-3050, 165, 2900, 1, 0, 7, 28, 6, wh); br.box(-3050, 170, 2900, 1, 0, 28, 4, 4, wh);
   const mm = br.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), false); far.add(mm); scene.add(far);
+  scene.userData.agua = { mesh: m, normal: t };
   return dt => { t.offset.x += dt * .012; t.offset.y += dt * .02; };
 }
 
@@ -233,7 +239,7 @@ export function buildStreetLife(data, H, scene, wallLamps, { people = true, tram
   return { update, lamps: all, setNight(v) { glow.emissiveIntensity = v * 5; pool.visible = v > 0; tram.userData.light.emissiveIntensity = v * 1.4; }, tram };
 }
 
-function tramModel() {
+export function tramModel() {
   const g = new THREE.Group(), M = o => new THREE.MeshStandardMaterial(o), y = M({ color: '#f2b61c', roughness: .35 }), w = M({ color: '#f4eedd', roughness: .4 }), d = M({ color: '#23211f', roughness: .6 }), gl = M({ color: '#39464a', roughness: .08, metalness: .3, emissive: '#ffc37a', emissiveIntensity: 0 });
   const add = (mat, ...l) => { const m = new THREE.Mesh(merge(l), mat); m.castShadow = true; m.receiveShadow = true; g.add(m); };
   const hullS = (W, L, r) => { const s = new THREE.Shape(); s.moveTo(-W, -L + r); s.quadraticCurveTo(-W, -L, 0, -L - .25); s.quadraticCurveTo(W, -L, W, -L + r); s.lineTo(W, L - r); s.quadraticCurveTo(W, L, 0, L + .25); s.quadraticCurveTo(-W, L, -W, L - r); return s; };

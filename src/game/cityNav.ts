@@ -21,11 +21,12 @@ export class CityNav {
   private cx = 1e9;
   private cz = 1e9;
 
-  constructor(segs: readonly Seg[], start: { x: number; z: number }) {
+  /** `u`: lado de cada célula do mapa de caminhos; meio metro para interiores */
+  constructor(segs: readonly Seg[], start: { x: number; z: number }, private readonly u = 1) {
     let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
     for (const s of segs) { a = Math.min(a, s[0], s[2]); c = Math.max(c, s[0], s[2]); b = Math.min(b, s[1], s[3]); d = Math.max(d, s[1], s[3]); }
-    this.x0 = Math.floor(a) - 2; this.z0 = Math.floor(b) - 2;
-    this.w = Math.ceil(c) + 3 - this.x0; this.h = Math.ceil(d) + 3 - this.z0;
+    this.x0 = Math.floor(a / u) - 2; this.z0 = Math.floor(b / u) - 2;
+    this.w = Math.ceil(c / u) + 3 - this.x0; this.h = Math.ceil(d / u) + 3 - this.z0;
     this.blocked = new Uint8Array(this.w * this.h);
     for (const s of segs) this.insert(s);
     // o que se alcança a pé a partir do início
@@ -45,7 +46,7 @@ export class CityNav {
   }
   private key(i: number, j: number): number { return (i + 4096) * 8192 + j + 4096; }
   private index(x: number, z: number): number {
-    return Math.min(this.h - 1, Math.max(0, Math.floor(z) - this.z0)) * this.w + Math.min(this.w - 1, Math.max(0, Math.floor(x) - this.x0));
+    return Math.min(this.h - 1, Math.max(0, Math.floor(z / this.u) - this.z0)) * this.w + Math.min(this.w - 1, Math.max(0, Math.floor(x / this.u) - this.x0));
   }
   private insert(s: Seg): void {
     const l = Math.hypot(s[2] - s[0], s[3] - s[1]), n = Math.ceil(l / 4) + 1, seen = new Set<number>();
@@ -56,12 +57,12 @@ export class CityNav {
       const g = this.grid.get(id);
       if (g) g.push(s); else this.grid.set(id, [s]);
     }
-    const m = Math.ceil(l * 2) + 1;
+    const u = this.u, m = Math.ceil((l * 2) / u) + 1;
     for (let k = 0; k <= m; k++) {
       const px = s[0] + ((s[2] - s[0]) * k) / m, pz = s[1] + ((s[3] - s[1]) * k) / m;
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-        const x = Math.floor(px) + i, z = Math.floor(pz) + j;
-        if (this.toSeg(s, x + 0.5, z + 0.5) < 0.55) this.blocked[this.index(x, z)] = 1;
+        const x = (Math.floor(px / u) + i + 0.5) * u, z = (Math.floor(pz / u) + j + 0.5) * u;
+        if (this.toSeg(s, x, z) < (u < 1 ? 0.33 : 0.55)) this.blocked[this.index(x, z)] = 1;
       }
     }
   }
@@ -130,16 +131,16 @@ export class CityNav {
     let best = 1e9, o = { x, z };
     for (let r = 1; r < 40 && best > 1e8; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-      const px = Math.floor(x) + i + 0.5, pz = Math.floor(z) + j + 0.5, d = Math.hypot(px - x, pz - z);
+      const px = (Math.floor(x / this.u) + i + 0.5) * this.u, pz = (Math.floor(z / this.u) + j + 0.5) * this.u, d = Math.hypot(px - x, pz - z);
       if (d < best && this.reachable(px, pz) && this.clearance(px, pz) >= room) { best = d; o = { x: px, z: pz }; }
     }
     return o;
   }
 
-  /** recalcula as distâncias a pé até ao alvo, num quadrado de 48 m de raio */
+  /** recalcula as distâncias a pé até ao alvo, num quadrado de 48 células de raio */
   retarget(x: number, z: number): void {
     const { N, R, field, queue } = this;
-    this.cx = Math.floor(x); this.cz = Math.floor(z);
+    this.cx = Math.floor(x / this.u); this.cz = Math.floor(z / this.u);
     field.fill(-1);
     let a = 0, b = 0;
     const put = (i: number, j: number, v: number) => {
@@ -157,7 +158,7 @@ export class CityNav {
   }
   /** direção a seguir para chegar ao alvo, ou null se não houver caminho por perto */
   steer(x: number, z: number): [number, number] | null {
-    const { N, R, field } = this, i = Math.floor(x) - this.cx + R, j = Math.floor(z) - this.cz + R;
+    const { N, R, field, u } = this, i = Math.floor(x / u) - this.cx + R, j = Math.floor(z / u) - this.cz + R;
     const at = (p: number, q: number) => (p < 0 || q < 0 || p >= N || q >= N ? -1 : field[q * N + p]);
     let best = at(i, j), o: [number, number] | null = null;
     if (best < 0) best = 1e9;
@@ -165,13 +166,13 @@ export class CityNav {
       if (!a && !b) continue;
       const v = at(i + a, j + b);
       if (v < 0 || v >= best || (a && b && (at(i + a, j) < 0 || at(i, j + b) < 0))) continue;
-      best = v; o = [Math.floor(x) + a + 0.5 - x, Math.floor(z) + b + 0.5 - z];
+      best = v; o = [(Math.floor(x / u) + a + 0.5) * u - x, (Math.floor(z / u) + b + 0.5) * u - z];
     }
     if (!o) return null;
     const l = Math.hypot(...o) || 1;
     return [o[0] / l, o[1] / l];
   }
-  /** passos de 1 m entre dois pontos de todo o mapa, ou -1 */
+  /** passos de uma célula entre dois pontos de todo o mapa, ou -1 */
   pathLength(ax: number, az: number, bx: number, bz: number): number {
     const D = new Int32Array(this.w * this.h).fill(-1), q = [this.index(ax, az)], end = this.index(bx, bz);
     D[q[0]] = 0;

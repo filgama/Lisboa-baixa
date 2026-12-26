@@ -1,0 +1,135 @@
+/** Rua do Ouro às 03:47: a frente do rio sobe a rua com um elétrico a boiar. */
+import * as THREE from 'three';
+import { carve, city, nightSky, rain, type City } from '../city';
+import { Place, seeded, type PlaceCtx, type Script } from '../place';
+import type { Seg } from '../../game/cityNav';
+import { storyAudio } from '../audio';
+import { bags, crate } from './props';
+
+const START = 118, END = -122;
+const DOORS = [[58, 1], [12, -1], [-30, 1], [-74, -1]] as const;
+export function tram(p: Place): THREE.Group {
+  const g = new THREE.Group(), y = p.paint('#d9a514', 0.4), w = p.paint('#e6dfc8', 0.5), k = p.paint('#0d1214', 0.12), i = p.glow('#ffb45a', 0.9);
+  p.box(y, 0, 0.5, 0, 2.3, 1.15, 8.2, 0, null, g); p.box(w, 0, 2.35, 0, 2.3, 0.35, 8.2, 0, null, g); p.box(p.paint('#5c4a30', 0.7), 0, 2.7, 0, 2, 0.22, 7.6, 0, null, g); p.box(k, 0, 0.1, 0, 1.8, 0.4, 5, 0, null, g);
+  for (const s of [-1, 1]) for (let n = 0; n < 7; n++) { p.box(n === 3 ? i : k, s * 1.12, 1.65, -3.3 + n * 1.1, 0.04, 0.7, 0.9, 0, null, g); p.box(y, s * 1.14, 1.6, -3.85 + n * 1.1, 0.05, 0.8, 0.14, 0, null, g); }
+  for (const s of [-1, 1]) { p.box(k, 0, 1.6, s * 4.1, 1.9, 0.75, 0.05, 0, null, g); p.box(p.glow('#ffe2a8', 5), 0, 0.95, s * 4.13, 0.28, 0.28, 0.06, 0, null, g); }
+  p.sign('28', 0, 2.52, -4.13, 0.6, 0.3, Math.PI, '#14130e', '#f4ecd0', 1).removeFromParent();
+  p.bar('ferro', [0, 2.9, 0.4], [0, 4.2, 2.6], 0.025, null, false, g);
+  return g;
+}
+export class Rua extends Place {
+  spawn = { x: 0, z: START - 4, yaw: Math.PI };
+  private readonly town: City;
+  private front = START + 26;
+  private go = false;
+  private readonly shops: Array<{ x0: number; x1: number; z: number; f: number }> = [];
+  private readonly wave = new THREE.Group();
+  constructor(c: PlaceCtx) {
+    super(c);
+    this.cell = 1;
+    this.startWeapons = ['axe', 'shotgun'];
+    this.fog = ['#122022', 0.014];
+    this.far = 700;
+    this.ambient = 0.3;
+    this.view = { arm: 2.2, height: 1.64, shoulder: 0.56, fov: 64, ceiling: 99 };
+    this.pace = { walk: 3.1, sprint: 5.4, drain: 5 };
+    this.town = city(this, -150, -12, 190, { landmarks: false, reach: c.soft ? 0 : 60 });
+    this.nodes.push(...this.open());
+    const y = (x: number, z: number) => this.floor(x, z), R = seeded(6);
+    this.seg(-12, START + 3, 12, START + 3);
+    // restos da rua: cabos caídos, sacos, caixotes, calçada levantada
+    for (const [x, z] of [[-2, 84], [2.2, 40], [-1.6, -14], [2, -64]]) { bags(this, x, y(x, z), z, 3, 3, 0.1); }
+    for (const [x, z] of [[2.6, 66], [-2.8, 18], [1.4, -36], [-2.4, -88]]) crate(this, x, y(x, z), z, 0.9, z);
+    for (let i = 0; i < 5; i++) { const z = 96 - i * 44, a = (R() - 0.5) * 6; this.bar('ferro', [-5, y(-5, z) + 5.6, z], [a, y(a, z - 5) + 0.05, z - 5], 0.02, '#4a4f4c'); this.bar('ferro', [a, y(a, z - 5) + 0.05, z - 5], [a + 1.4, y(a, z - 9) + 0.05, z - 9], 0.02, '#4a4f4c'); }
+    const stone = this.paint('#16181a', 0.6), pale = this.paint('#c6bfac', 0.7);
+    for (let i = 0; i < 6; i++) { const z = 90 - i * 36; for (let n = 0; n < 40; n++) { const t = n / 40, x = (t < 0.6 ? (n % 2 ? 0.12 : -0.12) : (n % 2 ? 1 : -1) * (1 - t) * 2), q = z + 1.6 - t * 3.4; this.box(n % 7 === 6 ? pale : stone, x + (R() - 0.5) * 0.1, y(x, q) + 0.002, q, 0.12, 0.035, 0.12, R() * 3); } }
+    // quatro lojas abertas: porta, balcão, prateleiras e qualquer coisa que valha o desvio
+    const cuts: Array<{ min: [number, number, number]; max: [number, number, number] }> = [], lamp0 = this.lamp(0, 9, 0, '#ffc37a', 7, 8);
+    for (const [name, z, s, tint] of [['LUVARIA', 58, 1, '#8a6a4a'], ['OURIVESARIA', 12, -1, '#b08a3c'], ['LIVRARIA', -30, 1, '#6d7f8a'], ['RELOJOARIA', -74, -1, '#c9b27a']] as const) {
+      const w = this.side(z, s); if (w > 13) continue;
+      const f = y(s * (w - 0.6), z), a = s * (w + 0.25), b = s * (w + 5.2), X = (d: number) => s * (w + d), wood = '#5a4632';
+      this.shops.push({ x0: Math.min(s * (w - 0.3), b), x1: Math.max(s * (w - 0.3), b), z, f });
+      cuts.push({ min: [Math.min(s * (w - 0.9), a), f - 0.6, z - 1.35], max: [Math.max(s * (w - 0.9), a), f + 2.6, z + 1.35] }, { min: [Math.min(a, b), f - 0.6, z - 2.6], max: [Math.max(a, b), f + 3.1, z + 2.6] });
+      // o quarto
+      const mid = X(2.72); this.box('madeira', mid, f - 0.14, z, 5, 0.14, 5.2, 0, '#8d7050'); this.box('estuque', mid, f + 3, z, 5, 0.12, 5.2, 0, '#b9ae94');
+      this.box('estuque', X(5.2), f, z, 0.12, 3, 5.2, 0, '#a99b7c'); for (const q of [-1, 1]) this.box('estuque', mid, f, z + q * 2.6, 5, 3, 0.12, 0, '#a99b7c');
+      for (const q of [-1, 1]) this.box('estuque', X(0.3), f, z + q * 1.98, 0.12, 3, 1.25, 0, '#a99b7c'); this.box('estuque', X(0.3), f + 2.6, z, 0.12, 0.4, 2.7, 0, '#a99b7c');
+      for (const q of [-1, 1]) this.box('madeira', X(0), f - 0.1, z + q * 1.41, 0.9, 2.8, 0.14, 0, wood); this.box('madeira', X(0), f + 2.56, z, 0.9, 0.16, 2.96, 0, wood);
+      this.sign(name, X(-0.5), f + 2.95, z, 2.3, 0.36, -s * Math.PI / 2, '#1d1710', '#d9bf80', 0.5);
+      // soleira de pedra, da calçada até ao soalho
+      this.box('lioz', X(-0.32), f - 0.8, z, 1.3, 0.815, 2.96, 0, '#c8bfa8');
+      // balcão ao lado, prateleiras no fundo
+      this.box('madeira', X(3), f, z - 1.5, 0.6, 0.95, 1.8, 0, wood); this.box('marmore', X(3), f + 0.95, z - 1.5, 0.7, 0.05, 1.9, 0, '#b8ae98');
+      const thing = this.paint(tint, 0.6);
+      for (const h of [0.5, 1.15, 1.8]) { this.box('madeira', X(4.95), f + h, z, 0.36, 0.05, 4.8, 0, wood); for (let i = 0; i < 16; i++) if (R() > 0.35) this.box(thing, X(4.95), f + h + 0.05, z - 2.2 + i * 0.29, 0.18, 0.12 + R() * 0.32, 0.08 + R() * 0.14, R() * 0.5); }
+      this.box(this.glow('#ffc37a', 1.2), X(2.6), f + 2.78, z, 0.3, 0.1, 0.3);
+      if (name === 'RELOJOARIA') for (let i = 0; i < 4; i++) this.clock(X(1 + i * 1.1), f + 1.8, z + 2.52, Math.PI, 0.24);
+      const wx = [X(0.25), X(5)] as const; this.seg(wx[0], z - 2.5, wx[1], z - 2.5); this.seg(wx[0], z + 2.5, wx[1], z + 2.5); this.seg(X(4.75), z - 2.5, X(4.75), z + 2.5); this.block(X(3), z - 1.5, 0.7, 1.9);
+      for (const q of [-1, 1]) { this.seg(X(0.3), z + q * 2.5, X(0.3), z + q * 1.35); this.seg(X(0.3), z + q * 1.35, X(-0.3), z + q * 1.35); }
+    }
+    carve(this.town, cuts);
+    this.tick((_, __, v) => { let d = 1e9; for (const q of this.shops) { const e = Math.abs(q.z - v.player.z); if (e < d) { d = e; lamp0.position.set((q.x0 + q.x1) / 2, q.f + 2.4, q.z); } } });
+    // o rio: frente de espuma e massa de água atrás
+    const m = new THREE.MeshStandardMaterial({ color: '#2a423c', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.93 }), foam = new THREE.MeshStandardMaterial({ color: '#c9d2c4', roughness: 0.9 });
+    const body = new THREE.Mesh(new THREE.PlaneGeometry(46, 260, 20, 60).rotateX(-Math.PI / 2).translate(0, 0, 131), m), crest = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 46, 9, 40).rotateZ(Math.PI / 2).scale(1, 1, 1.5), m); crest.position.set(0, -0.55, 0.7);
+    this.wave.add(body, crest);
+    const tufts: THREE.Mesh[] = []; for (let i = 0; i < 90; i++) { const t = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12 + R() * 0.24, 0), foam); t.position.set((R() - 0.5) * 24, 0, R() * 2.2 - 0.4); t.userData.s = R() * 9; this.wave.add(t); tufts.push(t); }
+    const base = Float32Array.from(body.geometry.attributes.position.array as Float32Array);
+    this.root.add(this.wave);
+    const car = tram(this); this.wave.add(car); const lamp = this.lamp(0, 1.6, -1, '#ffce86', 16, 15, this.wave);
+    this.tick((dt, t, v) => {
+      if (this.go) { const gap = this.front - v.player.z, k = gap > 34 ? 8.6 : gap > 16 ? 4.9 : gap > 2 ? 3.7 : 2.2; this.front = Math.max(END - 8, this.front - dt * k); }
+      this.wave.position.set(0, this.level(), this.front);
+      const p = body.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(base[i * 3] * 0.7 + t * 3) * 0.08 + Math.sin(base[i * 3 + 2] * 0.5 - t * 4) * 0.1); p.needsUpdate = true;
+      tufts.forEach((o) => { o.position.y = Math.sin(t * 6 + o.userData.s) * 0.22 + 0.1; o.rotation.x = t * 2 + o.userData.s; });
+      car.position.set(Math.sin(t * 0.7) * 1.2, -0.55 + Math.sin(t * 1.7) * 0.14, 7); car.rotation.set(Math.sin(t * 1.3) * 0.07, 0.25 + Math.sin(t * 0.5) * 0.25, Math.sin(t * 1.1) * 0.12); lamp.position.set(car.position.x, 1.2, 2.4);
+      this.dread = this.go ? Math.min(1, 1.2 - (this.front - v.player.z) / 50) : 0.4;
+      if (this.go && this.front < v.player.z - 1.4 && (this.bite -= dt) <= 0) { this.bite = 0.8; this.host.hurt(7); this.host.shake(0.35); }
+    });
+    const flash = nightSky(this, { k: 1.2 });
+    rain(this, 3600);
+    this.hemi('#5c7c82', '#161c1a', 0.6);
+    this.lightning([0.5, 0.8, 0.6], 3.4, 5.5, flash);
+  }
+  private bite = 0;
+  private side(z: number, s: number): number { let d = 14; for (const [ax, az, bx, bz] of this.town.segs) { if (az > z === bz > z) continue; const x = (ax + ((z - az) / (bz - az)) * (bx - ax)) * s; if (x > 0.5 && x < d) d = x; } return d; }
+  /** paredes da cidade com os vãos das quatro lojas abertos e o que ficaria dentro delas tirado */
+  private open(): Seg[] {
+    const out: Seg[] = [], rooms = DOORS.map(([z, s]) => ({ z, s, w: this.side(z, s) })).filter((r) => r.w <= 13);
+    // parte tudo em troços de meio metro junto às lojas e deita fora os que caem no vão ou no quarto
+    for (const g of this.town.segs) {
+      const [ax, az, bx, bz] = g, near = rooms.filter((r) => Math.min(az, bz) < r.z + 2.6 && Math.max(az, bz) > r.z - 2.6 && Math.max(ax * r.s, bx * r.s) > r.w - 0.8 && Math.min(ax * r.s, bx * r.s) < r.w + 5.2);
+      if (!near.length) { out.push(g); continue; }
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25); let from = -1;
+      for (let i = 0; i <= n; i++) {
+        const k = (i + 0.5) / n, x = ax + (bx - ax) * k, z = az + (bz - az) * k, keep = i < n && !near.some((r) => { const d = x * r.s - r.w, q = Math.abs(z - r.z); return (d > -0.8 && d < 0.45 && q < 1.35) || (d >= 0.45 && d < 5 && q < 2.5); });
+        if (keep && from < 0) from = i;
+        if (!keep && from >= 0) { out.push([ax + ((bx - ax) * from) / n, az + ((bz - az) * from) / n, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]); from = -1; }
+      }
+    }
+    return out;
+  }
+  private shop(x: number, z: number) { return this.shops?.find((q) => x > q.x0 && x < q.x1 && Math.abs(z - q.z) < 2.6); }
+  indoors(x: number, z: number): boolean { return !!this.shop(x, z); }
+  private level(): number { return Math.max(7.5, this.floor(0, this.front) + 1.1); }
+  floor(x: number, z: number): number { return this.shop(x, z)?.f ?? (this.town ? this.town.floor(x, z) : 6); }
+  /** a espuma da frente é baixa: quem é apanhado ainda pode fugir */
+  waterAt(x: number, z: number): number { return z > this.front ? Math.min(this.level(), this.floor(x, z) + Math.min(1.25, 0.15 + (z - this.front) * 0.22)) : -99; }
+  protected *play(): Script {
+    const T = 'TOMÁS', y = this.floor(0, START);
+    this.host.arm(['axe', 'shotgun'], { shotgun: [5, 6] });
+    storyAudio.creak(1.2);
+    yield* this.film({ from: [2.4, y + 0.7, START - 14], to: [2, y + 1.1, START - 19], look: [0, y + 2, START + 20], time: 5.6, fov: 50 });
+    this.go = true; storyAudio.water(1.6); this.host.shake(0.8);
+    this.say(T, 'O muro cedeu.', 1.8); this.say(T, 'Corre!', 1.4);
+    this.host.turn(Math.PI);
+    let n = 0; for (const z of [70, 26, -8, -52, -92]) { const s = n++ % 2 ? 1 : -1, id = z; this.offerFoe(s * 2.6, id); }
+    // quem se desvia leva qualquer coisa, mas o rio não espera
+    for (const [i, q] of this.shops.entries()) this.spawnPickup(`loja${i}`, i % 2 ? 'medkit' : 'ammo_shotgun', i % 2 ? 'estojo médico' : 'cartuchos', q.x0 < 0 ? q.x0 + 1.9 : q.x1 - 1.9, q.z + 0.9);
+    let roar = 0; this.tick((dt) => { if ((roar -= dt) <= 0) { roar = 3.4; storyAudio.water(0.8); } });
+    yield* this.reach(this.nav.snap(0, END, 0.6), 5, 'Rua acima, até ao elevador');
+    this.cut('corrente');
+  }
+  /** infetados que aparecem à medida que se sobe */
+  private offerFoe(x: number, z: number): void { let done = false; this.tick((_, __, v) => { if (!done && v.player.z < z + 26) { done = true; this.foe('runner', x, z, true); } }); }
+}
