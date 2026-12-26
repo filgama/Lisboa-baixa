@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { cullFields } from './field.js';
 import { buildCity, night } from './facades.js';
 import { makeGround, buildGround, buildWater, buildSky, buildStreetLife } from './environment.js';
+import { pisoTeatro } from './monumentos.js';
 import { buildLandmarks } from './landmarks.js';
 import { makePlayer } from './player.js';
 import { PostFx } from '../ue5/render/post';
@@ -46,7 +47,7 @@ async function start() {
   await step(.9, 'A colocar monumentos e candeeiros'); const marcos = buildLandmarks(data, H, scene, city.colliders, art); const life = buildStreetLife(data, H, scene, city.wallLamps, { people: buildPeople, traffic: buildTraffic, colliders: city.colliders });
   const movel = buildFurniture(data, H, scene, city.colliders);
   const noite = buildNight(life.lamps, [[15, H(15, 284), 284, 21, 1.5], [47, H(47, 388), 388, 10, 1.3], [-236, H(-236, -400), -408, 40, .9], [-207.5, H(-207, -307), -307, 6, 1.5], [-206, H(-196, -127), -124, 9, 1.2], [-258, H(-246, -352), -350, 26, .8], [-219.6, H(-219, -355), -355, 7, .8], [-190.3, H(-190, -262), -262, 7, .8], [85, 1, 512, 9, .8], [-56, H(-56, -287), -287, 6, .9]]);
-  const P = makePlayer(camera, H, city.colliders, data.land, stage); P.still = still;
+  const P = makePlayer(camera, pisoTeatro(H), city.colliders, data.land, stage); P.still = still;
 
   const sun = new THREE.DirectionalLight(), sc = sun.shadow.camera, SH = 85; sun.castShadow = true; Object.assign(sc, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 520 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight('#fff', '#8a7d68', .5); scene.add(hemi);

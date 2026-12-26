@@ -56,8 +56,12 @@ export function estacao({ group, lioz, glass, wood, carve, H }) {
   group(x, z, ry, [[lioz, P], [glass, G], [wood, M]], H(x, z) - .1);
 }
 
+const arcado = (c, w, y0, h, g = 0) => { const W = w / 2 + g; return [[c - W, y0 - g], ...arc(c, y0 + h - w / 2, W, W, Math.PI, 0, 14), [c + W, y0 - g]]; };
 /** Teatro Nacional D. Maria II (Lodi, 1846): pórtico jónico de seis colunas com Apolo e as musas no frontão */
-export function teatro({ group, block, carve, lioz, recesso, wood, H }) {
+/** altura a que se anda na escadaria do teatro; fora dela, o chão */
+export const pisoTeatro = H => { const ry = Math.atan2(6.8, 20.7), c = Math.cos(ry), s = Math.sin(ry); let y0; return (x, z) => { const g = H(x, z), dx = x + 236.2, dz = z + 405.4, a = dx * c - dz * s, b = dx * s + dz * c; if (Math.abs(a) > 9.6 || b < -1 || b > 9) return g; y0 ??= H(-236, -400); return Math.max(g, y0 + Math.min(1.65, 1.65 - (b - 6.5) * .963)); }; };
+export function teatro({ group, block, carve, lioz, recesso, wood, glass, iron, std, H }) {
+  const caixa = std('#e6e2d6', { roughness: .7 }); caixa.userData.pedra = true; const G = [], C = [], I = [];
   const P = [], D = [], M = [], HC = 9.7, Y = 1.65, Z = 5.4, sx = [-7.4, -4.44, -1.48, 1.48, 4.44, 7.4];
   for (let i = 0; i < 9; i++) P.push(boxAt(0, Y - .09 - i * .183, 2.6 + i * .19, 18.6 + i * .16, .184, 7.6 + i * .38));
   for (const x of sx) {
@@ -74,12 +78,46 @@ export function teatro({ group, block, carve, lioz, recesso, wood, H }) {
   // Apolo ao centro, as musas de pé e sentadas até aos rios nos cantos
   const rel = [['gloria_m', 1.42, 0, 0], ['valor_m', 1.15, -1.5, .1], ['genio_m', 1.15, 1.5, -.1], ['gloria_m', .95, -2.75, .25], ['gloria_m', .95, 2.75, -.3], ['valor_m', .82, -3.9, .25], ['genio_m', .82, 3.9, -.25], ['rio_m', .92, 5.5, 0], ['rio_m', .92, -5.5, Math.PI]];
   for (const [n, k, x, r] of rel) { const g = carve(n, k, 0, 0, 0, r); if (!g) continue; g.computeBoundingBox(); P.push(g.scale(1, 1, .55).translate(x, B + .3 - g.boundingBox.min.y, 5.85)); }
-  const top = carve('navegador', 1.75, 0, B + R + .9, 4.6), ta = carve('dama', 1.35, -W + .5, B + .95, 4.6), me = carve('dama', 1.35, W - .5, B + .95, 4.6, -.4); if (top) P.push(top, ta, me); P.push(boxAt(0, B + R + .35, 4.6, 1.5, 1.1, 1.4), boxAt(-W + .5, B + .45, 4.6, 1.2, 1, 1.2), boxAt(W - .5, B + .45, 4.6, 1.2, 1, 1.2));
-  // parede do fundo com três portas e as sobrejanelas
-  P.push(wall([[-8.85, 0], [8.85, 0], [8.85, T + .2], [-8.85, T + .2]], [-5.9, -2.95, 0, 2.95, 5.9].flatMap(x => [[[x - .8, Y + .02], [x - .8, Y + 3.4], [x + .8, Y + 3.4], [x + .8, Y + .02]], [[x - .75, Y + 5.2], [x - .75, Y + 7.9], [x + .75, Y + 7.9], [x + .75, Y + 5.2]]]), .6, -.4));
-  for (const x of [-5.9, -2.95, 0, 2.95, 5.9]) { P.push(...[[Y + 3.5, 2.1, .2], [Y + 3.85, 2.3, .14], [Y + 8.05, 2, .2], [Y + 5.1, 2, .16]].map(([y, w, h]) => boxAt(x, y, .3, w, h, .3)), ...[-.9, .9].flatMap(u => [boxAt(x + u, Y + 1.7, .25, .2, 3.4, .14), boxAt(x + u, Y + 6.5, .25, .18, 2.8, .14)])); M.push(boxAt(x, Y + 1.7, -.1, 1.7, 3.5, .1), ...[-.4, .4].flatMap(u => [.75, 2.1, 3].map(y => boxAt(x + u, Y + y, -.03, .56, y > 2.5 ? .5 : 1, .06))), boxAt(x, Y + 6.55, -.05, .08, 2.8, .08), ...[5.9, 6.6, 7.3].map(y => boxAt(x, Y + y, -.05, 1.6, .06, .07))); D.push(boxAt(x, Y + 6.5, -.2, 1.6, 2.9, .05)); }
+  const top = carve('navegador', 1.75, 0, B + R + .9, 4.6);
+  // Talia e Melpómene, nos cantos: a figura do pedestal com o braço caído e a palma recolhida
+  const musa = (x, e) => { const g = carve('dama', 1.0, 0, 0, 0); if (!g) return []; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { let X = p.getX(i), Y0 = p.getY(i); if (X > .3 && Y0 > 2.2) { const t = Math.min(1, (X - .3) / .2), a = -1.35 * t, u = X - .3, v = Y0 - 2.4; X = .3 + u * Math.cos(a) - v * Math.sin(a); Y0 = 2.4 + u * Math.sin(a) + v * Math.cos(a); } if (Y0 > 2.9 && X < -.25) { Y0 = 2.9 + (Y0 - 2.9) * .13; } p.setXYZ(i, X, Y0, p.getZ(i)); } g.computeVertexNormals(); g.computeBoundingBox(); const k = g.boundingBox; return [g.translate(.15, -k.min.y, -(k.max.z + k.min.z) / 2).scale(e, 1, 1).rotateY(e * .12).translate(x, B + 1.25, 4.75)].map(g => { if (e < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } g.computeVertexNormals(); } return g; }); };
+  if (top) P.push(top, ...musa(-W + 1, 1), ...musa(W - 1, -1)); P.push(boxAt(0, B + R + .35, 4.6, 1.5, 1.1, 1.4)); for (const e of [-1, 1]) P.push(boxAt(e * (W - 1), B + .5, 4.7, 1.9, 1.3, 2), boxAt(e * (W - 1), B + 1.17, 4.7, 2.1, .16, 2.2));
+  // caixilharia branca de uma janela em arco
+  const caixilho = (x, w, y0, h, z, O = C) => { const m = y0 + h - w / 2; O.push(boxAt(x, y0 + h / 2, z, .09, h, .07), boxAt(x, m, z, w, .1, .08), boxAt(x, y0 + .06, z, w, .12, .08), ...[-1, 1].flatMap(e => [boxAt(x + e * (w / 2 - .05), (y0 + m) / 2, z, .1, m - y0, .08), boxAt(x + e * w / 4, (y0 + m) / 2, z, .04, m - y0, .05)]), ...[1, 2, 3].map(i => boxAt(x, y0 + (m - y0) * i / 4, z, w, .04, .05)), tube(arc(x, m, w / 2 - .04, w / 2 - .04, Math.PI, 0, 12), .05, z)); };
+  /** o corpo do teatro nas quatro faces: rés do chão de junta fendida, andar nobre em arco, cornija à altura do pórtico, ático com óculos em meia-lua */
+  const corpo = () => {
+    const TOPO = 17.6, corrida = (x0, x1, z, prof) => new THREE.ExtrudeGeometry(new THREE.Shape(prof.map(p => new THREE.Vector2(...p))), { depth: x1 - x0, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(x1, 0, z);
+    const CORN = [[-.4, T - .1], [.05, T - .1], [.05, T + .3], [.1, T + .32], [.1, T + .6], [.18, T + .66], [.18, T + .74], [0, T + .78], [0, T + 1.45], [.12, T + 1.55], [.2, T + 1.7], [.55, T + 1.76], [.55, T + 1.92], [.68, T + 2.04], [.68, T + 2.1], [0, T + 2.24], [-.4, T + 2.24]], FIM = [[-.4, TOPO - .55], [.06, TOPO - .55], [.08, TOPO - .4], [.3, TOPO - .3], [.34, TOPO - .08], [.42, TOPO], [.42, TOPO + .06], [-.4, TOPO + .3]], CORD = [[-.1, 4.72], [.08, 4.72], [.1, 4.84], [.1, 5.06], [.2, 5.12], [.2, 5.24], [0, 5.34], [-.1, 5.34]];
+    // cada troço: de x0 a x1, face da parede em z; j janelas, p portas, l óculos, q pilastras, r relevos do ático
+    const troco = ({ x0, x1, z, j = [], p = [], l = [], q = [], r = [] }) => {
+      const w = x1 - x0, m = (x0 + x1) / 2, no = [...j, ...p], pedra = [], fenda = [], vidro = [], cx = [], fe = [], pau = [];
+      pedra.push(wall([[x0, 0], [x1, 0], [x1, TOPO], [x0, TOPO]], [...j.map(c => arcado(c, 1.3, 1.7, 2.55)), ...p.map(c => arcado(c, 1.7, .12, 4.15)), ...no.map(c => arcado(c, 1.3, 5.9, 3.4)), ...l.map(c => arc(c, 14.75, 1.02, .98, Math.PI, 0, 14))], .5, z - .5), corrida(x0, x1, z, CORN), corrida(x0, x1, z, FIM), corrida(x0, x1, z, CORD), boxAt(m, .35, z + .06, w, .7, .16));
+      for (let y = .95; y < 4.7; y += .54) { const cut = [...j.filter(() => y > 1.55 && y < 4.4).map(c => [c - .84, c + .84]), ...p.filter(() => y < 4.4).map(c => [c - 1.04, c + 1.04])].sort((a, b) => a[0] - b[0]); let s = x0; for (const [a, b] of [...cut, [x1, x1]]) { if (a - s > .1) fenda.push(boxAt((a + s) / 2, y, z, a - s, .045, .012)); s = b; } }
+      for (const c of j) { pedra.push(tube(arcado(c, 1.3, 1.7, 2.55, .09), .07, z + .02, 5), boxAt(c, 1.6, z + .09, 1.75, .16, .24)); vidro.push(boxAt(c, 3, z - .4, 1.4, 2.7, .04)); caixilho(c, 1.3, 1.7, 2.55, z - .3, cx); }
+      for (const c of p) { pedra.push(tube(arcado(c, 1.7, .12, 4.15, .1), .09, z + .02, 5)); pau.push(boxAt(c, 2.2, z - .32, 1.8, 4.3, .08), boxAt(c, 3.4, z - .25, 1.7, .12, .08), ...[-.42, .42].flatMap(u => [1, 2.35].map(y => boxAt(c + u, y, z - .26, .56, 1.1, .06)))); }
+      for (const c of no) {
+        pedra.push(tube(arcado(c, 1.3, 5.9, 3.4, .12), .09, z + .03, 5), tube(arcado(c, 1.3, 5.9, 3.4, .3).slice(1, -1), .045, z + .03, 4), boxAt(c, 5.78, z + .12, 1.9, .2, .3), boxAt(c, 9.42, z + .06, .26, .4, .2)); vidro.push(boxAt(c, 7.6, z - .4, 1.4, 3.6, .04)); caixilho(c, 1.3, 5.9, 3.4, z - .3, cx);
+        fe.push(boxAt(c, 6.85, z + .02, 1.3, .05, .05), boxAt(c, 6.02, z + .02, 1.3, .04, .04), ...Array.from({ length: 9 }, (_, i) => boxAt(c - .6 + i * .15, 6.43, z + .02, .022, .82, .022)));
+        // painel com grinalda por cima de cada janela
+        pedra.push(boxAt(c, 10.28, z + .03, 1.36, .07, .1), boxAt(c, 9.86, z + .03, 1.36, .07, .1), ...[-.65, .65].map(u => boxAt(c + u, 10.07, z + .03, .07, .44, .1)), tube([[c - .5, 10.2], [c - .25, 10.04], [c, 10.0], [c + .25, 10.04], [c + .5, 10.2]], .06, z + .03, 5), ball(c, 10.1, z + .02, .1), ball(c - .5, 10.18, z + .02, .07), ball(c + .5, 10.18, z + .02, .07));
+      }
+      for (const c of l) { pedra.push(tube([[c - 1.1, 14.72], ...arc(c, 14.75, 1.1, 1.06, Math.PI, 0, 14), [c + 1.1, 14.72]], .07, z + .02, 5), boxAt(c, 14.66, z + .06, 2.5, .15, .2)); vidro.push(boxAt(c, 15.25, z - .4, 2.1, 1.1, .04)); cx.push(tube(arc(c, 14.75, .96, .92, Math.PI, 0, 14), .05, z - .3, 5), tube(arc(c, 14.75, .45, .43, Math.PI, 0, 10), .025, z - .3, 4), ...[.2, .4, .6, .8].map(t => limbo([c, 14.75, z - .3], [c + Math.cos(t * Math.PI) * .95, 14.75 + Math.sin(t * Math.PI) * .9, z - .3], .04)), boxAt(c, 14.8, z - .3, 1.9, .09, .07)); }
+      for (const c of q) { pedra.push(boxAt(c, 8.2, z + .1, .98, 5.75, .22), boxAt(c, 5.5, z + .13, 1.14, .34, .3), boxAt(c, 2.5, z + .08, 1.1, 4.4, .18), boxAt(c, 11.17, z + .14, 1.24, .16, .32), boxAt(c, 10.92, z + .13, 1, .3, .26)); for (const e of [-1, 1]) pedra.push(new THREE.CylinderGeometry(.24, .24, .34, 16).rotateX(Math.PI / 2).translate(c + e * .5, 10.88, z + .14), new THREE.TorusGeometry(.15, .035, 5, 14).translate(c + e * .5, 10.88, z + .32), ball(c + e * .5, 10.88, z + .32, .06)); }
+      for (const c of r) { pedra.push(...[14.55, 16.05].map(y => boxAt(c, y, z + .04, 2.5, .1, .14)), ...[-1.2, 1.2].map(u => boxAt(c + u, 15.3, z + .04, .1, 1.5, .14))); const g = carve('rio_m', .92, 0, 0, 0, c > 0 ? 0 : Math.PI); if (g) { g.computeBoundingBox(); const k = g.boundingBox, f = Math.min(2.1 / (k.max.x - k.min.x), 1.25 / (k.max.y - k.min.y)); pedra.push(g.translate(-(k.max.x + k.min.x) / 2, -k.min.y, -(k.max.z + k.min.z) / 2).scale(f, f, f * .35).translate(c, 14.62, z + .06)); } }
+      for (let i = 0; i + 1 < l.length; i++) if (l[i + 1] - l[i] < 5) { const c = (l[i] + l[i + 1]) / 2; pedra.push(boxAt(c, 15.1, z + .05, .16, .7, .12), ball(c, 15.55, z + .06, .17, 1, 1, .6), ball(c, 14.75, z + .05, .11, 1, 1.4, .6)); }
+      return [pedra, fenda, vidro, cx, fe, pau];
+    };
+    const X = 30.95, F = 29.7, passo = (n, L) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * L / n), frente = [-1, 1].flatMap(e => { const m = a => a.map(v => v * e).sort((a, b) => a - b), t = (a, b) => ({ x0: Math.min(a * e, b * e), x1: Math.max(a * e, b * e) }); return [{ ...t(8.8, 18.3), z: .55, j: m([10.5, 13.5, 16.5]), l: m([10.5, 13.5, 16.5]) }, { ...t(18.3, X), z: .85, j: m([20.7, 28.2]), p: m([24.45]), l: m([24.45]), q: m([18.85, 22.55, 26.35, 30.3]), r: m([20.7, 28.2]) }]; });
+    const lado = passo(7, F), tras = passo(15, 2 * X), faces = [[0, 0, 0, [...frente]], [X - .5, -F / 2, Math.PI / 2, [{ x0: -F / 2 - .4, x1: F / 2 + .5, z: .5, j: lado, l: lado, q: [-F / 2 + .1, F / 2 - .1] }]], [-X + .5, -F / 2, -Math.PI / 2, [{ x0: -F / 2 - .5, x1: F / 2 + .4, z: .5, j: lado, l: lado, q: [-F / 2 + .1, F / 2 - .1] }]], [0, -F + .2, Math.PI, [{ x0: -X, x1: X, z: .4, j: tras, l: tras }]]];
+    P.push(boxAt(0, (T + 2 + TOPO) / 2, -.2, 17.8, TOPO - T - 2, .6), corrida(-8.8, 8.8, .1, FIM));
+    for (const [x, z, a, T] of faces) for (const t of T) troco(t).forEach((L, i) => [P, D, G, C, I, M][i].push(...L.map(g => g.rotateY(a).translate(x, 0, z))));
+  };
+  // parede do fundo: cinco portas em arco e, por cima, as janelas do andar nobre
+  const U = [-5.9, -2.95, 0, 2.95, 5.9]; P.push(wall([[-8.85, 0], [8.85, 0], [8.85, T + .2], [-8.85, T + .2]], U.flatMap(x => [arcado(x, 1.7, Y + .02, 4), arcado(x, 1.3, 6.6, 3.3)]), .6, -.4));
+  for (const x of U) { P.push(tube(arcado(x, 1.7, Y, 4, .1), .09, .22), tube(arcado(x, 1.3, 6.6, 3.3, .1), .07, .22), boxAt(x, 6.5, .26, 1.8, .16, .3)); M.push(boxAt(x, Y + 2, -.1, 1.8, 4.1, .1), ...[-.4, .4].flatMap(u => [.75, 2.1, 3.2].map(y => boxAt(x + u, Y + y, -.03, .56, y > 3 ? .6 : 1, .06)))); G.push(boxAt(x, 8.2, -.2, 1.4, 3.5, .05)); caixilho(x, 1.3, 6.6, 3.3, -.1); }
+  corpo();
   P.push(boxAt(0, T, 2.9, 15.6, .2, 5));
-  const ry = Math.atan2(6.8, 20.7); group(-236.2, -405.4, ry, [[lioz, P], [recesso, D], [wood, M]], H(-236, -400)); block(-236.2, -405.4, ry, 18.8, 1.2, 0, 0); { const c = Math.cos(ry), s = Math.sin(ry); for (const x of sx) block(-236.2 + x * c + Z * s, -405.4 - x * s + Z * c, ry, 1.2, 1.2); }
+  const ry = Math.atan2(6.8, 20.7); group(-236.2, -405.4, ry, [[lioz, P], [recesso, D], [wood, M], [glass, G], [caixa, C], [iron, I]], H(-236, -400)); block(-236.2, -405.4, ry, 18.8, 1.2, 0, 0); for (const e of [-1, 1]) { block(-236.2, -405.4, ry, .3, 6.2, e * 9.3, 3.4); block(-236.2, -405.4, ry, 9.6, .7, e * 13.6, .3); block(-236.2, -405.4, ry, 12.8, 1.2, e * 24.7, .4); } { const c = Math.cos(ry), s = Math.sin(ry); for (const x of sx) block(-236.2 + x * c + Z * s, -405.4 - x * s + Z * c, ry, 1.2, 1.2); }
 }
 
 /** Elevador de Santa Justa (Mesnier du Ponsard, 1902): sete andares de chapa rebitada e renda neogótica, miradouro e passadiço para o Carmo.
@@ -194,4 +232,36 @@ export function rossio({ group, block, carve, S, lioz, bronze, std }) {
     const J = []; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; J.push(tube([[2.6, 4.02], [2.85, 3.9], [3.1, 3.2], [3.22, 2.2], [3.3, .6]].map(([r, h]) => [Math.cos(a) * r, h, Math.sin(a) * r]), .022)); if (i % 2) J.push(tube([[1.35, 6.2], [1.5, 6.1], [1.7, 5.4], [1.78, 4]].map(([r, h]) => [Math.cos(a) * r, h, Math.sin(a) * r]), .016)); if (i % 2 === 0) J.push(tube([[3.9, 1.9], [3.6, 2.9], [3.0, 3.8], [2.5, 4.2], [2.2, 4.0]].map(([r, h]) => [Math.cos(a) * r, h, Math.sin(a) * r]), .018)); }
     group(x, z, 0, [[lioz, [lathe([[5.7, 0], [5.7, .18], [5.45, .22], [5.38, .62], [5.55, .72], [5.55, .88], [4.95, .9], [4.95, .4], [0, .4]], 64)]], [water, [new THREE.CircleGeometry(4.96, 48).rotateX(-Math.PI / 2).translate(0, .66, 0), new THREE.CircleGeometry(2.4, 32).rotateX(-Math.PI / 2).translate(0, 3.98, 0), new THREE.CircleGeometry(1.22, 24).rotateX(-Math.PI / 2).translate(0, 6.18, 0)]], [verde, B], [jet, J]]); block(x, z, .4, 8.6, 8.6); block(x, z, .4 + Math.PI / 4, 8.6, 8.6);
   }
+}
+
+/** Sé de Lisboa, frente poente: duas torres com ameias, portal românico em arquivoltas e rosácea. O corpo atrás é o edifício da cidade. */
+export function se({ group, block, pedra, recesso, glass, wood }) {
+  const P = [], D = [], G = [], M = [], ry = Math.atan2(-.995, .098), rom = (c, w, y0, h, g = 0) => arcado(c, w, y0, h, g);
+  const ameias = (x0, x1, z, y, a = 0, ox = 0, oz = 0) => { const n = Math.round((x1 - x0) / 1.75), p = (x1 - x0) / n; for (let i = 0; i < n; i++) for (const g of [boxAt(x0 + (i + .5) * p, y + .6, z, p * .58, 1.2, .6), new THREE.ConeGeometry(p * .44, .42, 4).rotateY(Math.PI / 4).scale(1, 1, .75).translate(x0 + (i + .5) * p, y + 1.4, z)]) P.push(g.rotateY(a).translate(ox, 0, oz)); };
+  const W = 9.6, F = 10.2, A = 27;
+  for (const e of [-1, 1]) {
+    const cx = e * 9.6, cz = 3.2 - F / 2;
+    for (const [a, w, d] of [[0, W, F], [Math.PI / 2, F, W], [-Math.PI / 2, F, W], [Math.PI, W, F]]) {
+      const put = (L, ...g) => L.push(...g.map(q => q.rotateY(a).translate(cx, 0, cz))), z = d / 2;
+      put(P, wall([[-w / 2, -5], [w / 2, -5], [w / 2, A], [-w / 2, A]], [rom(0, .5, 6.2, 2.4), rom(0, 1.3, 12.6, 3.1), rom(-1.35, 1.5, 19.8, 4.4), rom(1.35, 1.5, 19.8, 4.4)], .8, z - .8));
+      put(D, boxAt(0, 12, z - 1.1, w - 1.7, 30, .1));
+      // colunelos e arquivoltas dos vãos
+      for (const [c, q, y, h] of [[0, 1.3, 12.6, 3.1], [-1.35, 1.5, 19.8, 4.4], [1.35, 1.5, 19.8, 4.4]]) { put(P, tube(rom(c, q, y, h, .13), .1, z + .02), tube(rom(c, q, y, h, .36).slice(1, -1), .07, z + .02)); for (const s of [-1, 1]) put(P, cyl(c + s * (q / 2 - .12), y, z - .3, .1, .1, h - q / 2, 8), boxAt(c + s * (q / 2 - .12), y + h - q / 2 + .06, z - .3, .34, .24, .34)); put(P, boxAt(c, y - .12, z + .05, q + .7, .24, .3)); }
+      // contrafortes de canto, cordões e cachorrada
+      for (const s of [-1, 1]) put(P, boxAt(s * (w / 2 - .62), 6.7, z + .22, 1.5, 23.4, .5), new THREE.BoxGeometry(1.5, .1, .74).rotateX(.75).translate(s * (w / 2 - .62), 18.55, z + .2));
+      put(P, boxAt(0, 11.3, z + .06, w + .1, .3, .3), boxAt(0, 18.85, z + .1, w + .2, .34, .4), boxAt(0, .2, z + .2, w + .4, 2.2, .6), boxAt(0, A - .3, z + .18, w + .66, .32, .6)); for (let i = 0; i < 9; i++) put(P, boxAt((i - 4) * w / 9.2, A - .72, z + .1, .3, .5, .42));
+      ameias(-w / 2 - .1, w / 2 + .1, z + .1, A - .1, a, cx, cz);
+    }
+    P.push(boxAt(cx, A - .4, cz, W - .2, .4, F - .2), new THREE.ConeGeometry(4.4, 1.6, 4).rotateY(Math.PI / 4).translate(cx, A + .5, cz));
+  }
+  // corpo central recuado: portal fundo, cordão, rosácea e terraço ameado
+  const z = 2.4; P.push(wall([[-4.9, -5], [4.9, -5], [4.9, 20], [-4.9, 20]], [rom(0, 6, 0, 9), arc(0, 14.9, 2.5, 2.5, 0, Math.PI * 2, 40).slice(0, -1)], .7, z - .7));
+  for (let i = 0; i < 5; i++) { const w = 6 - i * .62, h = 9 - i * .36, d = z - i * .36; P.push(wall(rom(0, w + .9, -.2, h + .45), [rom(0, w - .62, -.1, h - .31)], .3, d - .5), tube(rom(0, w, .3, h - .3, -.08), .13, d - .12)); for (const s of [-1, 1]) P.push(boxAt(s * (w / 2 - .06), h - w / 2 + .1, d - .1, .46, .42, .46), boxAt(s * (w / 2 - .06), .35, d - .1, .44, .7, .44)); }
+  M.push(boxAt(0, 3.6, z - 1.95, 3.7, 7.6, .16), ...[-1, 1].flatMap(s => [1.3, 3.3, 5.1].map(y => boxAt(s * .82, y, z - 1.84, 1.3, 1.6, .1)))); D.push(boxAt(0, 4.4, z - 2.06, 7, 9.4, .1));
+  P.push(boxAt(0, 10.7, z + .1, 9.6, .34, .5), boxAt(0, 18.6, z + .12, 9.6, .34, .5)); for (let i = 0; i < 9; i++) P.push(boxAt((i - 4) * 1.02, 10.32, z + .08, .3, .42, .4)); ameias(-4.8, 4.8, z - .2, 19.9);
+  for (const [r, t] of [[2.62, .16], [2.95, .09], [2.3, .1], [.62, .1]]) P.push(new THREE.TorusGeometry(r, t, 8, 44).translate(0, 14.9, z + (r > 2.4 ? .03 : -.3)));
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = Math.cos(a), s = Math.sin(a), b = a + Math.PI / 12; P.push(limbo([c * .62, 14.9 + s * .62, z - .3], [c * 1.75, 14.9 + s * 1.75, z - .3], .11), new THREE.TorusGeometry(.4, .06, 6, 16).translate(Math.cos(b) * 1.86, 14.9 + Math.sin(b) * 1.86, z - .3)); }
+  G.push(new THREE.CircleGeometry(2.5, 36).translate(0, 14.9, z - .5)); for (let i = 0; i < 7; i++) P.push(boxAt(0, -.1 - i * .17, z + 1.4 + i * .34, 9.5, .18, 2.8 + i * .68));
+  block(324.8, 131.7, ry, 9.8, 2.6, 0, 1.1); for (const e of [-1, 1]) block(324.8, 131.7, ry, 10.4, 10.8, e * 9.6, -1.7);
+  group(324.8, 131.7, ry, [[pedra, P], [recesso, D], [glass, G], [wood, M]]);
 }

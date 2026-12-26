@@ -269,6 +269,17 @@ export function encardir(g, c = .34) {
   for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), A = n.getX(i), E = n.getY(i), C = n.getZ(i), l = Math.hypot(A, E, C) || 1; let h = 0, t = 0; for (const d of D) { const f = (d[0] * A + d[1] * E + d[2] * C) / l; if (f < .22) continue; t += f; for (const e of [.62, 1.05]) if (G3[id(X + d[0] * e + A / l * .12, Y + d[1] * e + E / l * .12, Z + d[2] * e + C / l * .12)]) { h += f; break; } } o[i] = t ? h / t : 0; }
   g.setAttribute('sujo', new THREE.BufferAttribute(o, 1)); return g;
 }
+/** malha para ver de longe: junta os vértices de cada cubo de lado `c` que olham para o mesmo lado e deita fora os triângulos que colapsam */
+export function aligeirar(g, c = .12) {
+  const p = g.attributes.position, n = g.attributes.normal, N = p.count, ix = g.index, m = ix ? ix.count : N, casa = new Map(), quem = new Uint32Array(N), rep = [];
+  for (let i = 0; i < N; i++) {
+    const a = n.getX(i), b = n.getY(i), d = n.getZ(i), A = Math.abs(a), B = Math.abs(b), D = Math.abs(d), f = A >= B && A >= D ? (a > 0 ? 0 : 1) : B >= D ? (b > 0 ? 2 : 3) : d > 0 ? 4 : 5;
+    const k = ((Math.round(p.getX(i) / c) + 4096) * 8192 + Math.round(p.getZ(i) / c) + 4096) * 8192 * 8 + (Math.round(p.getY(i) / c) + 1024) * 8 + f; let r = casa.get(k); if (r === undefined) { casa.set(k, r = rep.length); rep.push(i); } quem[i] = r;
+  }
+  const I = []; for (let k = 0; k < m; k += 3) { const a = quem[ix ? ix.getX(k) : k], b = quem[ix ? ix.getX(k + 1) : k + 1], d = quem[ix ? ix.getX(k + 2) : k + 2]; if (a !== b && b !== d && a !== d) I.push(a, b, d); }
+  const o = new THREE.BufferGeometry(); for (const [nome, t] of Object.entries(g.attributes)) { const S = t.itemSize, v = new t.array.constructor(rep.length * S); rep.forEach((i, j) => { for (let k = 0; k < S; k++) v[j * S + k] = t.array[i * S + k]; }); o.setAttribute(nome, new THREE.BufferAttribute(v, S, t.normalized)); }
+  o.setIndex(I); o.boundingSphere = g.boundingSphere; return o;
+}
 /** moldura corrida à volta de um bloco de `w` por `d`: lista de [altura, saliência] */
 export function girdle(x, z, w, d, prof) {
   const B = new Batch();

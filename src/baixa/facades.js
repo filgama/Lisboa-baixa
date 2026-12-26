@@ -158,7 +158,7 @@ const PLACE = (x, z) => (Math.abs(x + 28) < 4 && Math.abs(z - 285) < 4) || x > -
 
 
 /** pisos medidos de edifícios que o OSM só dá por número de andares: Teatro D. Maria II e Estação do Rossio */
-const REAL = { 77473968: [5.6, 5.4, 3.2], 696491837: [5.6, 5.4], 96530649: [7, 6, 5.6] };
+const REAL = { 77473968: [17.6], 696491837: [5.6, 5.4], 96530649: [7, 6, 5.6] };
 export function buildCity(data, scene, { worn = 1 } = {}) {
   const art = wallTextures(), wallMat = wallMaterial(art, false), cutMat = wallMaterial(art, true), roofMat = new THREE.MeshStandardMaterial({ map: roofTexture(), vertexColors: true, roughness: .95, side: THREE.DoubleSide });
   const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
@@ -203,6 +203,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
       if (type === 2) { plain(y0 + (from ?? 0), top, new THREE.Color('#d8cdbb')); return; }
       const arcade = royal && type === 0 && isArcade(ax, az, bx, bz), cimo = b.core && !royal && L > 6 && r1 * 11 % 1 < .3 && b.k !== 'theatre';
       if (!arcade) colliders.push([ax, az, bx, bz]);
+      if (b.k === 'theatre') { plain(y0 - 7, y0, STONE); plain(y0, top); return; }   // a cantaria está em monumentos.js
       if (type === 1 || L < 1.7) {
         const c = type === 1 ? new THREE.Color('#e3dccd').lerp(col, .35) : col;
         plain(y0 - 7, y0, plinth);
@@ -230,8 +231,8 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
           }
           let kind = f === 0 ? null : royal ? (f === 1 ? 'noble' : 'sill') : f === nf - 1 && nf > 3 ? (cimo ? 'balcony' : 'attic') : f === 1 ? 'balcony' : f === 2 && r1 > .55 ? 'balcony' : 'sill';
           if (!b.core && f > 0) kind = f === nf - 1 && nf > 2 ? 'attic' : r1 > .6 ? 'balcony' : 'sill';
-          if (church && f > 0) kind = 'attic';
-          if (f === 0) {
+          if (church && f > 0) kind = 'attic'; if (type === 3) kind = f === nf - 1 && nf > 3 ? 'attic' : 'sill';   // traseiras: só janelas de peito
+          if (f === 0 && type !== 3) {
             for (let i = 0; i < n; i++) {
               if (church && (L < 9 || i !== n >> 1)) { face(i * bw, (i + 1) * bw, y, y + fh, 0, STONE, [0, 1 - 1 / 8 + .01, bw / 12, 1 - .01]); continue; }
               const sh = shopAt.get(i), k = sh || (b.core && !royal && !church && hash(b.id + i * 31 + wi) < (worn < .5 ? .62 : .42)) ? 'shop' : 'door', v = rowV(ROWS[k]), u = Math.floor(hash(b.id + i * 7) * 4) / 4;
@@ -252,9 +253,9 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
           y += fh;
         });
         // cada prédio tem as suas manias: sacada corrida no andar nobre, gelosias de madeira
-        if (b.core && !royal && L > 6 && r0 * 7 % 1 < .3 && nf > 2) for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); add('gallery', x, y0 + floors[0], z, ry, bw / 3, floors[1] / 3.6, '#ffffff'); }
+        if (b.core && !royal && type !== 3 && L > 6 && r0 * 7 % 1 < .3 && nf > 2) for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); add('gallery', x, y0 + floors[0], z, ry, bw / 3, floors[1] / 3.6, '#ffffff'); }
         // e, em muitos prédios, outra no último piso, a todo o comprimento
-        if (cimo && nf > 3) for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); add('gallery', x, top - floors[nf - 1], z, ry, bw / 3, floors[nf - 1] / 3.6, '#ffffff'); }
+        if (cimo && type !== 3 && nf > 3) for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); add('gallery', x, top - floors[nf - 1], z, ry, bw / 3, floors[nf - 1] / 3.6, '#ffffff'); }
         if (b.core && !royal) for (let i = 1; i < n; i += 7) wallLamps.push([...at(i * bw, y0 + 4.1, .75), ry]);
         // trapeiras
         if (b.core && !royal && !b.bare && L > 4 && r2 > .22 && hip) for (let i = 0; i < n; i += r2 > .6 ? 1 : 2) { const [x, , z] = at((i + .5) * bw, 0, -.75); dorm.push(mat4(x, top - .1, z, ry, 1, 1)); add('dormer', x, top - .1, z, ry, 1, 1, paint); }
@@ -263,7 +264,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
       const m = at(L / 2, 0), tr = ch.trim, rx = nz, rz = -nx, B = (s, y, o, W, h, d, c = STONE) => { const p = at(s, y, o); tr.box(p[0], p[1], p[2], rx, rz, W, h, d, c); };
       const run = (prof, y, c = STONE, e = 1) => { for (let i = 0; i < prof.length - 1; i++) { const [ya, oa] = prof[i], [yb, ob] = prof[i + 1], g = ob > oa + .005 ? (yb - ya) < (ob - oa) * .4 ? .5 : .74 : ob < oa - .005 ? 1.08 : 1; tr.quad(at(-oa * e, y + ya, oa), at(L + oa * e, y + ya, oa), at(L + ob * e, y + yb, ob), at(-ob * e, y + yb, ob), c.clone().multiplyScalar(g)); } };
       run(CIMALHA, top);
-      if (type === 0 && !b.bare && !royal && L > 2.5) { const k = Math.max(1, Math.round(L)); for (let i = 0; i < k; i++) { const p = at((i + .5) * L / k, 0, .34), m = mat4(p[0], top + .03, p[2], ry, L / k, 1); m.tint = '#ffffff'; (ch.mods.eave ||= []).push(m); } }
+      if ((type === 0 || type === 3) && !b.bare && !royal && L > 2.5) { const k = Math.max(1, Math.round(L)); for (let i = 0; i < k; i++) { const p = at((i + .5) * L / k, 0, .34), m = mat4(p[0], top + .03, p[2], ry, L / k, 1); m.tint = '#ffffff'; (ch.mods.eave ||= []).push(m); } }
       if (type === 0 && b.core && L > 7 && !arcade) {
         // tubo de queda e cabos presos à cinta
         const s = r1 > .5 ? .3 : L - .3, p = at(s, 0, .07), k = Math.round(H - .7); for (let i = 0; i < k; i++) { const m = mat4(p[0], y0 + i * (H - .7) / k, p[2], ry, 1, (H - .7) / k); m.tint = '#ffffff'; (ch.mods.pipe ||= []).push(m); }
@@ -294,7 +295,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
           ch.roof.i.push(o, o + 1, o + 2);
         }
       }
-    } else if (hip && !tower) {
+    } else if (hip && !tower && b.k !== 'theatre') {
       gableRoof(ch, pts, b, top, rc);
     } else if (hip) {
       let best = 0, ax = 1, az = 0; for (let i = 0; i < pts.length; i++) { const q = pts[(i + 1) % pts.length], d = pts[i].distanceTo(q); if (d > best) { best = d; ax = (q.x - pts[i].x) / d; az = (q.y - pts[i].y) / d; } }
