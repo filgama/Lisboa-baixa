@@ -30,7 +30,7 @@ const medal = z => {
  * @param {(peca: string) => (THREE.BufferGeometry | null)} [art] */
 export function buildLandmarks(data, H, scene, colliders, art = () => null) {
   const carve = (name, k, x, y, z, ry = 0) => { const g = art(name); return g && g.clone().scale(k, k, k).rotateY(ry).translate(x, y, z); };
-  const lioz = ashlar(std('#c9bea8'), 2.1, .78, true), recesso = ashlar(std('#8f8674'), 40, 40, true), bronze = std('#2a5145', { roughness: .48, metalness: .4 }), dark = std('#2b332f', { roughness: .5, metalness: .5 });
+  const lioz = ashlar(std('#c9bea8'), 2.1, .78, true), recesso = ashlar(std('#8f8674'), 40, 40, true), bronze = std('#4b5f55', { roughness: .62, metalness: .3 }), dark = std('#2b332f', { roughness: .5, metalness: .5 });
   bronze.userData.pedra = dark.userData.pedra = true;
   const group = (x, z, ry, parts, y = H(x, z)) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; for (const [mat, list, sombra = true] of parts) { const m = new THREE.Mesh(Array.isArray(list) ? merge(list) : list, mat); m.castShadow = sombra; m.receiveShadow = true; g.add(m); } scene.add(g); return g; };
   const block = (x, z, ry, w, d, ox = 0, oz = 0) => { const c = Math.cos(ry), s = Math.sin(ry), P = (a, b) => [x + (ox + a) * c + (oz + b) * s, z - (ox + a) * s + (oz + b) * c], q = [P(-w / 2, -d / 2), P(w / 2, -d / 2), P(w / 2, d / 2), P(-w / 2, d / 2)]; for (let i = 0; i < 4; i++) colliders.push([...q[i], ...q[(i + 1) % 4]]); };

@@ -183,7 +183,7 @@ def heroi(n, seed, classic):
 if __name__ == '__main__':
     G, C = gloria()
     out = []
-    for name, p, n in (('gloria', G, 17000), ('coroas', C, 2600), ('valor', A := valor(), 15000), ('genio', Bg := genio(), 15000), ('rio', Rr := rio(), 13000), ('valor_m', A, 2600), ('genio_m', Bg, 2600), ('rio_m', Rr, 2200), ('gloria_m', G, 2600), ('viriato', heroi(16, 21, True), 9000), ('navegador', heroi(7, 22, False), 9000)):
+    for name, p, n in (('gloria', G, 9000), ('coroas', C, 2600), ('valor', A := valor(), 9000), ('genio', Bg := genio(), 9000), ('rio', Rr := rio(), 7000), ('valor_m', A, 2600), ('genio_m', Bg, 2600), ('rio_m', Rr, 2200), ('gloria_m', G, 2600), ('viriato', heroi(16, 21, True), 6000), ('navegador', heroi(7, 22, False), 6000)):
         V, F = low(p, n)
         m, N = crease(Mesh(V, F, np.zeros((len(V), 2)), np.ones((len(V), 1)), np.zeros(len(V), int)), 42)
         print(name, len(m.F), m.V.min(0).round(2), m.V.max(0).round(2), flush=True)

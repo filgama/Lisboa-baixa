@@ -27,8 +27,11 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
   const life = buildStreetLife(data, H, scene, city.wallLamps, { tramStop: TRAM as any });
   life.update(0, { x: SPAWN.x, z: SPAWN.z });
   const built = scene.children.filter((o) => !before.has(o));
-  built.forEach(weather);
+  built.forEach((o) => weather(o));
+  const semChao = new Set(scene.children);
   buildGround(data, H, scene, wet as any);
+  // o chão lê o cubo dos reflexos: não pode ser desenhado para dentro dele
+  const chao = scene.children.filter((o) => !semChao.has(o));
   const t = life.tram as THREE.Object3D, f = new THREE.Vector3(0, 0, 1).transformDirection((t.updateMatrixWorld(true), t.matrixWorld)), l = Math.hypot(f.x, f.z) || 1, fx = f.x / l, fz = f.z / l;
   const corner = (a: number, b: number): [number, number] => [t.position.x + fx * a + fz * b, t.position.z + fz * a - fx * b];
   const c4 = [corner(4.3, 1.25), corner(4.3, -1.25), corner(-4.3, -1.25), corner(-4.3, 1.25)];
@@ -182,9 +185,11 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
       const wide = river?.visible ?? false;
       if (river) river.visible = false;
       v.root.visible = false;
+      for (const o of chao) o.visible = false;
       renderer.shadowMap.autoUpdate = false;
       for (let i = 0; i < turns; i++, face++) { renderer.setRenderTarget(cubeT, face % 6); renderer.render(scene, i ? (cube.children[face % 6] as THREE.PerspectiveCamera) : cam); }
       renderer.setRenderTarget(target);
+      for (const o of chao) o.visible = true;
       v.root.visible = shown;
       if (river) river.visible = wide;
       renderer.shadowMap.autoUpdate = shadows;

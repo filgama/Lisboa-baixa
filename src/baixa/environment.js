@@ -138,11 +138,17 @@ export function buildGround(data, H, scene, wet = null) {
       // lajeado claro do Terreiro do Paço
       vec2 sl=fract(e/vec2(1.6,.8)+vec2(floor(e.y/.8)*.5,0.));float jo=smoothstep(0.,.02,sl.x)*smoothstep(0.,.03,sl.y);
       col=mix(col,vec3(.56,.50,.405)*(.84+.16*jo)*(.86+.28*texture2D(noi,e/6.).r),smoothstep(.45,.55,b.g));
+      // placa central do Terreiro: chão cor de areia cortado por linhas claras em diagonal, que lembram as rotas das cartas de marear
+      vec2 tp=e-vec2(-69.6,384.4);float bd=min(min(78.-abs(tp.x),tp.y+76.),52.-tp.y),tf=max(fwidth(tp.x)+fwidth(tp.y),.01);
+      if(bd>0.){vec2 dg=vec2(tp.x+tp.y,tp.x-tp.y)*.7071;float d1=(.5-abs(fract(dg.x/15.)-.5))*15.,d2=(.5-abs(fract(dg.y/15.)-.5))*15.;
+        float ln=max(1.-smoothstep(.17-tf,.17+tf,d1),1.-smoothstep(.17-tf,.17+tf,d2))*step(1.2,bd);ln=max(ln,1.-smoothstep(.6-tf,.6+tf,abs(bd-.6)));
+        float lj=smoothstep(0.,.02,sl.x)*smoothstep(0.,.03,sl.y),pl=hs(floor(e/vec2(1.6,.8)+vec2(floor(e.y/.8)*.5,0.)));
+        vec3 pc=mix(vec3(.47,.385,.285)*(.9+.2*pl),vec3(.70,.65,.555),ln)*mix(1.,.8+.2*lj,1.-smoothstep(20.,60.,length(vViewPosition)))*(.86+.28*texture2D(noi,e/6.).r);col=mix(col,pc,smoothstep(0.,tf,bd));st=mix(st,vec3(.8),smoothstep(0.,tf,bd));}
       float as=smoothstep(.5-fwidth(a.r),.5+fwidth(a.r),a.r);
       vec3 par=texture2D(set,e/2.6+.37).rgb;
       col=mix(col,par*vec3(.36,.355,.34)*(.8+.45*texture2D(noi,vW.xz/3.).r),as);
-      float kw=max(fwidth(a.r),.02),kerb=smoothstep(.17-kw,.17+kw,a.r)*(1.-as);
-      float kj=smoothstep(.0,.012,abs(fract(max(abs(e.x),abs(e.y))/.9)-.5)*.9);col=mix(col,vec3(.5,.475,.42)*(.85+.3*texture2D(noi,vW.xz/1.7).r)*mix(.6,1.,kj),kerb);
+      float kw=max(fwidth(a.r),.02),kerb=smoothstep(.3-kw,.3+kw,a.r)*(1.-as);
+      float kj=smoothstep(.0,.012,abs(fract(max(abs(e.x),abs(e.y))/.9)-.5)*.9);col=mix(col,vec3(.42,.385,.32)*(.85+.3*texture2D(noi,vW.xz/1.7).r)*mix(.6,1.,kj),kerb);
       // a sombra do degrau do lado da estrada, e a sujidade que lá se junta
       col*=1.-.55*smoothstep(.80,.5,a.r)*as;
       vec3 gr=mix(vec3(.13,.21,.07),vec3(.25,.31,.12),texture2D(noi,vW.xz/2.).r);col=mix(col,gr,smoothstep(.4,.6,a.g));
