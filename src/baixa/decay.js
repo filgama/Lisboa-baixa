@@ -248,16 +248,23 @@ export function placeVehicles(data, clear, avoid) {
   return { vehicles: out, segs };
 }
 
-export function buildDecay(scene, { H, nav, walls, vehicles, soft, bounds }) {
+export function buildDecay(scene, { H, nav, walls, vehicles, soft, bounds, ocupado = (_x, _z) => false }) {
   const R = rng(77), leaf = leafTexture(), sm = !soft;
   // veículos
   const pal = ['#5f6f78', '#7d2f28', '#c9c4b4', '#30383c', '#40586a', '#8b8d86', '#3f5141', '#b39a5e'];
   const paint = paintMaterial(), glass = new THREE.MeshStandardMaterial({ color: '#0d1214', roughness: .12, metalness: .4 }), dark = new THREE.MeshStandardMaterial({ color: '#141414', roughness: .85, side: THREE.DoubleSide }), lamp = new THREE.MeshStandardMaterial({ color: '#77746a', roughness: .28, metalness: .2, side: THREE.DoubleSide });
-  const roofs = [];
+  const roofs = [], frotas = [];
+  // o carro trabalhado só existe à volta de quem passa; dali para fora chega a versão leve, e para lá de 260 m nada
+  const frota = (geo, far, mat, l, put, sombra = false) => {
+    if (!l.length) return; const a = instanced(scene, geo, mat, l, put, sombra), M = [], C = a.instanceColor && a.instanceColor.array.slice(), b = new THREE.InstancedMesh(far, mat, l.length);
+    for (let i = 0; i < l.length; i++) { const m = new THREE.Matrix4(); a.getMatrixAt(i, m); M.push(m); } if (C) b.instanceColor = new THREE.InstancedBufferAttribute(C.slice(), 3);
+    b.castShadow = sombra; b.receiveShadow = true; a.frustumCulled = b.frustumCulled = false; scene.add(b);
+    frotas.push((x, z) => { const n = [0, 0], ms = [a, b]; M.forEach((m, i) => { const d = Math.hypot(m.elements[12] - x, m.elements[14] - z); if (d > 260) return; const k = d < 30 ? 0 : 1, j = n[k]++; ms[k].setMatrixAt(j, m); if (C) for (let q = 0; q < 3; q++) ms[k].instanceColor.array[j * 3 + q] = C[i * 3 + q]; }); ms.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (C) m.instanceColor.needsUpdate = true; }); });
+  };
   for (const k of ['car', 'van', 'bus']) {
-    const l = vehicles.filter(v => v.kind === k), G = carBody(k), put = v => { const s = Math.sin(v.a), c = Math.cos(v.a), f = H(v.x + s * v.L * .4, v.z + c * v.L * .4), b = H(v.x - s * v.L * .4, v.z - c * v.L * .4), h = hash(Math.round(v.x * 9)); O.position.set(v.x, (f + b) / 2 - h * .07, v.z); O.rotation.set(-Math.atan2(f - b, v.L * .8), v.a, (h - .5) * .05, 'YXZ'); };
-    const m = instanced(scene, G.body, paint, l, (v, i, q) => { put(v); q.setColorAt(i, new THREE.Color(k === 'bus' ? '#c8a53a' : pal[Math.floor(hash(Math.round(v.z * 7)) * pal.length)])); }, sm);
-    void m; instanced(scene, G.glass, glass, l, put); instanced(scene, G.dark, dark, l, put, sm); instanced(scene, G.lights, lamp, l, put);
+    const l = vehicles.filter(v => v.kind === k), G = carBody(k), F = carBody(k, .3), put = v => { const s = Math.sin(v.a), c = Math.cos(v.a), f = H(v.x + s * v.L * .4, v.z + c * v.L * .4), b = H(v.x - s * v.L * .4, v.z - c * v.L * .4), h = hash(Math.round(v.x * 9)); O.position.set(v.x, (f + b) / 2 - h * .07, v.z); O.rotation.set(-Math.atan2(f - b, v.L * .8), v.a, (h - .5) * .05, 'YXZ'); };
+    frota(G.body, F.body, paint, l, (v, i, q) => { put(v); q.setColorAt(i, new THREE.Color(k === 'bus' ? '#c8a53a' : pal[Math.floor(hash(Math.round(v.z * 7)) * pal.length)])); }, sm);
+    frota(G.glass, F.glass, glass, l, put); frota(G.dark, F.dark, dark, l, put, sm); frota(G.lights, F.lights, lamp, l, put);
     for (const v of l) if (k === 'bus' || hash(Math.round(v.x * 3)) < .3) for (let i = 0; i < (k === 'bus' ? 46 : 12); i++) { const a = (R() - .5) * v.L * .95, b = (R() - .5) * v.W * 1.05, s = Math.sin(v.a), c = Math.cos(v.a), top = k === 'bus' ? 3.05 : k === 'van' ? 2.2 : Math.abs(a) < 1 ? 1.42 : 1; const edge = Math.abs(b) > v.W * .4; roofs.push([v.x + s * a + c * b, H(v.x, v.z) + top - (edge ? R() * top * .55 : 0), v.z + c * a - s * b, edge ? v.a + Math.PI / 2 * Math.sign(b) : R() * 6, edge ? 0 : -Math.PI / 2, .8 + R() * .7]); }
   }
   // hera nas fachadas: manchas que sobem do chão ou pendem das varandas
@@ -272,7 +279,7 @@ export function buildDecay(scene, { H, nav, walls, vehicles, soft, bounds }) {
       const hang = h < .22, top = hang ? 11 + R() * 4 : 3 + R() * R() * 13, wid = 1 + R() * 2.4, n = Math.round((hang ? 5 : top) * wid * 1.15);
       for (let i = 0; i < n; i++) { const v = R(), y = hang ? top - v * 5 : v * top, spread = wid * (hang ? 1 : 1.15 - v * .75), u = c + (R() + R() - 1) * spread; if (u < .2 || u > l - .2) continue; const x = s[0] + dx * u + nx * (.1 + R() * .16), z = s[1] + dz * u + nz * (.1 + R() * .16); ivy.push([x, H(x, z) + y + .3, z, ry + (R() - .5) * .7, (R() - .5) * .5, .85 + R() * .65]); }
     }
-    for (let u = .4; u < l; u += .55 + R() * 1.3) if (R() < .62) { const o = .15 + R() * R() * 1.2, x = s[0] + dx * u + nx * o, z = s[1] + dz * u + nz * o; weeds.push([x, H(x, z), z, R() * 6, .45 + R() * .65]); }
+    for (let u = .4; u < l; u += .55 + R() * 1.3) if (R() < .62) { const o = .15 + R() * R() * 1.2, x = s[0] + dx * u + nx * o, z = s[1] + dz * u + nz * o, a = R() * 6, k = .45 + R() * .65; if (!ocupado(x, z)) weeds.push([x, H(x, z), z, a, k]); }
     for (let u = 0; u < l; u += 2.2) if (R() < .6) { const o = .4 + R() * 5, x = s[0] + dx * u + nx * o, z = s[1] + dz * u + nz * o; if (nav.reachable(x, z)) trash.push([x, H(x, z) + .055, z, R() * 6, .5 + R(), Math.floor(R() * 5)]); }
     // cabos caídos entre fachadas opostas
     if (l > 7 && hash(w * 17) < .3) { const x = mx + nx * .2, z = mz + nz * .2, d = nav.ray(x, z, nx, nz, 19); if (d > 6 && d < 18.5) cables.push([x, z, nx, nz, d, 6.5 + hash(w) * 4, .5 + hash(w + 5) * 1.6]); }
@@ -295,6 +302,8 @@ export function buildDecay(scene, { H, nav, walls, vehicles, soft, bounds }) {
   instanced(scene, merge(Array.from({ length: 15 }, (_, i) => boxAt(0, 2.1, -1 + i * .143, .015, 2.2, .015)).concat([1.05, 2.1, 3.15].map(y => boxAt(0, y, 0, .04, .04, 2.1)), boxAt(0, 1.9, -1, .07, 2.7, .07))), new THREE.MeshStandardMaterial({ color: '#4d5557', roughness: .6, metalness: .5 }), bar, setBar);
   const cp = []; for (const [x, z, nx, nz, d, y, sag] of cables) for (let k = 0; k < 3; k++) { const o = k * .22, pt = t => [x + nx * d * t - nz * o, H(x, z) + y + o * .8 - sag * (1 + k * .3) * 4 * t * (1 - t), z + nz * d * t + nx * o]; for (let i = 0; i < 12; i++) cp.push(...pt(i / 12), ...pt((i + 1) / 12)); }
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); scene.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: '#0c0e0f' })));
+  let ox = 1e9, oz = 1e9;
+  return (x, z) => { if (Math.hypot(x - ox, z - oz) < 5) return; ox = x; oz = z; for (const f of frotas) f(x, z); };
 }
 
 /** armário elétrico, cruz de farmácia e portal de fuga */

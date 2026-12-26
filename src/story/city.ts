@@ -18,7 +18,7 @@ const C = Math.cos(GRID), S = Math.sin(GRID);
 export interface City { floor(x: number, z: number): number; segs: Seg[]; group: THREE.Group; mats: THREE.Material[]; local(x: number, z: number): [number, number] }
 
 /** `cx, cz` passa a ser a origem; -z aponta para o Rossio e +z para o rio */
-export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number; puddles?: number; skyline?: boolean } = {}): City {
+export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; /** falso: sem o Cais das Colunas da cidade, que o lugar já tem */ pier?: boolean; follow?: boolean; reach?: number; puddles?: number; skyline?: boolean } = {}): City {
   const data = p.ctx.data, H = makeGround(data.grid) as (x: number, z: number) => number;
   const world = (x: number, z: number): [number, number] => [cx + x * C + z * S, cz - x * S + z * C];
   const local = (x: number, z: number): [number, number] => { const dx = x - cx, dz = z - cz; return [dx * C - dz * S, dx * S + dz * C]; };
@@ -36,7 +36,7 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
   } else {
     const c = buildCity(cut, group as any);
     walls = c.colliders as Seg[]; mats = c.mats as THREE.Material[];
-    const marcos = o.landmarks ? buildLandmarks(cut, H, group as any, walls, statue) : null;
+    const marcos = o.landmarks ? buildLandmarks(cut, H, group as any, walls, statue, o.pier ?? true) : null;
     group.children.slice().forEach((m) => weather(m as any));
     if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: o.puddles ?? 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
     if (o.ground !== false && p.ctx.renderer && !p.ctx.soft) mirrorOnce(p);

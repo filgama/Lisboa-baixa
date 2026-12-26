@@ -1,4 +1,5 @@
 /** Dois prédios pombalinos atravessados por dentro: a gaiola de madeira vê-se onde o estuque caiu. */
+import { have, lay, put } from './objetos';
 import { cabinet, chair, table } from './moveis';
 import * as THREE from 'three';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
@@ -6,7 +7,7 @@ import { drawn } from '../textures';
 import { storyAudio } from '../audio';
 import { rubble } from './props';
 import { wreck } from './painel';
-import { casing, lantern, papers, pipe, sash, mouldings } from './vestir';
+import { casing, lantern, linen, papers, pipe, sash, mouldings } from './vestir';
 
 const UP = 3.2;
 /** casaco pendurado: ombros caídos e pregas que abrem para a bainha */
@@ -67,21 +68,21 @@ export class Pombalino extends Place {
   private lived(): void {
     const rug = (x: number, z: number, y: number, w: number, d: number, ry: number, c: string[], seed: number): void => { this.decal(drawn(256, 384, (g, W, H) => { const R = seeded(seed); g.fillStyle = c[0]; g.fillRect(0, 0, W, H); for (const [m, k] of [[14, 1], [24, 2], [34, 0], [46, 1]] as const) { g.fillStyle = c[k]; g.fillRect(m, m, W - 2 * m, H - 2 * m); } g.fillStyle = c[2]; for (let j = 0; j < 7; j++) for (let i = 0; i < 4; i++) { const X = 68 + i * 40, Y = 72 + j * 40; g.beginPath(); g.moveTo(X, Y - 15); g.lineTo(X + 13, Y); g.lineTo(X, Y + 15); g.lineTo(X - 13, Y); g.fill(); g.fillStyle = (i + j) % 2 ? c[2] : c[0]; } for (let i = 0; i < 5200; i++) { g.fillStyle = R() < 0.6 ? `rgba(20,14,8,${R() * 0.3})` : `rgba(230,210,170,${R() * 0.14})`; g.fillRect(R() * W, R() * H, 1, 3); } for (let i = 0; i < 9; i++) { const X = R() * W, Y = R() * H, r = 20 + R() * 50, q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, 'rgba(22,16,10,.5)'); q.addColorStop(1, 'rgba(22,16,10,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H); } }), x, y + 0.012, z, w, d, ry, 0, this.world, -Math.PI / 2); };
     rug(0.7, 6.2, 0, 2.6, 3.6, 0.08, ['#4d1f1a', '#83623a', '#223038'], 5); rug(-2.6, -0.4, 0, 1.7, 2.5, -0.12, ['#27343a', '#8a7350', '#5a241d'], 6); rug(0.4, -11.4, UP, 2, 2.9, 0.2, ['#4a2a1c', '#92784c', '#2c3a30'], 7);
-    const china = this.paint('#ded9c9', 0.3), blue = this.paint('#3c5877', 0.35), brass = this.paint('#7a6234', 0.4, 0.7);
-    // louceiro com pratos ao alto e um que caiu
-    cabinet(this, -4.62, 0, 6, 1.5, 0.95, 0.48, Math.PI / 2, '#5a3e27', 3);
-    for (const y of [1.35, 1.72, 2.08]) this.box('madeira', -4.76, y, 6, 0.24, 0.03, 1.5, 0, '#5a3e27'); for (const e of [-0.75, 0.75]) this.box('madeira', -4.76, 0.95, 6 + e, 0.26, 1.3, 0.035, 0, '#4d3420');
-    for (let i = 0; i < 9; i++) { const k = i % 3, y = [1.38, 1.75][Math.floor(i / 5)] ?? 1.38, z = 5.42 + (i % 5) * 0.28; if (i === 3) continue; this.add(k === 1 ? blue : china, new THREE.CylinderGeometry(0.115, 0.075, 0.018, 28).rotateZ(Math.PI / 2 - 0.2).translate(-4.82, y + 0.115, z)); }
-    for (let i = 0; i < 4; i++) this.cyl(china, -4.6, 0.95, 5.5 + i * 0.33, 0.035, 0.08, null, 16, 0.045);
+    const china = this.paint('#ded9c9', 0.3), brass = this.paint('#7a6234', 0.4, 0.7);
+    // louceiro da família e um prato que caiu
+    const W = Math.PI / 2; put(this, 'louceiro', -4.52, 0, 6, W);
     { const R = seeded(8); for (let i = 0; i < 9; i++) this.add(china, new THREE.CircleGeometry(0.03 + R() * 0.05, 3, R() * 6).rotateX(-Math.PI / 2 + (R() - 0.5) * 0.5).translate(-4 + R() * 0.5, 0.02 + R() * 0.01, 6 + (R() - 0.5) * 0.7)); }
     // malas da fuga que não chegou a sair, casacos no cabide
-    for (const [x, z, w, h, d, r, c] of [[4.35, 11.6, 0.72, 0.46, 0.2, 1.5, '#5d3c22'], [4.3, 11.15, 0.58, 0.38, 0.18, 1.72, '#2f3b36'], [4.28, 11.35, 0.5, 0.16, 0.36, 0.3, '#6e5a3a']] as const) { const y = h < 0.2 ? 0.46 : 0; this.box(this.paint(c, 0.75), x, y, z, w, h, d, r); for (const e of [-0.32, 0.32]) this.box(this.paint('#2a1c10', 0.6), x + Math.cos(r) * e * w, y - 0.002, z - Math.sin(r) * e * w, 0.035, h + 0.006, d + 0.008, r); this.box(brass, x, y + h, z, 0.14, 0.03, 0.025, r); }
-    this.block(4.35, 11.35, 0.5, 0.9);
-    this.box('madeira', 4.84, 1.68, 10.2, 0.03, 0.1, 1.1, 0, '#5a3e27'); for (let i = 0; i < 4; i++) { const z = 9.8 + i * 0.27; this.bar(brass, [4.82, 1.72, z], [4.72, 1.76, z], 0.01); if (i !== 2) this.add(this.paint(['#4b555a', '#7a5f43', '', '#5c684c'][i], 0.95), coat(i).translate(4.73, 0, z)); }
+    lay(this, ['mala', 3.75, 0, 11.5, -1.2], ['mala', 4.3, 0.62, 11.35, -1.7, 1, 0.1], ['cesto', 4.5, 0, 9.35, 0.4], ['moldura', -4.86, 1.55, 11.2, Math.PI / 2, 1.5], ['moldura', -4.86, 1.7, 12.1, Math.PI / 2, 1.15], ['relogioParede', -4.8, 1.75, -1.7, Math.PI / 2], ['telefone', 4.8, 1.35, 12.9, -Math.PI / 2]);
+    lay(this, ['livroAberto', -4.45, 0.95, 10.95, 1.4], ['candeia', -4.6, 0.95, 10.1, 0.4], ['caderno', -4.4, 0.95, 10.5, 1.8], ['espelho', -4.84, 1.35, 10.5, W, 1.2], ['banco', -3.4, 0, 10.5, 0.5]);
+    lay(this, ['guitarra', -4.62, 0.05, -2.45, Math.PI / 2, 1, -0.2], ['castical', 4.2, UP + 0, -13.7, 0], ['ripas', 4.35, UP, -12.4, 0.2], ['garrafeira', 4.3, UP, -13.1, 0.5], ['livroA', -4.3, UP + 0.6, -12.95, 0.4], ['livroB', -4.3, UP + 0.65, -12.95, 1], ['caneca', -4.05, UP + 0.6, -11.9, 2], ['pano', -2.6, UP, -11.1, 0.5], ['panela', -4.5, UP, -15.2, 0.3], ['candeeiroMesa', -4.6, UP, -16.2, 0], ['livroAberto', -2.9, UP + 0.51, -17.6, 2], ['moldura', -4.86, UP + 1.5, -21.4, Math.PI / 2, 1.4], ['cesto', 4.4, UP, -21.4, 1]);
+    lay(this, ['malaA', 4.4, 0, 11.65, -W + 0.1], ['malaB', 4.2, 0, 11.1, -W - 0.25], ['malaB', 4.05, 0.12, 10.35, 0.5, 0.9, -W]); this.block(4.35, 11.35, 0.5, 0.9);
+    this.box('madeira', 4.84, 1.68, 10.2, 0.03, 0.1, 1.1, 0, '#5a3e27'); for (let i = 0; i < 4; i++) { const z = 9.8 + i * 0.27; this.bar(brass, [4.82, 1.72, z], [4.72, 1.76, z], 0.01); if (i !== 2) this.add(this.paint(['#4b555a', '#7a5f43', '', '#5c684c'][i], 0.95, 0, 'tecido'), coat(i).translate(4.73, 0, z)); }
     // sala de passagem: canapé, mesinha com rádio, livros
-    this.solid(this.paint('#4c5a4c', 0.95), -4.42, 0.12, -0.6, 0.82, 0.32, 1.7); this.box(this.paint('#46544a', 0.95), -4.74, 0.3, -0.6, 0.2, 0.62, 1.7); for (const e of [-0.85, 0.85]) this.box(this.paint('#46544a', 0.95), -4.42, 0.12, -0.6 + e, 0.8, 0.5, 0.14); for (const e of [-0.4, 0.4]) this.add(this.paint('#566356', 0.95), new THREE.SphereGeometry(0.4, 18, 10).scale(0.9, 0.2, 0.98).translate(-4.36, 0.46, -0.6 + e));
-    table(this, -4.45, 0, 1.0, 0.5, 0.55, 0.5, 0, '#6b4a2e'); this.box(this.paint('#4d2f1a', 0.45), -4.45, 0.55, 1, 0.26, 0.22, 0.38, 0.1); this.cyl(brass, -4.31, 0.62, 1.1, 0.03, 0.02);
-    { const R = seeded(15); for (const [x, z, n] of [[-4.6, 1.7, 7], [4.55, 1.2, 9], [-4.6, 8.4, 6]]) for (let i = 0; i < n; i++) this.box(this.paint(['#5a2a22', '#2e3f4a', '#6d6243', '#39442f', '#7c7460'][Math.floor(R() * 5)], 0.85), x + (R() - 0.5) * 0.05, i * 0.036, z + (R() - 0.5) * 0.05, 0.17, 0.034, 0.24, (R() - 0.5) * 0.7); }
+    put(this, 'sofa', -4.4, 0, -0.72, W, 0.82); lay(this, ['almofada', -4.42, 0.4, -1.45, W + 0.3, 0.85, -0.25], ['almofada', -4.4, 0.4, 0.05, W - 0.5, 0.85, -0.3]);
+    table(this, -4.45, 0, 1.0, 0.5, 0.55, 0.5, 0, '#6b4a2e'); if (have('telefonia')) lay(this, ['telefonia', -4.45, 0.55, 1, Math.PI / 2 + 0.1]); else { this.box(this.paint('#4d2f1a', 0.45), -4.45, 0.55, 1, 0.26, 0.22, 0.38, 0.1); this.cyl(brass, -4.31, 0.62, 1.1, 0.03, 0.02); }
+    { const R = seeded(15); for (const [x, z, n] of [[-4.6, 1.75, 7], [4.55, 1.2, 9], [-4.55, 8.3, 6]]) for (let i = 0; i < n; i++) lay(this, [i % 2 ? 'livroA' : 'livroB', x + (R() - 0.5) * 0.05, i * 0.04, z + (R() - 0.5) * 0.05, (R() - 0.5) * 0.7]); }
+    put(this, 'comoda', -4.55, 0, 3.75, W, 0.8); lay(this, ['relogioMesa', -4.6, 0.97, 3.75, W], ['jarro', -4.55, 0.97, 4.1, 1], ['quadroC', -4.86, 1.55, 3.75, W, 1.5]); put(this, 'relogioPe', 4.6, 0, 3.7, -W);
   }
   /** gaiola: prumos, travessas e cruz de Santo André, coberta por estuque que se parte */
   private frame(x: number, z: number, y: number, w: number, h: number): void {
@@ -115,48 +116,41 @@ export class Pombalino extends Place {
     table(this, 1.4, 0, 6, 1.7, 0.76, 1.1, 0.05, '#7d5836');
     this.box('pano', 1.4, 0.76, 6, 1.5, 0.015, 1, 0.05, '#d8d3c0');
     const china = this.paint('#e4e0d4', 0.25);
-    for (const [a, b] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) { this.cyl(china, 1.4 + a, 0.78, 6 + b, 0.13, 0.015, null, 18, 0.15); this.cyl(china, 1.4 + a * 0.55, 0.78, 6 + b * 0.6, 0.035, 0.12, null, 10); }
-    this.cyl('latao', 1.4, 0.78, 6, 0.09, 0.16, null, 14);
+    if (have('prato')) {
+      // jantar interrompido: a mesa ficou como estava
+      for (const [a, b, r] of [[-0.5, -0.3, 0], [0.5, -0.3, 0.2], [-0.5, 0.3, 3], [0.5, 0.3, 3.3]]) lay(this, ['prato', 1.4 + a, 0.776, 6 + b, r, 1.35], ['chavena', 1.4 + a * 0.62, 0.776, 6 + b * 0.75, r + a * 4]);
+      lay(this, ['jarro', 1.2, 0.776, 5.98, 0.6], ['pao', 1.52, 0.776, 6.13, 0.7], ['vinho', 1.05, 0.776, 6.16], ['castical', 1.78, 0.776, 6, 1], ['laranjas', 1.42, 0, 7.75, 0.2], ['palmier', 1.86, 0.79, 6.32, 0.4], ['chaves', 0.76, 0.776, 6.3, 0.8]);
+    } else for (const [a, b] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) { this.cyl(china, 1.4 + a, 0.78, 6 + b, 0.13, 0.015, null, 18, 0.15); this.cyl(china, 1.4 + a * 0.55, 0.78, 6 + b * 0.6, 0.035, 0.12, null, 10); }
+    if (!have('prato')) this.cyl('latao', 1.4, 0.78, 6, 0.09, 0.16, null, 14);
     chair(this, 0.2, 0, 6, Math.PI / 2 - 0.1); chair(this, 2.62, 0, 6.2, -Math.PI / 2 + 0.2); chair(this, 1.1, 0, 7.15, Math.PI + 0.25); chair(this, 1.9, 0, 4.5, 0.6, '#6d4a2e', true);
     this.lived();
     // televisão sem emissão
-    cabinet(this, -4.2, UP, -12.4, 1.3, 0.6, 0.6, Math.PI / 2, '#5d4028');
-    this.box(this.paint('#26221c', 0.5), -4.2, UP + 0.6, -12.4, 0.5, 0.52, 0.66);
+    cabinet(this, -4.45, UP, -12.4, 1.3, 0.6, 0.6, Math.PI / 2, '#5d4028'); lay(this, ['televisao', -4.45, UP + 0.6, -12.4, Math.PI / 2, 1.1]);
     const tv = this.decal(drawn(128, 96, (g, w, h) => { const im = g.createImageData(w, h), R = seeded(3); for (let i = 0; i < w * h; i++) { const v = 60 + R() * 180; im.data.set([v, v, v * 1.05, 255], i * 4); } g.putImageData(im, 0, 0); }), -3.94, UP + 0.87, -12.4, 0.54, 0.4, Math.PI / 2, 1.3);
     this.tick((_, t) => { const m = (tv.material as THREE.MeshStandardMaterial).map; if (m) { m.wrapS = m.wrapT = THREE.RepeatWrapping; m.offset.set(Math.sin(t * 91) * 0.5, Math.cos(t * 77) * 0.5); } });
-    this.solid('pano', -1.7, UP, -11.4, 0.9, 0.45, 1.8, 0, '#7c5a48'); this.box('pano', -1.3, UP + 0.45, -11.4, 0.2, 0.5, 1.8, 0, '#7c5a48');
+    put(this, 'poltrona', -1.7, UP, -12, -Math.PI / 2 + 0.15); put(this, 'mesaPe', -1.75, UP, -11.1, 0); lay(this, ['candeeiroMesa', -1.75, UP + 0.76, -11.1, 0.4]); put(this, 'relogioPe', -4.6, UP, -9.3, Math.PI / 2);
     // alcova com cama, estendal
-    this.solid('pano', -3.7, UP, -18, 1.4, 0.5, 2, 0, '#b8b3a0'); this.box('madeira', -3.7, UP, -19.1, 1.5, 1.2, 0.08); this.box('pano', -3.7, UP + 0.5, -18.7, 1, 0.14, 0.4, 0, '#dedacb');
-    this.bar('ferro', [-4.8, UP + 2.2, -22.6], [4.8, UP + 2.2, -22.9], 0.008, '#d8d4c4');
-    for (let i = 0; i < 7; i++) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9 + (i % 3) * 0.2, 4, 4), new THREE.MeshStandardMaterial({ color: ['#c9c4b0', '#8fa0a4', '#a87a5c', '#d8d2be', '#5f7468', '#c9c4b0', '#9a8f9c'][i], side: THREE.DoubleSide, roughness: 0.95 })); o.position.set(-4 + i * 1.25 + (i > 2 ? 0.7 : 0), UP + 1.7, -22.7); this.world.add(o); this.tick((_, t) => { o.rotation.x = Math.sin(t * 1.2 + i) * 0.09; }); }
-    cabinet(this, 3.8, 0, 0.2 - 2, 1.2, 2, 0.5, -Math.PI / 2, '#5d4028'); cabinet(this, -4.3, 0, 10.6, 1.6, 0.9, 0.7, Math.PI / 2, '#6a4a2c');
-    cabinet(this, 3.9, UP, -11.2, 1, 1.9, 0.6, -1.57, '#5d4028');
+    put(this, 'camaTalha', -3.95, UP, -18.6, 0); put(this, 'painel', -2.3, UP, -19.3, 0.5); put(this, 'bau', -3.95, UP, -17.1, Math.PI / 2, 0.9); lay(this, ['quadroC', -3.95, UP + 1.75, -19.86, 0, 1.4]);
+    linen(this, [-4.8, UP + 2.35, -22.6], [4.8, UP + 2.35, -22.9], [[0.09, 0.9, 1.2, '#c9c4b0'], [0.2, 0.7, 0.9, '#8fa0a4'], [0.31, 0.8, 1.3, '#a87a5c'], [0.72, 1.1, 1.4, '#d8d2be'], [0.84, 0.6, 0.9, '#5f7468'], [0.94, 0.7, 1.1, '#c9c4b0']]);
+    put(this, 'camaFerro', -4.35, UP, -24.2, Math.PI / 2 + 0.05, 0.95); lay(this, ['balde', 0.2, UP, -24.6, 0.4], ['malaA', -3, UP, -21, 0.7]);
+    put(this, 'armario', 4.38, 0, -1.95, -Math.PI / 2, 0.82); put(this, 'consola', -4.55, 0, 10.5, Math.PI / 2);
+    put(this, 'estante', 4.55, UP, -11.3, -Math.PI / 2); for (const [h, z] of [[0.1, -11.1], [0.78, -11.5], [1.42, -11.2]]) lay(this, ['enciclopedia', 4.55, UP + h, z, -Math.PI / 2]);
     // claraboia por onde sai o feixe
-    this.box(this.glow('#a8c4d0', 0.8), 0.6, UP + 2.98, -23.2, 1.6, 0.03, 1.6);
+    // vidro martelado com anos de fuligem nos cantos, em caixilho de ferro e aro de madeira
+    const pane = this.glow('#a8c4d0', 0.8), dirt = drawn(512, 512, (g, w) => { const R = seeded(77); g.fillStyle = '#e8f2f4'; g.fillRect(0, 0, w, w); for (let q = 0; q < 9; q++) { const x = (q % 3) * w / 3, y = Math.floor(q / 3) * w / 3, k = 0.72 + R() * 0.28; g.fillStyle = `rgba(20,30,30,${1 - k})`; g.fillRect(x, y, w / 3, w / 3); for (let n = 0; n < 60; n++) { const t = R() * w / 3, d = R() ** 2 * 40, s = Math.floor(R() * 4), px = x + [t, w / 3 - d, t, d][s], py = y + [d, t, w / 3 - d, t][s]; g.fillStyle = `rgba(38,44,30,${0.06 + R() * 0.16})`; g.beginPath(); g.arc(px, py, 5 + R() * 15, 0, 7); g.fill(); } } g.strokeStyle = 'rgba(15,20,20,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w * 0.36, w * 0.4); g.lineTo(w * 0.5, w * 0.52); g.lineTo(w * 0.47, w * 0.64); g.moveTo(w * 0.5, w * 0.52); g.lineTo(w * 0.65, w * 0.49); g.stroke(); });
+    if (dirt) { pane.map = dirt; pane.emissiveMap = dirt; }
+    this.add(pane, new THREE.PlaneGeometry(1.6, 1.6).rotateX(Math.PI / 2).translate(0.6, UP + 2.985, -23.2), null, undefined, false);
+    const lead = this.paint('#2c312f', 0.55, 0.5); for (const q of [-0.27, 0.27]) { this.box(lead, 0.6 + q, UP + 2.95, -23.2, 0.035, 0.05, 1.6); this.box(lead, 0.6, UP + 2.95, -23.2 + q, 1.6, 0.05, 0.035); }
+    for (const e of [-1, 1]) { this.box('madeira', 0.6 + e * 0.85, UP + 2.9, -23.2, 0.12, 0.1, 1.82, 0, '#6d5a42'); this.box('madeira', 0.6, UP + 2.9, -23.2 + e * 0.85, 1.58, 0.1, 0.12, 0, '#6d5a42'); }
     this.stairs('madeira', 0.6, -25.2, 0.6, -24.1, UP + 0.2, UP + 1.2, 0.9);
     for (const s of [-0.35, 0.35]) this.bar('madeira', [0.6 + s, UP, -22.2], [0.6 + s, UP + 3, -23.6], 0.04, '#9a7448'); for (let i = 0; i < 8; i++) this.bar('madeira', [0.25, UP + 0.3 + i * 0.36, -22.34 - i * 0.168], [0.95, UP + 0.3 + i * 0.36, -22.34 - i * 0.168], 0.025, '#9a7448');
     wreck(this, 0, 1.95, 13.86, Math.PI, 1, 2.2);
     this.chalk('seta', 4.86, 1.6, 6.8, -Math.PI / 2, 0.55); this.chalk('traco', -2.6, 1.6, 3.16, 0, 0.5);
     rubble(this, -3.6, 0, 5.2, 0.9, 20); rubble(this, 4, UP, -17, 0.8, 18); rubble(this, 3, 0, -1, 0.9, 12);
     // entrada: aparador, retratos, bengaleiro e as marcas do que já lá não está
-    this.solid('madeira', 2.9, 0, 8.98, 1.5, 0.06, 0.42, 0, '#5d4028'); this.box('madeira', 2.9, 0.8, 8.98, 1.6, 0.05, 0.46, 0, '#6d4a2b'); this.box('madeira', 2.9, 0.6, 8.98, 1.5, 0.2, 0.4, 0, '#5d4028');
-    for (const s of [-0.7, 0.7]) for (const q of [-0.16, 0.16]) this.box('madeira', 2.9 + s, 0, 8.98 + q, 0.055, 0.62, 0.055, 0, '#5d4028');
-    for (const s of [-0.36, 0.36]) this.add('latao', new THREE.SphereGeometry(0.018, 10, 8).translate(2.9 + s, 0.7, 9.19));
-    this.cyl(this.paint('#7d9aa8', 0.2), 3.35, 0.85, 8.96, 0.07, 0.24, null, 18, 0.045); this.box('pano', 2.7, 0.852, 9, 0.7, 0.006, 0.36, 0.05, '#c9c0a6');
-    const frame = (x: number, y: number, w: number, h: number, tilt: number, k: number) => {
-      const g = new THREE.Group(); g.position.set(x, y, 8.72); g.rotation.z = tilt; this.world.add(g);
-      for (const s of [-1, 1]) { this.box('madeira', (s * w) / 2, -h / 2 - 0.03, 0.02, 0.05, h + 0.06, 0.04, 0, '#3f2c1b', g); this.box('madeira', 0, (s * h) / 2 - 0.025, 0.02, w, 0.05, 0.04, 0, '#3f2c1b', g); }
-      this.decal(drawn(192, 256, (c, W, H) => {
-        const R = seeded(60 + k), q = c.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#8d7f63'); q.addColorStop(1, '#4b3f2d'); c.fillStyle = q; c.fillRect(0, 0, W, H);
-        // retrato de estúdio desbotado: ombros, colarinho, cabeça na sombra
-        c.fillStyle = '#241c13'; c.beginPath(); c.moveTo(20, H); c.quadraticCurveTo(28, 168, 80, 158); c.lineTo(112, 158); c.quadraticCurveTo(164, 168, 172, H); c.fill(); c.fillStyle = '#c3b392'; c.beginPath(); c.moveTo(82, 156); c.lineTo(96, 196); c.lineTo(110, 156); c.fill();
-        c.fillStyle = '#a58f6d'; c.beginPath(); c.ellipse(96, 112, 30, 40, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(36,26,16,.62)'; c.beginPath(); c.ellipse(108, 114, 22, 40, 0, 0, 7); c.fill(); c.fillStyle = '#1d150d'; c.beginPath(); c.ellipse(96, 82, 34, 20, 0, 3.1, 6.35); c.fill();
-        for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${R() < 0.5 ? '30,24,12' : '190,176,140'},${R() * 0.22})`; c.beginPath(); c.arc(R() * W, R() * H, 4 + R() * 30, 0, 7); c.fill(); }
-      }), 0, 0, 0.012, w, h, 0, 0, g);
-    };
-    frame(2.5, 1.72, 0.42, 0.56, 0.05, 1); frame(3.25, 1.66, 0.34, 0.46, -0.12, 2); frame(-3.7, 1.75, 0.5, 0.66, -0.03, 3);
+    put(this, 'comoda', 2.9, 0, 9.02, 0); lay(this, ['busto', 3.25, 1.21, 9, -0.2, 0.9], ['chaves', 2.6, 1.22, 9.1, 0.5], ['moldura', 2.5, 1.6, 8.72, 0, 1.6], ['moldura', 3.45, 1.95, 8.72, 0, 1.3, 0, -0.1], ['quadroC', -3.7, 1.6, 8.72, 0, 1.3, 0, 0.05]);
     for (const s of [0, 0.22, 0.44, 0.66]) this.add('latao', new THREE.TorusGeometry(0.035, 0.007, 6, 12, 4).rotateY(Math.PI / 2).translate(-1.9 + s, 1.62, 8.78)); this.box('madeira', -1.57, 1.62, 8.74, 0.9, 0.1, 0.03, 0, '#4d3521');
-    this.add(this.paint('#59604f', 0.95), coat(1).rotateY(Math.PI / 2).translate(-1.9, -0.12, 8.84)); this.add(this.paint('#74503e', 0.95), coat(3).rotateY(Math.PI / 2).translate(-1.46, -0.12, 8.84));
+    this.add(this.paint('#59604f', 0.95, 0, 'tecido'), coat(1).rotateY(Math.PI / 2).translate(-1.9, -0.12, 8.84)); this.add(this.paint('#74503e', 0.95, 0, 'tecido'), coat(3).rotateY(Math.PI / 2).translate(-1.46, -0.12, 8.84));
     this.clock(-2.7, 2.2, 8.72, 0, 0.2); this.clock(1.9, UP + 2.1, -14.26, 0, 0.2);
   }
   floor(_x: number, z: number): number { return z > -3 ? 0 : z < -8.4 ? UP : (UP * (-3 - z)) / 5.4; }
@@ -176,7 +170,7 @@ export class Pombalino extends Place {
     // subida por fora de quatro pisos, com a frente aberta
     yield* this.film({ from: [3.6, 1.5, 12.8], to: [2.2, 1.5, 11], look: [-1.5, 1.4, 8.6], time: 5, fov: 58 });
     this.say(T, 'Pelas ruas não passo. Passo pelas casas.');
-    this.spawnPickup('p1', 'ammo_shotgun', 'cartuchos', -4.2, 10.4, 0.92); this.spawnPickup('p2', 'medkit', 'estojo médico', 3.4, -9.8); this.spawnPickup('p3', 'ammo_pistol', 'balas de pistola', -1, -21.4);
+    this.spawnPickup('p1', 'ammo_shotgun', 'cartuchos', -4.35, 10.75, 0.96); this.spawnPickup('p2', 'medkit', 'estojo médico', 3.4, -9.8); this.spawnPickup('p3', 'ammo_pistol', 'balas de pistola', -1, -21.4);
     this.foe('runner', 3, 4.4); this.foe('runner', 0.6, -0.6);
     yield* this.reach({ x: 0, z: 7.4 }, 1.6, 'Atravessar o prédio');
     this.say(T, 'Mesa posta para quatro. Ninguém se sentou.');

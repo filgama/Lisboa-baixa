@@ -1,5 +1,6 @@
 /** Peças que vestem os lugares: lampiões, roupa estendida, janelas com relevo, capeamentos, tubos e papéis. */
 import * as THREE from 'three';
+import { peca } from '../../ue5/models/pecas';
 import { seeded, type Place } from '../place';
 import { drawn } from '../textures';
 
@@ -100,6 +101,14 @@ export function casing(p: Place, x: number, y: number, z: number, ry: number, w:
 /** esplanada abandonada: mesa redonda, cadeiras tombadas e chapéu fechado */
 export function terrace(p: Place, x: number, y: number, z: number, seed = 1): void {
   const R = seeded(seed * 31 + 7), iron = p.paint('#59605c', 0.4, 0.5), seat = p.paint(['#7a2f26', '#2f4a43', '#8a7a4c'][seed % 3], 0.6);
+  if (peca('mesaEsplanada')) {
+    const tip = seed % 2 > 0;
+    p.pecas.add('mesaEsplanada', tip ? [x, y + 0.34, z, R() * 6, 1, 0, 1.45] : [x, y, z, R() * 6]);
+    if (!tip) p.pecas.add(seed % 3 ? 'chavena' : 'vinho', [x + 0.1, y + 0.735, z - 0.08, R() * 6]);
+    for (let c = 0; c < 3; c++) { const a = c * 2.1 + R() * 1.2, d = 0.72 + R() * 0.55, down = R() < 0.5; p.pecas.add('cadeiraEsplanada', [x + Math.cos(a) * d, y + (down ? 0.2 : 0), z + Math.sin(a) * d, down ? R() * 6 : -a - Math.PI / 2 + (R() - 0.5) * 0.9, 1, down ? -1.5 : 0]); }
+    p.block(x, z, 0.7, 0.7);
+    return;
+  }
   const M = new THREE.Matrix4(), put = (g: THREE.BufferGeometry, m: THREE.Matrix4, k: THREE.Material) => p.add(k, g.applyMatrix4(m));
   const tip = seed % 2 ? 1.45 : 0, table = new THREE.Matrix4().compose(new THREE.Vector3(x, y + (tip ? 0.36 : 0), z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R() * 6, tip)), new THREE.Vector3(1, 1, 1));
   put(new THREE.CylinderGeometry(0.36, 0.36, 0.022, 32).translate(0, 0.72, 0), table, iron); put(new THREE.CylinderGeometry(0.022, 0.022, 0.7, 12).translate(0, 0.36, 0), table, iron); put(new THREE.CylinderGeometry(0.06, 0.22, 0.035, 24).translate(0, 0.018, 0), table, iron);

@@ -5,20 +5,14 @@ import type { Place, V3 } from '../place';
 import { seeded } from '../place';
 import { propMesh, prop, type PropId } from '../../ue5/models/library';
 import { tramModel } from '../../baixa/environment.js';
+import { peca } from '../../ue5/models/pecas';
 import { weather } from '../../baixa/decay.js';
+export { bags, fallen, launch, taipal, tent } from './campanha';
 
 export function crate(p: Place, x: number, y: number, z: number, s = 0.7, ry = 0, solid = true): void {
-  p.box('madeira', x, y, z, s, s, s, ry, '#b08a5c');
-  for (const k of [0, s - 0.07]) p.box('madeira', x, y + k, z, s + 0.05, 0.08, s + 0.05, ry, '#7d5c38');
+  if (peca('caixote')) p.pecas.add('caixote', [x, y, z, ry, s]);
+  else { p.box('madeira', x, y, z, s, s, s, ry, '#b08a5c'); for (const k of [0, s - 0.07]) p.box('madeira', x, y + k, z, s + 0.05, 0.08, s + 0.05, ry, '#7d5c38'); }
   if (solid) p.block(x, z, s, s, ry);
-}
-export function bags(p: Place, x: number, y: number, z: number, w: number, rows: number, ry = 0): void {
-  const R = seeded(Math.round(x * 31 + z * 17)), n = Math.max(1, Math.round(w / 0.55)), c = Math.cos(ry), s = Math.sin(ry);
-  for (let r = 0; r < rows; r++) for (let i = 0; i < n - (r % 2); i++) {
-    const o = (i - (n - 1) / 2 + (r % 2) / 2) * 0.55 + (R() - 0.5) * 0.05;
-    p.add('pano', new THREE.SphereGeometry(0.3, 9, 6).scale(1.05, 0.42, 0.68).rotateY(ry + (R() - 0.5) * 0.25).translate(x + o * c, y + 0.12 + r * 0.21, z - o * s), R() < 0.5 ? '#b9a67c' : '#a4956f');
-  }
-  p.block(x, z, w, 0.55, ry);
 }
 /** maca de campanha */
 export function cot(p: Place, x: number, y: number, z: number, ry = 0): void {
@@ -26,35 +20,6 @@ export function cot(p: Place, x: number, y: number, z: number, ry = 0): void {
   const c = Math.cos(ry), s = Math.sin(ry), q = (a: number, b: number, h: number): V3 => [x + a * c + b * s, y + h, z - a * s + b * c];
   for (const a of [-0.36, 0.36]) { p.bar('ferro', q(a, -0.98, 0.5), q(a, 0.98, 0.5), 0.02, '#b8bcb8'); for (const b of [-0.7, 0.7]) p.bar('ferro', q(a, b, 0), q(-a, b, 0.5), 0.017, '#b8bcb8'); }
   p.block(x, z, 0.75, 1.9, ry);
-}
-/** tenda de triagem */
-export function tent(p: Place, x: number, y: number, z: number, w: number, d: number, ry = 0): void {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; p.world.add(g);
-  const cloth = p.paint('#8f9183', 0.93), fold = (q: THREE.PlaneGeometry, k: number): THREE.PlaneGeometry => { const v = q.attributes.position; for (let i = 0; i < v.count; i++) { const X = v.getX(i), Y = v.getY(i); v.setZ(i, Math.sin(X * 5.1 + Y * 0.8) * k * 0.4 + Math.sin(X * 11 + 2) * k * 0.2 - Math.cos((Y / d) * 3.1) * k); } q.computeVertexNormals(); return q; };
-  for (const a of [-1, 1]) {
-    for (const b of [-1, 1]) p.bar('ferro', [a * w / 2, 0, b * d / 2], [a * w / 2, 2.2, b * d / 2], 0.035, '#c4c8c4', false, g);
-    p.add(cloth, fold(new THREE.PlaneGeometry(w * 0.6, d + 0.3, 14, 14), 0.1).rotateX(-Math.PI / 2).rotateZ(-a * 0.55).translate(a * w * 0.25, 2.62, 0), null, g); p.bar('ferro', [0, 3.3, -d / 2], [0, 3.3, d / 2], 0.03, '#8d928c', false, g); for (const b of [-1, 1]) p.bar('ferro', [a * w / 2, 2.2, b * d / 2], [0, 3.3, b * d / 2], 0.025, '#8d928c', false, g);
-  }
-  p.add(cloth, fold(new THREE.PlaneGeometry(w, 2.2, 40, 4), 0.05).translate(0, 1.1, -d / 2), null, g);
-  const c = Math.cos(ry), s = Math.sin(ry);
-  for (const a of [-1, 1]) for (const b of [-1, 1]) p.round(x + a * w / 2 * c + b * d / 2 * s, z - a * w / 2 * s + b * d / 2 * c, 0.1);
-}
-/** a lancha da proteção civil, com farolim vermelho; frente em +z */
-export function launch(p: Place): THREE.Group {
-  const g = new THREE.Group(), hull = new THREE.Shape();
-  hull.moveTo(-1, -2.6); hull.lineTo(1, -2.6); hull.lineTo(1.05, 0.8); hull.quadraticCurveTo(0.95, 2.4, 0, 3.4); hull.quadraticCurveTo(-0.95, 2.4, -1.05, 0.8); hull.closePath();
-  const side = new THREE.ExtrudeGeometry(hull, { depth: 0.75, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2, curveSegments: 10 }).rotateX(Math.PI / 2).translate(0, 0.42, 0);
-  p.add(p.paint('#d6d9d2', 0.45), side, null, g);
-  p.box(p.paint('#c4561d', 0.5), 0, 0.3, -0.5, 2.2, 0.16, 4.3, 0, null, g);
-  p.box('soalho', 0, 0.44, -0.6, 1.7, 0.05, 3.6, 0, null, g);
-  p.box(p.paint('#e2e4dc', 0.4), 0, 0.45, 0.55, 1.2, 0.85, 0.5, 0, null, g);
-  p.add(new THREE.MeshStandardMaterial({ color: '#8fb0b4', roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.45, side: THREE.DoubleSide }), new THREE.PlaneGeometry(1.3, 0.6).rotateX(-0.45).translate(0, 1.55, 0.7), null, g);
-  p.box(p.paint('#17191a', 0.6), 0, 0.3, -2.75, 0.5, 1.05, 0.5, 0, null, g);
-  p.bar('ferro', [-0.6, 0.5, -1.9], [-0.6, 2.2, -1.9], 0.03, '#d0d4d0', false, g);
-  p.box(p.glow('#ff2a1a', 4), -0.6, 2.2, -1.9, 0.14, 0.14, 0.14, 0, null, g);
-  const l = p.lamp(-0.6, 2.35, -1.9, '#ff3a22', 6, 13, g); l.name = 'farolim';
-  p.tick((_, t) => { l.intensity = 2.5 + 5 * Math.max(0, Math.sin(t * 2.4)); });
-  return g;
 }
 /** a pistola do jogo, com cachas claras (Inês) ou escuras (Tomás) */
 export const pistolProp = (p: Place, light: boolean, parent: THREE.Object3D = p.world): THREE.Group => {

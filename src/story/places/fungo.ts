@@ -23,7 +23,7 @@ export function shelf(R: Rnd, s: number): THREE.BufferGeometry {
 /** cogumelo: pé torto e chapéu com bordo recolhido */
 export function cap(R: Rnd, s: number): THREE.BufferGeometry {
   const h = s * (1.4 + R() * 1.4), w = s * (0.6 + R() * 0.5), k = 0.25 + R() * 0.4, pts = [[0.1, 0], [0.13, h * 0.1], [0.08, h * 0.45], [0.09, h * 0.86], [0.45, h * 0.9], [0.92, h * 0.86], [1, h * 0.9], [0.93, h * (0.95 + k * 0.08)], [0.7, h * (1 + k * 0.17)], [0.38, h * (1 + k * 0.25)], [0, h * (1 + k * 0.28)]].map(([r, y]) => new THREE.Vector2(r < 0.2 ? r * s * 1.3 : r * w, y));
-  const g = new THREE.LatheGeometry(pts, 13), p = g.attributes.position, lx = (R() - 0.5) * 0.7, lz = (R() - 0.5) * 0.7, a0 = R() * 6;
+  const g = new THREE.LatheGeometry(pts, Math.min(30, 13 + Math.round(s * 90))), p = g.attributes.position, lx = (R() - 0.5) * 0.7, lz = (R() - 0.5) * 0.7, a0 = R() * 6;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i), t = (y / h) ** 2, a = Math.atan2(p.getZ(i), p.getX(i)), e = 1 + 0.07 * Math.sin(a * 3 + a0); p.setXYZ(i, p.getX(i) * e + lx * t * h, y + 0.05 * w * Math.sin(a * 2 + a0) * (y > h * 0.8 ? 1 : 0), p.getZ(i) * e + lz * t * h); }
   g.computeVertexNormals();
   return paint(g, (_, _x, y) => (y < h * 0.88 ? mix([0.42, 0.3, 0.2], [0.95, 0.78, 0.55], y / h) : mix([1.1, 0.72, 0.38], [0.62, 0.22, 0.07], (y / h - 0.9) * 5)));

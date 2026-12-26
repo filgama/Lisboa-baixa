@@ -3,6 +3,7 @@ import { placeVehicles } from '../../baixa/decay.js';
 import type { createPickupSpawner } from '../../ue5/sandbox/pickups';
 import type { EnemyArchetype } from '../gameRules';
 import { CityNav, type Seg } from '../cityNav';
+import { planPecas } from './baixaPecas';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type BaixaData = any;
@@ -47,7 +48,7 @@ function clip(s: Seg, x0: number, z0: number, x1: number, z1: number): Seg | nul
 }
 
 /** colisões e lugares da missão: não depende de WebGL, para se poder testar */
-export function planBaixa(data: BaixaData, colliders: readonly Seg[], tram: readonly Seg[], walls: readonly Seg[] = colliders) {
+export function planBaixa(data: BaixaData, colliders: readonly Seg[], tram: readonly Seg[], walls: readonly Seg[] = colliders, H: (x: number, z: number) => number = () => 0) {
   const land: Seg[] = [];
   for (let i = 0; i < data.land.length; i += 2) land.push([data.land[i], data.land[i + 1], data.land[(i + 2) % data.land.length], data.land[(i + 3) % data.land.length]]);
   const { x0, x1, z0, z1 } = BOUNDS, limit: Seg[] = [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]];
@@ -58,8 +59,12 @@ export function planBaixa(data: BaixaData, colliders: readonly Seg[], tram: read
   const keycard = base.snap(TRAM[0] + 1, TRAM[1] - 3.4, 0.7);
   const spots = { fuse, panel: { x: panel.x, z: panel.z }, keycard, pharmacy: { x: pharmacy.x, z: pharmacy.z }, exit };
   const placed = placeVehicles(data, (x: number, z: number) => base.clearance(x, z), [...Object.values(spots), SPAWN]);
-  const nav = new CityNav([...cut, ...(placed.segs as Seg[])], SPAWN);
-  return { nav, spots, panel, pharmacy, vehicles: placed.vehicles as Array<{ x: number; z: number; a: number; kind: string; L: number; W: number }> };
+  const full = [...cut, ...(placed.segs as Seg[])], first = new CityNav(full, SPAWN);
+  const avoid = [...Object.values(spots), SPAWN, { x: panel.wx, z: panel.wz }, { x: pharmacy.wx, z: pharmacy.wz }, ...LOOT.map(([, , , x, z]) => ({ x, z }))];
+  const vehicles = placed.vehicles as Array<{ x: number; z: number; a: number; kind: string; L: number; W: number }>;
+  const pecas = planPecas(first, walls, H, { avoid, vehicles, triagem: { x: pharmacy.wx, z: pharmacy.wz, ry: pharmacy.ry } });
+  const nav = new CityNav([...full, ...pecas.segs], SPAWN);
+  return { nav, spots, panel, pharmacy, vehicles, pecas };
 }
 
 export const LOOT: Array<[string, Parameters<ReturnType<typeof createPickupSpawner>>[1], string, number, number]> = [

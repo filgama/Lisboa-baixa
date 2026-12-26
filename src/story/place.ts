@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { cap, lobe, shelf, veins } from './places/fungo';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mirrorWater } from '../ue5/render/water';
+import { Spread } from '../ue5/models/pecas';
 import { BUMP_GLSL, CAUSTIC_GLSL, clock } from '../ue5/render/shade';
 import { CityNav, type Seg } from '../game/cityNav';
 import type { EnemyArchetype, MissionInfo, WeaponId } from '../game/gameRules';
@@ -12,6 +13,7 @@ import type { SurvivorRig } from '../ue5/sandbox/SurvivorCharacterRig';
 import type { WorldPickupItem, WorldPickupKind } from '../ue5/sandbox/pickups';
 import type { Ue5SceneParams } from '../ue5/types';
 import { CHAPTERS, clockHands, minutes, type Hero, type Line, type Mark, type StorySave } from './core';
+import { grain, grainAll, type Grain } from '../ue5/render/materia';
 import { drawn, surface, surfaceDef, type Surface } from './textures';
 import { storyAudio } from './audio';
 
@@ -103,11 +105,15 @@ export class Npc {
   }
 }
 
+/** superfícies sem juntas: duas amostras desencontradas escondem a repetição da digitalização */
+const LOOSE: ReadonlySet<Surface> = new Set<Surface>(['estuque', 'reboco', 'cimento', 'betao', 'lodo']);
 export abstract class Place implements Level {
   readonly id = 'preia';
   readonly root = new THREE.Group();
   /** o que fica fixo e o que anda: a cabina do elevador está parada e é a cidade que desce */
   readonly world = new THREE.Group();
+  /** objetos parados do SimReady */
+  readonly pecas: Spread;
   abstract spawn: Spot & { yaw: number };
   line: Line = 'agua';
   hero: Hero = 'tomas';
@@ -195,6 +201,7 @@ export abstract class Place implements Level {
     this.hero = p.hero;
     this.minute = minutes(p.hour);
     this.root.add(this.world);
+    this.pecas = new Spread(this.world, ctx.soft);
     this.objectiveBeacon = ctx.beacon(this.root);
     this.spawnPickup = ctx.spawnPickup(this);
   }
@@ -210,6 +217,8 @@ export abstract class Place implements Level {
   /** fecha a construção: junta a geometria e calcula os caminhos */
   finish(): this {
     this.flush();
+    grainAll(this.world);
+    this.pecas.build();
     this.rebuild();
     this.planes.forEach((o) => { o.position.y = this.water; });
     this.tideU.value.set(this.tideLine, this.water);
@@ -238,12 +247,14 @@ export abstract class Place implements Level {
     if (hit) return hit;
     const d = surfaceDef(s), t = surface(s), m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: t ? 1 : d.rough, metalness: t ? 1 : d.metal, vertexColors: true, side: THREE.DoubleSide, ...(t ? { map: t.map, normalMap: t.normal, roughnessMap: t.orm, metalnessMap: t.orm, aoMap: t.orm } : {}) });
     m.userData.shared = true;
-    m.customProgramCacheKey = () => 'mare';
+    const loose = t !== null && LOOSE.has(s);
+    m.customProgramCacheKey = () => (loose ? 'mare-solta' : 'mare');
     m.onBeforeCompile = (sh) => {
+      if (loose) for (const c of ['map_fragment', 'roughnessmap_fragment', 'metalnessmap_fragment', 'normal_fragment_maps'] as const) sh.fragmentShader = sh.fragmentShader.replace(`#include <${c}>`, (c === 'map_fragment' ? 'soltoK=smoothstep(.3,.7,tn(vec2(vTide.x+vTide.z*1.13,vTide.y+vTide.x*.31)*.71));\n' : '') + THREE.ShaderChunk[c].replace(/texture2D\( (\w+), (\w+) \)/g, 'solto($1,$2)'));
       sh.uniforms.uTide = this.tideU; sh.uniforms.uAgua = clock;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aWall;varying vec2 vWall;varying vec3 vTide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall=10.-aWall;vTide=(modelMatrix*vec4(position,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec2 vWall;varying vec3 vTide;uniform vec2 uTide;uniform float uAgua;float slime;${CAUSTIC_GLSL}${BUMP_GLSL}float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}`)
+        .replace('#include <common>', `#include <common>\nvarying vec2 vWall;varying vec3 vTide;uniform vec2 uTide;uniform float uAgua;float slime;${CAUSTIC_GLSL}${BUMP_GLSL}float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+vec2(1,1),vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}float soltoK;vec4 solto(sampler2D t,vec2 u){return mix(texture2D(t,u),texture2D(t,u*.83+vec2(.37,.61)),soltoK);}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float tq=tn(vec2(vTide.x+vTide.z,vTide.x-vTide.z)*2.3)*.5+tn(vec2(vTide.x+vTide.z,vTide.y*2.)*7.)*.5;
           // uso: tons largos que quebram a repetição, salpicos junto ao chão, humidade no teto e escorridos
@@ -361,7 +372,7 @@ export abstract class Place implements Level {
     for (let i = 0; i < n; i++) { const k = (i + 0.5) / n, y = y0 + (y1 - y0) * ((i + 1) / n); this.box(s, x1 + (x2 - x1) * k, Math.max(lo - 0.3, y - 0.8), z1 + (z2 - z1) * k, l / n + 0.02, Math.min(0.8, y - lo + 0.3), w, ry, tint); }
   }
   glow(colour: string, k = 1): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: k, roughness: 0.4 }); }
-  paint(colour: string, rough = 0.7, metal = 0): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ color: colour, roughness: rough, metalness: metal, side: THREE.DoubleSide }); }
+  paint(colour: string, rough = 0.7, metal = 0, kind?: Grain): THREE.MeshStandardMaterial { return grain(new THREE.MeshStandardMaterial({ color: colour, roughness: rough, metalness: metal, side: THREE.DoubleSide }), kind); }
   /** halo de uma luz na chuva: um clarão que encara a câmara */
   glare(x: number, y: number, z: number, colour: string, size: number, opacity = 0.6, parent: THREE.Object3D = this.world): THREE.Sprite | null {
     const t = glareMap(); if (!t) return null;
@@ -632,6 +643,7 @@ export abstract class Place implements Level {
       this.flash = Math.max(0, f - dt * (soft ? 0.8 : 2.4));
     }
     if ((this.pathT -= dt) <= 0) { this.pathT = 0.35; this.nav.retarget(v.player.x, v.player.z); }
+    this.pecas.update(v.player.x, v.player.z);
     for (const f of this.ticks) f(dt, time, v);
     for (const n of this.npcs) n.update(dt, time, (x, z) => this.floor(x, z));
     this.run(dt);

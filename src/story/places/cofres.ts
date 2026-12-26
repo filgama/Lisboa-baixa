@@ -1,5 +1,6 @@
 /** Cofres da Rua do Ouro, um banco inventado: portinholas numeradas, mármore, latão e a porta redonda. */
-import { desk } from './moveis';
+import { have, lay, put, stand } from './objetos';
+import { desk, chair } from './moveis';
 import * as THREE from 'three';
 import { Place, seeded, type Foe, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
@@ -44,11 +45,15 @@ function portal(p: Place, z: number, w: number, h: number): void {
 /** bloco de cofres com portinholas abertas */
 function boxes(p: Place, x: number, z: number, w: number, d: number, seed: number): void {
   p.solid('cofre', x, 0, z, w, 2.9, d); p.box('latao', x, 2.9, z, w + 0.08, 0.06, d + 0.08); p.box('marmore', x, 0, z, w + 0.1, 0.12, d + 0.1);
-  const R = seeded(seed);
+  const R = seeded(seed), leaf = p.paint('#a89f86', 0.5, 0.35, 'metal'), hinge = p.paint('#6b6250', 0.45, 0.6, 'metal');
   for (let i = 0; i < d * 3; i++) {
     const s = R() < 0.5 ? 1 : -1, y = 0.25 + Math.floor(R() * 11) * 0.24, q = z + (R() - 0.5) * (d - 0.4), a = 0.6 + R() * 1.2, X = x + s * (w / 2);
     p.box(BLACK, X + s * 0.004, y, q, 0.01, 0.2, 0.28);
-    p.add('latao', new THREE.BoxGeometry(0.28, 0.2, 0.015).translate(0.14, 0, 0).rotateY(s > 0 ? -a + 0.6 : Math.PI + a - 0.6).translate(X, y + 0.1, q - 0.14), R() < 0.5 ? '#c9b78a' : '#8f948e');
+    // portinhola de aço com aba, fechadura dupla e dobradiça corrida; a gaveta lá dentro ficou a meio
+    const M = (g: THREE.BufferGeometry) => g.rotateY(s > 0 ? -a + 0.6 : Math.PI + a - 0.6).translate(X, y + 0.1, q - 0.14);
+    p.add(leaf, M(new THREE.BoxGeometry(0.27, 0.19, 0.008).translate(0.14, 0, 0))); for (const e of [-1, 1]) { p.add(leaf, M(new THREE.BoxGeometry(0.27, 0.008, 0.022).translate(0.14, e * 0.091, -0.01))); p.add(leaf, M(new THREE.BoxGeometry(0.008, 0.19, 0.022).translate(0.14 + e * 0.131, 0, -0.01))); }
+    for (const k of [0.17, 0.225]) p.add('latao', M(new THREE.CylinderGeometry(0.016, 0.016, 0.026, 14).rotateX(Math.PI / 2).translate(k, 0, 0))); p.add(hinge, M(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 8).translate(0, 0, 0)));
+    if (R() < 0.35) p.box(leaf, X + s * (0.05 + R() * 0.12), y + 0.02, q, 0.3, 0.12, 0.23);
   }
 }
 const BLACK = new THREE.MeshStandardMaterial({ color: '#060606', roughness: 1 });
@@ -79,7 +84,10 @@ export class Cofres extends Place {
     for (const [i, x] of [-6.2, -2.2, 2.2, 6.2].entries()) for (const [k, z] of [8.4, 1.2].entries()) boxes(this, x, z, 1.2, 4.8, i * 7 + k + 1);
     for (const s of [-1, 1]) { boxes(this, s * 8.6, 4.8, 0.7, 18, 60 + s); this.solid('marmore', s * 5.4, 0, -10, 0.9, 3.4, 0.9); this.solid('marmore', s * 5.4, 0, -5.4, 0.9, 3.4, 0.9); }
     // cubículo do notário, com candeeiro
-    desk(this, -7, 0, -8, 2, 0.78, 1, Math.PI / 2, '#6a4527'); this.box(this.glow('#2f7a4a', 0.8), -7, 1.1, -8, 0.34, 0.12, 0.2); this.cyl('latao', -7, 0.78, -8, 0.03, 0.34);
+    desk(this, -7, 0, -8, 2, 0.78, 1, Math.PI / 2, '#6a4527');
+    if (have('caixaReg')) { put(this, 'armario', -8.35, 0, -5.4, Math.PI / 2, 0.92); put(this, 'relogioPe', 8.7, 0, -9.4, -Math.PI / 2); put(this, 'comoda', 8.6, 0, -7.4, -Math.PI / 2); put(this, 'poltrona', -4.3, 0, -11.6, 0.7); put(this, 'mesaPe', -3.4, 0, -12.6, 0); put(this, 'estanteMetal', 7.3, 0, 14.2, Math.PI); put(this, 'carrinho', 5, 0, 13.6, 0.4);
+      lay(this, ['busto', 8.6, 0.93, -7.7, -Math.PI / 2, 0.8], ['relogioMesa', 8.6, 0.93, -7.05, -Math.PI / 2], ['candeia', -3.4, 0.82, -12.6, 0], ['caixaAzul', 5, 0.32, 13.6, 0.5, 0.8], ['malaA', -5.2, 0, -12.7, 2], ['arcaFerr', 2.7, 0, -12.9, 0.4], ['botija', 3.4, 0, -12.8, 1], ['caixaReg', -6.95, 0.78, -9, Math.PI / 2 + 0.1, 0.9], ['quadroC', -8.96, 1.75, -8, Math.PI / 2, 1.1], ['camara', 8.7, 2.95, 14.5, -2.4], ['camara', -8.7, 2.95, -13.4, 0.8]); } this.box(this.glow('#2f7a4a', 0.8), -7, 1.1, -8, 0.34, 0.12, 0.2); this.cyl('latao', -7, 0.78, -8, 0.03, 0.34);
+    lay(this, ['telefone', -8.9, 1.5, -6.4, Math.PI / 2], ['caderno', -6.75, 0.78, -7.6, 1.6], ['livroA', -7.2, 0.78, -8.7, 0.2], ['livroB', -7.19, 0.82, -8.7, 0.5], ['livroAberto', -6.8, 0.78, -8.35, 1.7], ['chaves', -6.6, 0.78, -7.25, 0.4], ['quadro', 8.4, 1.4, -12.6, -Math.PI / 2, 1.6], ['relogioParede', -8.92, 1.9, -9.6, Math.PI / 2]); stand(this, 'extintor', 8.4, -11.4, -Math.PI / 2, 0.3, 0.25); chair(this, -5.95, 0, -8, -Math.PI / 2 + 0.3);
     this.lamp(-6.6, 1.35, -8, '#ffd08a', 7, 8); this.lamp(0, 3, 4.8, '#ffe0b0', 9, 12); this.lamp(6, 2.9, 11, '#ffe0b0', 5, 9);
     const hot = this.lamp(0, 1.7, DOOR + 1, '#ff9a4a', 14, 9);
     this.clock(0, 3.02, DOOR + 0.3, 0, 0.27); wreck(this, -8.98 + 0.02, 1.9, -11.4, Math.PI / 2, 3, 2);

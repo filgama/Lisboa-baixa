@@ -1,4 +1,5 @@
 /** Estação Baixa-Chiado: abóbada de azulejo branco, escadas que não acabam e saídas soldadas. */
+import { have, lay, stand } from './objetos';
 import * as THREE from 'three';
 import type { Mark } from '../core';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
@@ -18,6 +19,15 @@ const grimeMap = () => drawn(1024, 96, (g, w, h) => {
 const rounded2 = (w: number, h: number) => { const s = new THREE.Shape(), r = 0.09; s.moveTo(0, 0); s.lineTo(w - r, 0); s.quadraticCurveTo(w, 0, w, r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(0, h); s.closePath(); return s; };
 /** pedaço de placa de teto falso, partido com bordos esfarelados */
 const tile = (R: () => number): THREE.BufferGeometry => { const s = new THREE.Shape(), n = 22, w = 0.13 + R() * 0.17, a0 = R() * 6; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, c = Math.cos(a), q = Math.sin(a), k = Math.min(1 / Math.max(Math.abs(c), 1e-3), 1 / Math.max(Math.abs(q), 1e-3), 1.05 + 0.3 * Math.sin(a * 2 + a0)) * w * (0.93 + R() * 0.12); s[i ? 'lineTo' : 'moveTo'](c * k, q * k); } s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 1 }).rotateX(-Math.PI / 2); };
+/** cartaz impresso: colinas e casario em planos, à maneira dos antigos, riscado e rasgado a um canto */
+const poster = (seed: number, title: string, sub: string, a: string, b: string, W = 384, H = 576) => drawn(W, H, (g, w, h) => {
+  const R = seeded(seed), q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, w, h);
+  // colinas e casario em planos, à maneira dos cartazes antigos
+  for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(${20 + k * 8},${26 + k * 6},${30},${0.28 + k * 0.17})`; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 24) { const y = h * 0.43 + k * h * 0.108 - Math.sin(x * 0.012 + k * 1.7) * 44; g.lineTo(x, y); if (k > 0) { g.lineTo(x, y - 14 - R() * 26); g.lineTo(x + 12, y - 26 - R() * 22); g.lineTo(x + 24, y - 12); } } g.lineTo(w, h); g.fill(); }
+  g.fillStyle = '#efe6cf'; g.font = '700 46px Georgia, serif'; g.textAlign = 'center'; title.split('|').forEach((t, i) => g.fillText(t, w / 2, 74 + i * 50)); g.font = '400 21px Georgia, serif'; g.fillText(sub, w / 2, h - 34);
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(26,24,18,${R() * 0.14})`; g.fillRect(R() * w, R() * h, 2 + R() * 9, 20 + R() * 170); }
+  g.fillStyle = 'rgba(196,190,172,.9)'; g.beginPath(); g.moveTo(w, h); g.lineTo(w - 70 - R() * 90, h); g.lineTo(w - 40, h - 60); g.lineTo(w, h - 130 - R() * 70); g.fill();
+});
 export class Metro extends Place {
   spawn = { x: -3, z: 42.5, yaw: Math.PI };
   private lights: Array<{ m: THREE.MeshStandardMaterial; z: number }> = [];
@@ -36,10 +46,19 @@ export class Metro extends Place {
     this.box('azulejoBranco', -3, TOP + 3.3, 42.5, 9, 0.2, 9);
     // teto inclinado das escadas
     this.add('azulejoBranco', new THREE.BoxGeometry(9, 0.2, 20.4).rotateX(-0.4869).translate(-3, 7.95, 29.4));
-    for (const x of [-5.3, -0.7]) {
-      this.stairs('tacto', x, 38, x, 21, TOP, 0, 1.5, '#a5a9a4');
-      for (const s of [-1, 1]) { const X = x + s * 0.98; this.bar(this.rubber, [X, TOP + 1, 38.6], [X, 1, 20.6], 0.06, null, true); this.add('ferro', new THREE.BoxGeometry(0.16, 1.7, 19.4).rotateX(-0.4869).translate(X, TOP / 2 + 0.05, 29.5), '#a9afab'); this.block(X, 29.6, 0.2, 18.2); }
-    }
+    // escadas rolantes: degraus estriados com focinho amarelo, saia de inox em painéis, vidro e corrimão de borracha
+    { const inox = this.paint('#9ba19c', 0.36, 0.22, 'metal'), comb = this.paint('#33383a', 0.55, 0.3, 'metal'), nose = this.paint('#c9a21c', 0.6), glass = new THREE.MeshStandardMaterial({ color: '#8fb0a8', roughness: 0.07, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }), run = 17, tilt = Math.atan2(TOP, run), L = Math.hypot(TOP, run), n = 45;
+      const along = (g: THREE.BufferGeometry, X: number, up: number) => g.rotateX(-tilt).translate(X, TOP / 2 + up, 29.5);
+      for (const x of [-5.3, -0.7]) {
+        for (let i = 0; i < n; i++) { const y = TOP * (1 - (i + 1) / n) + 0.02, z = 21 + run * (1 - (i + 0.5) / n); this.box(comb, x, y - 0.2, z, 1.44, 0.2, run / n + 0.01); for (let k = 0; k < 18; k++) this.box(inox, x - 0.67 + k * 0.079, y, z, 0.022, 0.012, run / n - 0.02); this.box(nose, x, y + 0.001, z - run / n / 2 + 0.016, 1.42, 0.012, 0.028); }
+        for (const s of [-1, 1]) { const X = x + s * 0.9;
+          this.add(inox, along(new THREE.BoxGeometry(0.24, 0.62, L + 0.5), X, 0.06)); this.add(comb, along(new THREE.BoxGeometry(0.02, 0.05, L), X - s * 0.13, 0.17)); this.add(this.glow('#cfe3d6', 0.55), along(new THREE.BoxGeometry(0.006, 0.02, L), X - s * 0.124, 0.27), null, this.world, false);
+          for (let i = 0; i <= 9; i++) this.add(comb, along(new THREE.BoxGeometry(0.246, 0.626, 0.008).translate(0, 0, (i / 9 - 0.5) * L), X, 0.06));
+          this.add(glass, along(new THREE.PlaneGeometry(L, 0.62).rotateY(Math.PI / 2), X, 0.68), null, this.world, false); for (let i = 0; i < 9; i++) this.add(inox, along(new THREE.BoxGeometry(0.016, 0.62, 0.02).translate(0, 0, (i / 8 - 0.5) * L), X, 0.68));
+          this.add(inox, along(new THREE.BoxGeometry(0.07, 0.04, L + 0.4), X, 1)); const q = new THREE.CapsuleGeometry(0.045, L + 0.5, 6, 12).rotateX(Math.PI / 2).scale(1, 0.62, 1); this.add(this.rubber, along(q, X, 1.045));
+          this.block(X, 29.6, 0.26, 18.2);
+        }
+      } }
     this.stairs('marmore', -3, 38, -3, 21, TOP, 0, 2.4);
     // água a descer os degraus
     const fall = this.mesh(new THREE.PlaneGeometry(2.3, 19.4).rotateX(-Math.PI / 2 - 0.4869).translate(-3, TOP / 2 + 0.16, 29.5), new THREE.MeshStandardMaterial({ color: '#9fc0b8', roughness: 0.08, transparent: true, opacity: 0.32, map: drawn(128, 512, (g, w, h) => { const R = seeded(4); g.fillStyle = '#6f8f88'; g.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(235,250,245,${R() * 0.7})`; g.fillRect(R() * w, R() * h, 1 + R() * 3, 20 + R() * 60); } }) }));
@@ -58,9 +77,20 @@ export class Metro extends Place {
     // painéis de luz, bancos, publicidade parada
     for (let i = 0; i < 9; i++) { const z = 17 - i * 6, m = this.glow('#dcebe2', i % 4 === 2 ? 0 : 1.6); this.box(m, -3, 5.55, z, 0.3, 0.06, 2.4, 0, null); if (i % 4 !== 2) this.lights.push({ m, z }); }
     for (let i = 0; i < 6; i++) { const m = this.glow('#dcebe2', 1.6); this.box(m, -7.3, 2.1 + i * 1.5, 23 + i * 2.8, 0.05, 0.12, 1.4); this.lights.push({ m, z: 23 + i * 2.8 }); }
-    const ADS = ['VERÃO EM LISBOA\nRooftops até às duas', 'SARDINHA DE LATA\nHá coisas que duram', 'NOVO PASSE\nVá mais longe por menos', 'FADO À QUINTA\nReserve a sua mesa'];
-    ADS.forEach((t, i) => { this.box(this.paint('#1c2120', 0.4), -7.36, 0.8, 10 - i * 11.5, 0.12, 1.7, 2.6); this.sign(t, -7.28, 1.65, 10 - i * 11.5, 2.4, 1.5, Math.PI / 2, ['#b8894a', '#7a3a34', '#2e5f78', '#3a2c40'][i], '#f0e6cc', 0.28); });
-    for (let i = 0; i < 4; i++) { const z = 4 - i * 11.5; this.solid('marmore', -6.7, 0, z, 0.6, 0.45, 2.2); }
+    // publicidade em caixa de luz, já sem corrente, com vidro e moldura de inox
+    const frame = this.paint('#7f8685', 0.38, 0.3), pane = new THREE.MeshStandardMaterial({ color: '#9fb4b0', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false });
+    for (const [i, [t, u, a, b]] of ([['VERÃO|EM LISBOA', 'Terraços até às duas', '#c98a4a', '#5a4a3a'], ['SARDINHA|DE LATA', 'Há coisas que duram', '#8a3a30', '#2a1c1c'], ['NOVO PASSE', 'Vá mais longe por menos', '#3a6a88', '#182630'], ['FADO|À QUINTA', 'Reserve a sua mesa', '#5a3f62', '#1c1622']] as const).entries()) {
+      const z = 10 - i * 11.5; this.box(this.paint('#141819', 0.4), -7.38, 0.74, z, 0.1, 1.92, 2.72);
+      for (const e of [-1, 1]) { this.box(frame, -7.31, 0.7, z + e * 1.36, 0.1, 2, 0.07); this.box(frame, -7.31, e < 0 ? 0.7 : 2.64, z, 0.1, 0.06, 2.72); }
+      this.decal(poster(i + 11, t, u, a, b, 768, 540), -7.315, 1.7, z, 2.62, 1.84, Math.PI / 2, i === 2 ? 0.55 : 0); this.add(pane, new THREE.PlaneGeometry(2.62, 1.84).rotateY(Math.PI / 2).translate(-7.285, 1.7, z), null, this.world, false);
+      if (i === 2) this.lamp(-6.4, 1.8, z, '#8fc0d8', 5, 5);
+    }
+    for (let i = 0; i < 4; i++) { const z = 4 - i * 11.5; if (have('bancoRua')) stand(this, 'bancoRua', -6.85, z, Math.PI / 2, 2.4, 0.6); else this.solid('marmore', -6.7, 0, z, 0.6, 0.45, 2.2); }
+    for (const z of [-2, -13.6, -25]) lay(this, ['lixoLata', -7.05, 0, z, Math.PI / 2]); for (const [x, y, z, r] of [[-7.2, 3.1, 19, 2.2], [-7.2, 3.1, -33, 0.9], [1.1, TOP + 2.8, 46.4, -2.6]] as const) lay(this, ['camara', x, y, z, r]);
+    lay(this, ['malaA', -5.9, 0, -7.4, 2.2], ['malaB', -6.3, 0, -20.4, 0.6], ['botas', -4.8, 0, 8.8, 1], ['caixaMed', -5.7, 0, -13.1, 0.3]);
+    stand(this, 'maquina', -6.95, 15.2, Math.PI / 2, 0.95, 0.8); stand(this, 'maquina', -6.95, -26.2, Math.PI / 2, 0.95, 0.8);
+    lay(this, ['mangueira', -7.38, 0.75, 12.9, Math.PI / 2], ['extintor', -7.25, 0, 12.2, Math.PI / 2], ['mangueira', -7.38, 0.75, -17.6, Math.PI / 2], ['quadro', -7.4, 1.3, -23.4, Math.PI / 2, 1.5], ['mala', -6.2, 0, 2.4, 1.3], ['mala', -5.8, 0.135, 1.9, 0.4, 1, 1.45], ['sacoPapel', -6.7, 0.45, 4.6, 1], ['cadeiraRodas', -5.6, 0, -11.8, 1.1], ['mascaras', -5.1, 0, -10.9, 1], ['ligadura', -5.3, 0, -12.7, 0], ['bolsa', -6.6, 0.45, -8, 0.4, 1.6], ['triciclo', -1.4, 0.27, -20, 0.7, 1, 1.45], ['mala', -6.4, 0, -19.4, 1.8]);
+    lay(this, ['extintor', -7.15, TOP, 39.3, Math.PI / 2], ['mala', 0.6, TOP, 45.6, -2], ['sacoPapel', 0.2, TOP + 0.085, 45, 1, 1, 1.5], ['cone', -5.2, TOP, 38.9, 0], ['cone', -6.4, TOP + 0.17, 39.4, 1, 1, 1.5], ['mascaras', -2.4, TOP, 43.8, 1]);
     this.sign('BAIXA-CHIADO', -7.25, 2.95, 4.2, 3.4, 0.5, Math.PI / 2, '#f0efe6', '#1b2220', 0.35);
     this.sign('SAÍDA  CHIADO  ↑', -3, 3.7, -33.9, 3.6, 0.5, 0, '#14181a', '#f0d060', 0.5); this.sign('SAÍDA  BAIXA  ↑', -3, 3.9, 20.7, 3.6, 0.5, Math.PI, '#14181a', '#f0d060', 0.5);
     // saída do Chiado soldada
@@ -77,11 +107,11 @@ export class Metro extends Place {
     this.clock(-3, 4.6, 14, 0, 0.42, true); this.clock(-3, 4.6, 13.95, Math.PI, 0.42, true);
     this.sea(-3, -7, 9, 56, { mirror: true, colour: '#0f1a17' });
     this.sea(5.2, -7, 7, 56, { colour: '#13201d', opacity: 0.94 });
-    const L = [this.lamp(-3, 4.8, 12, '#d8ece2', 26, 22), this.lamp(-3, 4.8, -14, '#d8ece2', 22, 22), this.lamp(-3, TOP + 1.7, 41.6, '#c8dcd4', 9, 13)], base = L.map((l) => l.intensity);
+    const L = [this.lamp(-3, 4.8, 12, '#d8ece2', 26, 22), this.lamp(-3, 4.8, -14, '#d8ece2', 22, 22), this.lamp(-3, TOP + 1.7, 41.6, '#c8dcd4', 9, 13), this.lamp(-3, 7.2, 27.5, '#cfe3da', 20, 17)], base = L.map((l) => l.intensity);
     this.hemi('#9ab0a8', '#1a221f', 0.42);
     const hemi = this.root.children[this.root.children.length - 1] as THREE.HemisphereLight;
     // as luzes apagam-se em fila, de cima para baixo
-    this.tick((dt, t) => { if (this.off > -900) this.off -= dt * 11; const o = this.off > -900 ? this.off : 999; for (const q of this.lights) q.m.emissiveIntensity = q.z > o ? 0 : 1.6 * (Math.sin(t * 13 + q.z) > -0.93 ? 1 : 0.2); L.forEach((l, i) => { l.intensity = [12, -14, 41][i] > o ? 0 : base[i]; }); hemi.intensity = o < -20 ? Math.max(0.05, hemi.intensity - dt * 0.4) : 0.42; });
+    this.tick((dt, t) => { if (this.off > -900) this.off -= dt * 11; const o = this.off > -900 ? this.off : 999; for (const q of this.lights) q.m.emissiveIntensity = q.z > o ? 0 : 1.6 * (Math.sin(t * 13 + q.z) > -0.93 ? 1 : 0.2); L.forEach((l, i) => { l.intensity = [12, -14, 41, 28][i] > o ? 0 : base[i]; }); hemi.intensity = o < -20 ? Math.max(0.05, hemi.intensity - dt * 0.4) : 0.42; });
   }
   /** átrio de cima: canais de acesso, máquinas, sinalética e luminárias */
   private hall(): void {
@@ -105,18 +135,10 @@ export class Metro extends Place {
     // luminárias corridas, com tubos mortos
     for (const x of [-5.4, -0.6]) for (const z of [39.4, 42.4, 45.4]) { const on = !(x < -3 && z > 41); this.box(steel, x, Y + 3.19, z, 0.34, 0.08, 1.7); this.box(this.glow(on ? '#dcebe2' : '#2a2f2c', on ? 1.5 : 0), x, Y + 3.165, z, 0.2, 0.03, 1.55); }
     // paredes: cartazes em caixa de luz, um deles ainda aceso, e o diagrama da rede
-    const ad = (seed: number, title: string, sub: string, a: string, b: string) => drawn(384, 576, (g, w, h) => {
-      const R = seeded(seed), q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, w, h);
-      // colinas e casario em planos, à maneira dos cartazes antigos
-      for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(${20 + k * 8},${26 + k * 6},${30},${0.28 + k * 0.17})`; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 24) { const y = 250 + k * 62 - Math.sin(x * 0.012 + k * 1.7) * 44; g.lineTo(x, y); if (k > 0) { g.lineTo(x, y - 14 - R() * 26); g.lineTo(x + 12, y - 26 - R() * 22); g.lineTo(x + 24, y - 12); } } g.lineTo(w, h); g.fill(); }
-      g.fillStyle = '#efe6cf'; g.font = '700 46px Georgia, serif'; g.textAlign = 'center'; title.split('|').forEach((t, i) => g.fillText(t, w / 2, 74 + i * 50)); g.font = '400 21px Georgia, serif'; g.fillText(sub, w / 2, h - 34);
-      for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(26,24,18,${R() * 0.14})`; g.fillRect(R() * w, R() * h, 2 + R() * 9, 20 + R() * 170); }
-      g.fillStyle = 'rgba(196,190,172,.9)'; g.beginPath(); g.moveTo(w, h); g.lineTo(w - 70 - R() * 90, h); g.lineTo(w - 40, h - 60); g.lineTo(w, h - 130 - R() * 70); g.fill();
-    });
     const frames: Array<[number, number, number, string, string, string, string, number]> = [[-7.31, 41, 1, 'O TEJO|É DE TODOS', 'Travessias todos os dias', '#c98a4a', '#5a4a3a', 0], [-7.31, 43, 1, 'FADO|EM ALFAMA', 'Entrada livre às quintas', '#7a2f2a', '#241a1c', 0], [1.31, 40.4, -1, 'LISBOA|À NOITE', 'Museus abertos até às duas', '#3a6a78', '#1a2c34', 0.9]];
     for (const [i, [x, z, s, t, u, a, b, on]] of frames.entries()) {
       for (const e of [-1, 1]) { this.box(steel, x + s * 0.03, Y + 0.72, z + e * 0.63, 0.08, 1.86, 0.06); this.box(steel, x + s * 0.03, Y + (e < 0 ? 0.7 : 2.54), z, 0.08, 0.05, 1.3); }
-      this.decal(ad(i + 3, t, u, a, b), x + s * 0.045, Y + 1.63, z, 1.2, 1.8, (s * Math.PI) / 2, on);
+      this.decal(poster(i + 3, t, u, a, b), x + s * 0.045, Y + 1.63, z, 1.2, 1.8, (s * Math.PI) / 2, on);
       if (on) this.lamp(x + s * 0.7, Y + 1.6, z, '#9fd0dc', 5, 5);
     }
     // teto falso caído: placas no chão, cabos à mostra e um buraco escuro

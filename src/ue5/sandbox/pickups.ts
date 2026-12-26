@@ -1,5 +1,5 @@
 /** Objetos que se apanham e farol do objetivo, comuns a todos os níveis. */
-import { findModel, glint } from './achados';
+import { findModel, glint, looseModel } from './achados';
 import * as THREE from 'three';
 import type { WeaponId } from '../../game/gameRules';
 import { organicMaterial } from '../creatures/material';
@@ -83,10 +83,13 @@ export function createPickupSpawner(
     itemRoot.name = 'pickupFloat';
     itemRoot.position.y = baseY;
 
-    const model = real ? findModel(kind) : null;
+    const model = real ? findModel(kind) : null, loose = real ? null : looseModel(kind);
     if (model) {
       const y = baseY === 0.28 ? 0 : baseY - 0.02; group.remove(ring); model.rotation.y = Math.sin(x * 12.9 + z * 7.3) * 3; itemRoot.add(model); itemRoot.position.y = y;
       const g = glint(); g.name = 'brilho'; g.position.set(0, y + 0.16, 0); group.add(g); group.userData.rest = y;
+    } else if (loose) {
+      loose.position.y = -0.1;
+      itemRoot.add(loose);
     } else if (kind === 'fuse') {
       const tube = new THREE.Mesh(
         new THREE.CylinderGeometry(0.065, 0.065, 0.32, 12),

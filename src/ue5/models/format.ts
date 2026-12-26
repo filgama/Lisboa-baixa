@@ -3,9 +3,10 @@ import type { Base, V3 } from '../creatures/sculpt';
 
 interface Head {
   name: string; n: number; i: number; lo: V3; s: V3; ul: [number, number]; us: [number, number];
-  pos: number; nor: number; uv: number; si?: number; sw?: number; col?: number; srf?: number; wide: boolean; idx: number;
+  pos: number; nor: number; uv: number; si?: number; sw?: number; col?: number; srf?: number; wide: boolean; idx: number; far?: number; fi?: number; tam?: V3;
 }
-export interface ModelPart extends Base { name: string }
+/** `far`: triângulos da malha de longe, sobre os mesmos vértices */
+export interface ModelPart extends Base { name: string; far?: Uint16Array | Uint32Array; tam?: V3 }
 export interface ModelFile<M> { meta: M; parts: Record<string, ModelPart> }
 
 /** `src` é um URL de dados: assim o modelo vem no próprio código e não precisa de pedidos à rede */
@@ -33,7 +34,7 @@ export function readModel<M>(src: string): ModelFile<M> {
     }
     const si = h.si === undefined ? new Uint8Array(n * 4) : new Uint8Array(buf, at + h.si, n * 4);
     const idx = h.wide ? new Uint32Array(buf, at + h.idx, h.i) : new Uint16Array(buf, at + h.idx, h.i);
-    parts[h.name] = { name: h.name, pos, nor, uv, col, srf, si, sw, idx };
+    parts[h.name] = { name: h.name, pos, nor, uv, col, srf, si, sw, idx, tam: h.tam, far: h.far === undefined ? undefined : h.wide ? new Uint32Array(buf, at + h.far, h.fi) : new Uint16Array(buf, at + h.far, h.fi) };
   }
   return { meta: head, parts };
 }

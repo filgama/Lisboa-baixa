@@ -1,3 +1,7 @@
+import { peca, pecaMesh } from '../models/pecas';
+import { drawn } from '../../story/textures';
+import { scanned } from '../render/materia';
+import { balcao, corrimao, frigorifico, fronde, gerador, porta, quadro } from './hospitalMoveis';
 import * as THREE from 'three';
 import type { SandboxTextureBundle } from '../sandboxTextures';
 import {
@@ -48,44 +52,36 @@ export function buildHospitalEnvironment(
   const pickups: WorldPickupItem[] = [];
 
   // ─── 1. SHARED MATERIALS ───
-  const floorMat = createVertexPaintedMaterial(textures.concrete, 0.34, 'floor', uniforms, isSoftwareGl);
+  // superfícies digitalizadas; as desenhadas só servem se a descarga falhar
+  const pack = (name: string, plan: SandboxTextureBundle['concrete']) => { const q = scanned(name); return q ? { albedo: q.map, normal: q.normal, roughness: q.orm } : plan; };
+  const floorMat = createVertexPaintedMaterial(pack('cimento', textures.concrete), 0.34, 'floor', uniforms, isSoftwareGl);
   const tileWallMat = createVertexPaintedMaterial(
-    textures.hospitalTiles,
+    pack('azulejoBranco', textures.hospitalTiles),
     0.56,
     'tileWall',
     uniforms,
     isSoftwareGl
   );
   const plasterMat = createVertexPaintedMaterial(
-    textures.peelingPlaster,
+    pack('reboco', textures.peelingPlaster),
     0.32,
     'plaster',
     uniforms,
     isSoftwareGl
   );
+  if (scanned('reboco')) { for (const m of [tileWallMat, plasterMat]) { m.normalScale.set(1, 1); m.roughness = 1; } plasterMat.color.set('#aebcb0'); tileWallMat.color.set('#c9d2c8'); floorMat.color.set('#a9b0a8'); }
   const ironMat = new THREE.MeshStandardMaterial({
-    map: textures.rustedMetal.albedo,
-    normalMap: textures.rustedMetal.normal,
-    roughnessMap: textures.rustedMetal.roughness,
-    color: '#3c3e3a',
-    roughness: 0.72,
-    metalness: 0.65,
+    color: '#474c47',
+    roughness: 0.62,
+    metalness: 0.45,
   });
   const darkTrimMat = new THREE.MeshStandardMaterial({
     color: '#292e29',
     roughness: 0.78,
     metalness: 0.25,
   });
-  const mossRailMat = new THREE.MeshStandardMaterial({
-    map: textures.moss.albedo,
-    normalMap: textures.moss.normal,
-    roughness: 0.88,
-    color: '#4e6942',
-  });
   const steelMat = new THREE.MeshStandardMaterial({
-    map: textures.rustedMetal.albedo,
-    normalMap: textures.rustedMetal.normal,
-    color: '#737975',
+    color: '#8b918d',
     roughness: 0.45,
     metalness: 0.72,
   });
@@ -145,7 +141,7 @@ export function buildHospitalEnvironment(
     const tileH = Math.min(height, Math.max(0, 1.65 - yStart));
     if (tileH > 0.05) {
       const lowerGeo = new THREE.PlaneGeometry(len, tileH, Math.max(2, Math.round(len)), 4);
-      scaleGeometryUv(lowerGeo, len * 0.54, tileH * 0.54);
+      scaleGeometryUv(lowerGeo, len * 0.787, tileH * 0.787);
       attachPaintMaskAttribute(lowerGeo, (lx, ly) => {
         const yNorm = (ly + tileH * 0.5) / tileH;
         const n = noise2(lx * 0.5 + cx * 0.3, ly * 1.2 + cz * 0.3);
@@ -163,7 +159,7 @@ export function buildHospitalEnvironment(
     const upperH = height + yStart - upperStart;
     if (upperH > 0.05) {
       const upperGeo = new THREE.PlaneGeometry(len, upperH, Math.max(2, Math.round(len)), 5);
-      scaleGeometryUv(upperGeo, len * 0.34, upperH * 0.34);
+      scaleGeometryUv(upperGeo, len * 0.417, upperH * 0.417);
       attachPaintMaskAttribute(upperGeo, (lx, ly) => {
         const yNorm = (ly + upperH * 0.5) / upperH;
         const n = noise2(lx * 0.45 + cx * 0.2, ly * 0.85 + cz * 0.2);
@@ -249,19 +245,7 @@ export function buildHospitalEnvironment(
   buildOpenDoorwayFrame(0, -22.2, Math.PI / 2);
 
   // Wall bumper rails on solid corridor stretches
-  const railGeoLong = new THREE.BoxGeometry(0.14, 0.13, 19.2);
-  const railMossLong = new THREE.BoxGeometry(0.15, 0.045, 19.2);
-  const westRail = new THREE.Mesh(railGeoLong, darkTrimMat);
-  westRail.position.set(-halfW + 0.08, 1.02, -12.3);
-  const westRailMoss = new THREE.Mesh(railMossLong, mossRailMat);
-  westRailMoss.position.set(-halfW + 0.08, 1.1, -12.3);
-  scene.add(westRail, westRailMoss);
-
-  const eastRail = new THREE.Mesh(railGeoLong, darkTrimMat);
-  eastRail.position.set(halfW - 0.08, 1.02, 0.8);
-  const eastRailMoss = new THREE.Mesh(railMossLong, mossRailMat);
-  eastRailMoss.position.set(halfW - 0.08, 1.1, 0.8);
-  scene.add(eastRail, eastRailMoss);
+  scene.add(corrimao(-halfW, -12.3, 19.2, 1), corrimao(halfW, 0.8, 19.2, -1));
 
   // ─── 3. WEST GENERATOR WING (x: -13.1..-3.65, z: -6.4..2.6) ───
   addWallSegment(-13.1, 2.6, -13.1, -6.4, -1, 4.2);
@@ -284,27 +268,7 @@ export function buildHospitalEnvironment(
   makeRoomCeiling(-8.4, -1.9, 9.6, 9.2, 4.2);
 
   // Heavy industrial diesel generator prop (composite 6-part model)
-  const genGroup = new THREE.Group();
-  genGroup.position.set(-8.6, 0, -0.8);
-  const genBase = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 1.25), darkTrimMat);
-  genBase.position.y = 0.11;
-  const genCore = new THREE.Mesh(
-    new THREE.BoxGeometry(1.95, 1.05, 0.96),
-    new THREE.MeshStandardMaterial({ color: '#465445', roughness: 0.65, metalness: 0.45 })
-  );
-  genCore.position.y = 0.74;
-  const genAlternator = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.72, 14), ironMat);
-  genAlternator.rotation.z = Math.PI / 2;
-  genAlternator.position.set(0.95, 0.7, 0);
-  const genExhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.55, 10), ironMat);
-  genExhaust.position.set(-0.65, 1.72, -0.2);
-  const genPanel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.55, 0.45, 0.12),
-    new THREE.MeshStandardMaterial({ color: '#22282a', roughness: 0.4, metalness: 0.5 })
-  );
-  genPanel.position.set(-0.15, 0.85, 0.52);
-  genGroup.add(genBase, genCore, genAlternator, genExhaust, genPanel);
-  scene.add(genGroup);
+  scene.add(gerador(-8.6, -0.8));
   obstacles.push({ minX: -9.85, maxX: -7.25, minZ: -1.5, maxZ: -0.1 });
 
   // Warm industrial hazard light in Generator Wing
@@ -326,17 +290,7 @@ export function buildHospitalEnvironment(
   scene.add(eastRoomLight);
 
   // Nurses station desk in East Ward
-  const deskGroup = new THREE.Group();
-  deskGroup.position.set(10.8, 0, -12.6);
-  const deskBody = new THREE.Mesh(
-    new THREE.BoxGeometry(2.1, 0.92, 0.95),
-    new THREE.MeshStandardMaterial({ color: '#394140', roughness: 0.72, metalness: 0.2 })
-  );
-  deskBody.position.y = 0.46;
-  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 1.05), steelMat);
-  deskTop.position.y = 0.96;
-  deskGroup.add(deskBody, deskTop);
-  scene.add(deskGroup);
+  scene.add(balcao(10.8, -12.6));
   obstacles.push({ minX: 9.7, maxX: 11.9, minZ: -13.15, maxZ: -12.05 });
 
   // ─── 5. NORTH PHARMACY CRYO VAULT (x: -4.6..4.6, z: -30.3..-22.2) ───
@@ -348,26 +302,7 @@ export function buildHospitalEnvironment(
   makeRoomCeiling(0, -26.25, 9.4, 8.3, 4.4);
 
   // Cryo-refrigeration cabinet at far North end (holding the Insulin!)
-  const fridgeGroup = new THREE.Group();
-  fridgeGroup.position.set(0, 0, -29.3);
-  const fridgeCabinet = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 2.35, 0.95),
-    new THREE.MeshStandardMaterial({ color: '#6b7e86', roughness: 0.35, metalness: 0.65 })
-  );
-  fridgeCabinet.position.y = 1.18;
-  const fridgeGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.75, 1.45),
-    new THREE.MeshStandardMaterial({
-      color: '#7cd8f0',
-      emissive: '#2da4c8',
-      emissiveIntensity: 1.4,
-      roughness: 0.12,
-      metalness: 0.2,
-    })
-  );
-  fridgeGlass.position.set(0, 1.32, 0.49);
-  fridgeGroup.add(fridgeCabinet, fridgeGlass);
-  scene.add(fridgeGroup);
+  scene.add(frigorifico(0, -29.3));
   obstacles.push({ minX: -1.2, maxX: 1.2, minZ: -29.9, maxZ: -28.75 });
 
   const pharmacyLight = new THREE.PointLight('#52c2e0', 9.0, 13.0, 1.5);
@@ -377,14 +312,7 @@ export function buildHospitalEnvironment(
   // Sliding Security Gate for Pharmacy (slides open along +X when unlocked)
   const pharmacyDoorGroup = new THREE.Group();
   pharmacyDoorGroup.position.set(0, 0, -22.2);
-  const gatePanel = new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.72, 0.2), ironMat);
-  gatePanel.position.y = 1.36;
-  const gateStripe = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 0.14, 0.22),
-    new THREE.MeshStandardMaterial({ color: '#b57b28', roughness: 0.6 })
-  );
-  gateStripe.position.y = 1.25;
-  pharmacyDoorGroup.add(gatePanel, gateStripe);
+  pharmacyDoorGroup.add(porta(2.85, 2.72, '#75827b', 2, false));
   scene.add(pharmacyDoorGroup);
 
   const pharmacyDoorStatusMat = new THREE.MeshStandardMaterial({
@@ -400,16 +328,16 @@ export function buildHospitalEnvironment(
   // Breaker Box in Main Corridor (x = -3.55, z = -7.5)
   const breakerGroup = new THREE.Group();
   breakerGroup.position.set(-3.55, 1.35, MISSION_COORDS.generatorPanel.z);
-  const breakerBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.56), ironMat);
+  breakerGroup.add(quadro());
   const breakerLightMat = new THREE.MeshStandardMaterial({
     color: '#ff9632',
     emissive: '#f57c20',
     emissiveIntensity: 2.8,
     roughness: 0.2,
   });
-  const breakerLed = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.11, 0.16), breakerLightMat);
-  breakerLed.position.set(0.03, 0.22, 0);
-  breakerGroup.add(breakerBox, breakerLed);
+  const breakerLed = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 20).rotateZ(Math.PI / 2), breakerLightMat);
+  breakerLed.position.set(0.13, 0.22, 0);
+  breakerGroup.add(breakerLed);
   scene.add(breakerGroup);
 
   // Emergency Corridor Light (turns on when breaker powered)
@@ -418,8 +346,8 @@ export function buildHospitalEnvironment(
   scene.add(emergencyLight);
 
   // South Refuge Exit Door (z = 11.68)
-  const refugeDoor = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.65, 0.22), ironMat);
-  refugeDoor.position.set(0, 1.325, 11.68);
+  const refugeDoor = porta(2.5, 2.65, '#7d5a44');
+  refugeDoor.position.set(0, 0, 11.7);
   scene.add(refugeDoor);
   const refugeLightMat = new THREE.MeshStandardMaterial({
     color: '#32483c',
@@ -427,6 +355,15 @@ export function buildHospitalEnvironment(
     emissiveIntensity: 0.8,
     roughness: 0.25,
   });
+  // letreiro de acrílico: a palavra e a seta deixam passar a luz, o fundo quase não
+  const letras = drawn(512, 132, (g, w, h) => {
+    g.fillStyle = '#4e6a5a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f2fff6'; g.lineWidth = 5; g.strokeRect(9, 9, w - 18, h - 18);
+    g.fillStyle = '#ffffff'; g.font = '700 78px Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText('SAÍDA', w * 0.42, h / 2 + 5);
+    g.beginPath(); for (const [x, y] of [[0.815, 0.22], [0.855, 0.22], [0.855, 0.5], [0.9, 0.5], [0.835, 0.8], [0.77, 0.5], [0.815, 0.5]]) g.lineTo(w * x, h * y); g.fill();
+  });
+  if (letras) { refugeLightMat.color.set('#a9c4b4'); refugeLightMat.map = letras; refugeLightMat.emissiveMap = letras; }
+  const refugeCase = new THREE.Mesh(new THREE.BoxGeometry(0.91, 0.28, 0.08).translate(0, 2.88, 11.6), new THREE.MeshStandardMaterial({ color: '#23282a', roughness: 0.5, metalness: 0.4 }));
+  scene.add(refugeCase);
   const refugeSign = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 0.1), refugeLightMat);
   refugeSign.position.set(0, 2.88, 11.58);
   scene.add(refugeSign);
@@ -532,6 +469,14 @@ export function buildHospitalEnvironment(
   gurneyRailGeo.rotateX(Math.PI / 2);
 
   const buildGurney = (x: number, z: number, rotY: number) => {
+    const bed = pecaMesh('cama');
+    if (bed) {
+      bed.position.set(x, 0, z);
+      bed.rotation.y = rotY + Math.PI / 2;
+      scene.add(bed);
+      obstacles.push({ minX: x - 0.65, maxX: x + 0.65, minZ: z - 1.2, maxZ: z + 1.2 });
+      return;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
@@ -602,6 +547,7 @@ export function buildHospitalEnvironment(
   }
   curtainGeo.computeVertexNormals();
   const curtain = new THREE.Mesh(curtainGeo, curtainMat);
+  curtain.visible = !peca('biombo');
   curtain.position.set(9.2, 1.55, -7.5);
   curtain.rotation.y = Math.PI / 2;
   scene.add(curtain);
@@ -672,19 +618,7 @@ export function buildHospitalEnvironment(
   paperInstanced.computeBoundingSphere();
   scene.add(paperInstanced);
 
-  const frondShape = new THREE.Shape();
-  frondShape.moveTo(0, 0);
-  frondShape.quadraticCurveTo(0.13, 0.25, 0.1, 0.56);
-  frondShape.quadraticCurveTo(0.04, 0.85, 0, 1.0);
-  frondShape.quadraticCurveTo(-0.04, 0.85, -0.1, 0.56);
-  frondShape.quadraticCurveTo(-0.13, 0.25, 0, 0);
-  const frondGeo = new THREE.ShapeGeometry(frondShape, 5);
-  const fPos = frondGeo.attributes.position;
-  for (let i = 0; i < fPos.count; i++) {
-    const y = fPos.getY(i);
-    fPos.setZ(i, y * y * 0.36);
-  }
-  frondGeo.computeVertexNormals();
+  const frondGeo = fronde();
   const foliageMat = new THREE.MeshStandardMaterial({
     color: '#41683a',
     roughness: 0.62,
@@ -701,7 +635,7 @@ export function buildHospitalEnvironment(
     [3.1, 0, -15.9],
     [-3.1, 0, -18.5],
   ];
-  const bladesPerCluster = 8;
+  const bladesPerCluster = 14;
   const fernInstanced = new THREE.InstancedMesh(
     frondGeo,
     foliageMat,

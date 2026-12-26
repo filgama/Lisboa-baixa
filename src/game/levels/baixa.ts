@@ -11,6 +11,7 @@ import type { CityNav, Seg } from '../cityNav';
 import { BOUNDS, HORDE, LOOT, SPAWN, TRAM, WAVE, planBaixa, type BaixaData } from './baixaPlan';
 import { baixaMission } from './baixaMission';
 import type { Level } from './types';
+import { peca, Spread } from '../../ue5/models/pecas';
 import { mirrorWater } from '../../ue5/render/water';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -36,9 +37,13 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
   const corner = (a: number, b: number): [number, number] => [t.position.x + fx * a + fz * b, t.position.z + fz * a - fx * b];
   const c4 = [corner(4.3, 1.25), corner(4.3, -1.25), corner(-4.3, -1.25), corner(-4.3, 1.25)];
   const tram = c4.map((p, i) => [...p, ...c4[(i + 1) % 4]] as Seg);
-  const plan = planBaixa(data, city.colliders as Seg[], tram, walls), { nav, spots } = plan;
+  const plan = planBaixa(data, city.colliders as Seg[], tram, walls, H), { nav, spots } = plan;
 
-  buildDecay(scene, { H, nav, walls, vehicles: plan.vehicles, soft, bounds: BOUNDS });
+  const carros = buildDecay(scene, { H, nav, walls, vehicles: plan.vehicles, soft, bounds: BOUNDS, ocupado: plan.pecas.covers });
+  const pecas = new Spread(scene, soft);
+  for (const [id, ...s] of plan.pecas.spots) pecas.add(id, s);
+  if (peca('mesaEsplanada')) life.senta(pecas, 1);
+  scene.userData.recantos = plan.pecas.scenes;
   const boat = { x: spots.exit.x + 4.2, z: spots.exit.z + 5, ry: 1.2 };
   const props = buildProps(scene, H, { panel: { x: plan.panel.wx + Math.sin(plan.panel.ry) * 0.3, z: plan.panel.wz + Math.cos(plan.panel.ry) * 0.3, ry: plan.panel.ry }, pharmacy: { ...plan.pharmacy, x: plan.pharmacy.wx + Math.sin(plan.pharmacy.ry) * 0.6, z: plan.pharmacy.wz + Math.cos(plan.pharmacy.ry) * 0.6 }, boat });
   // o Tejo só espelha a cidade quando se está perto do cais: custa desenhar tudo outra vez
@@ -194,7 +199,7 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
       if (river) river.visible = wide;
       renderer.shadowMap.autoUpdate = shadows;
       const px = v.player.x, pz = v.player.z;
-      if ((cityT -= dt) <= 0) { cityT = 0.2; city.update(px, pz, soft ? 26 : 62); marcos(px, pz); life.perto({ x: px, z: pz }); }
+      if ((cityT -= dt) <= 0) { cityT = 0.2; city.update(px, pz, soft ? 26 : 62); marcos(px, pz); carros(px, pz); life.perto({ x: px, z: pz }); pecas.update(px, pz); }
       if ((pathT -= dt) <= 0) { pathT = 0.4; nav.retarget(px, pz); }
       const s = 110 / 2048 * 8, cx = Math.round((px + Math.sin(v.yaw) * 26) / s) * s, cz = Math.round((pz + Math.cos(v.yaw) * 26) / s) * s;
       sun.target.position.set(cx, H(px, pz), cz);

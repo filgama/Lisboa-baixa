@@ -1,4 +1,5 @@
 /** Rua do Ouro às 03:47: a frente do rio sobe a rua com um elétrico a boiar. */
+import { ground, have, heap, lay, scooters, shelf, stand } from './objetos';
 import * as THREE from 'three';
 import { braziers } from './lume';
 import { carve, city, nightSky, rain, type City } from '../city';
@@ -52,6 +53,13 @@ export class Rua extends Place {
       for (let k = 0; k < 15; k++) { const a = k * 0.8, l = 0.42 + R() * 0.16; q.push(new THREE.Vector3(X - e * (0.95 + Math.cos(a) * l), g + 0.018 + k * 0.003, z - 2 - Math.sin(a) * l)); }
       this.add(this.paint('#0f1112', 0.6), new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q), 110, 0.011, 5)); this.box('ferro', X, g + 3.3, z, 0.12, 0.34, 0.24, 0, '#5b615d');
     }
+    for (const [x, z, r, n, b] of [[-5.1, 101, Math.PI / 2, 5, 1], [5.2, 71, -Math.PI / 2, 6, 1], [-5.2, 43, Math.PI / 2, 4, 0], [5.1, 1, -Math.PI / 2, 7, 1], [-5.2, -36, Math.PI / 2, 5, 1], [5.2, -70, -Math.PI / 2, 6, 1]] as const) heap(this, x, z, r, n, !!b);
+    scooters(this, 4.9, 92, -Math.PI / 2, 3, true); scooters(this, -4.9, 6, Math.PI / 2, 2); scooters(this, 4.9, -20, -Math.PI / 2, 2, true);
+    for (const [x, z, r] of [[-5, 88, 1.571], [5, 44, -1.571], [-5, -18, 1.571], [5, -92, -1.571]] as const) stand(this, 'bancoRua', x, z, r, 2.4, 0.6); for (const [x, z, r] of [[-5.1, 64, 1.4], [5.1, 20, -1.7], [-5.1, -60, 1.6]] as const) stand(this, 'floreira', x, z, r, 0.91, 0.41); ground(this, ['ardosia', 3.6, 0, 104, -0.6], ['ardosia', -3.9, 0.36, 47.6, 1.1, 1, 1.35], ['ardosia', 3.7, 0, -50.4, -0.9], ['carrinhoMao', -4.3, 0, 13.4, 1.4], ['botija', 4.9, 0, 27.6, 0], ['caixaAzul', 4.7, 0, -11.2, 0.5], ['lixoLata', -4.9, 0, 38.4, 1], ['lixoLata', 4.6, 0.27, -34, 0.4, 1, 1.5], ['malaA', -1.9, 0, 52, 2], ['malaB', 2.1, 0, -57, 0.5]);
+    ground(this, ['bicicletaA', -3.9, 0, 68, 1.2], ['bicicletaB', 3.7, 0, 32, 0.4], ['bicicletaA', -3.8, 0, -52, 2.4], ['bicicleta', 5.55, 0, 49, Math.PI / 2], ['bicicleta', -5.55, 0, -10, Math.PI / 2]);
+    // quem fugiu largou o que levava
+    ground(this, ['mala', -2.6, 0.135, 94, 1, 1, 1.45], ['mala', -2.2, 0, 93.4, 0.3], ['sacoPapel', -2.9, 0.085, 93.1, 2, 1, 1.5], ['triciclo', 2.2, 0.27, 57, 0.8, 1, 1.45], ['mala', 2.8, 0, 56.4, 2.2], ['cadeiraRodas', -2.3, 0.27, 24, 0.6, 1, 0, 1.5], ['mascaras', -1.8, 0, 23.2, 1], ['mala', 2.4, 0.135, -22, 2.8, 1, 1.45], ['triangulo', 1.2, 0, 80, 0.2], ['cone', -1.4, 0, 88.6, 0], ['cone', 0.4, 0.17, 87.4, 1, 1, 1.5], ['cone', 1.9, 0, 86.2, 2]);
+    for (const [x, z, r] of [[-5.3, 77, Math.PI / 2], [5.3, -8, -Math.PI / 2]] as const) { stand(this, 'palete', x, z, r, 1.2, 0.8); const h = y(x, z); lay(this, ['cartao', x, h + 0.21, z - 0.3, r + 0.1, 0.85], ['cartao', x, h + 0.21, z + 0.3, r - 0.1, 0.85], ['cartao', x, h + 0.65, z - 0.05, r + 0.3, 0.8]); }
     const stone = this.paint('#16181a', 0.6), pale = this.paint('#c6bfac', 0.7);
     for (let i = 0; i < 6; i++) { const z = 90 - i * 36; for (let n = 0; n < 40; n++) { const t = n / 40, x = (t < 0.6 ? (n % 2 ? 0.12 : -0.12) : (n % 2 ? 1 : -1) * (1 - t) * 2), q = z + 1.6 - t * 3.4; this.box(n % 7 === 6 ? pale : stone, x + (R() - 0.5) * 0.1, y(x, q) + 0.002, q, 0.12, 0.035, 0.12, R() * 3); } }
     // quem ficou acendeu lume: é a única luz quente da rua
@@ -92,8 +100,16 @@ export class Rua extends Place {
       // balcão ao lado, prateleiras no fundo
       this.box('madeira', X(3), f, z - 1.5, 0.6, 0.95, 1.8, 0, wood); this.box('marmore', X(3), f + 0.95, z - 1.5, 0.7, 0.05, 1.9, 0, '#b8ae98');
       const thing = this.paint(tint, 0.6);
-      for (const h of [0.5, 1.15, 1.8]) { this.box('madeira', X(4.95), f + h, z, 0.36, 0.05, 4.8, 0, wood); for (let i = 0; i < 16; i++) if (R() > 0.35) this.box(thing, X(4.95), f + h + 0.05, z - 2.2 + i * 0.29, 0.18, 0.12 + R() * 0.32, 0.08 + R() * 0.14, R() * 0.5); }
+      for (const h of [0.5, 1.15, 1.8]) { this.box('madeira', X(4.95), f + h, z, 0.36, 0.05, 4.8, 0, wood); if (have('livroA')) shelf(this, name, X(4.95), f + h + 0.05, z, (-s * Math.PI) / 2, h * 7); else for (let i = 0; i < 16; i++) if (R() > 0.35) this.box(thing, X(4.95), f + h + 0.05, z - 2.2 + i * 0.29, 0.18, 0.12 + R() * 0.32, 0.08 + R() * 0.14, R() * 0.5); }
       this.box(this.glow('#ffc37a', 1.2), X(2.6), f + 2.78, z, 0.3, 0.1, 0.3);
+      // o que ficou em cima do balcão e nas paredes de cada uma
+      const top = f + 1, face = (-s * Math.PI) / 2;
+      lay(this, ['banco', X(3.75), f, z - 1.6, 0.4], ['candeeiroMesa', X(3), top, z - 2.15, 0.5], ['caderno', X(2.95), top, z - 1.5, face + 0.2]);
+      if (name === 'LIVRARIA') for (let i = 0; i < 26; i++) lay(this, [i % 2 ? 'livroA' : 'livroB', X(0.9 + (i % 5) * 0.62), f + Math.floor(i / 5) * 0.043, z + 2.2 - (i % 3) * 0.02, i * 1.7, 1.1]);
+      if (name === 'LIVRARIA') lay(this, ['livroAberto', X(3.05), top, z - 1.05, face], ['ripas', X(1.6), f, z - 2.1, 0.2]);
+      if (name === 'LUVARIA') lay(this, ['pano', X(3), top, z - 1, 0.6], ['balanca', X(3), top, z - 0.8, face], ['cartao', X(1.2), f, z + 2.1, 0.2, 0.7], ['moldura', X(1.6), f + 1.6, z + 2.51, Math.PI, 1.7]);
+      if (name === 'OURIVESARIA') lay(this, ['balanca', X(3), top, z - 0.95, face], ['relogioParede', X(1.4), f + 1.5, z + 2.48, Math.PI], ['telefone', X(3.4), f + 1.4, z + 2.48, Math.PI]);
+      if (name === 'RELOJOARIA') for (const i of [0, 1, 2]) lay(this, ['relogioParede', X(1.2 + i * 0.75), f + 1.35 + (i % 2) * 0.25, z - 2.48, 0]);
       if (name === 'RELOJOARIA') for (let i = 0; i < 4; i++) this.clock(X(1 + i * 1.1), f + 1.8, z + 2.52, Math.PI, 0.24);
       const wx = [X(0.25), X(5)] as const; this.seg(wx[0], z - 2.5, wx[1], z - 2.5); this.seg(wx[0], z + 2.5, wx[1], z + 2.5); this.seg(X(4.75), z - 2.5, X(4.75), z + 2.5); this.block(X(3), z - 1.5, 0.7, 1.9);
       for (const q of [-1, 1]) { this.seg(X(0.3), z + q * 2.5, X(0.3), z + q * 1.35); this.seg(X(0.3), z + q * 1.35, X(-0.3), z + q * 1.35); }

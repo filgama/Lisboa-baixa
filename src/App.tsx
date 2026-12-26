@@ -10,6 +10,8 @@ import {
 import { SurvivalHorrorSandbox, detectSoftwareWebGL } from './ue5/SurvivalHorrorSandbox';
 import { creatureModel, VARIANTS } from './ue5/creatures/infected';
 import { loadLibrary } from './ue5/models/library';
+import { loadMateria } from './ue5/render/materia';
+import { loadPecas } from './ue5/models/pecas';
 import { survivorGeometry } from './ue5/creatures/survivor';
 import { weaponGeometry } from './ue5/creatures/weapons';
 import type { BaixaData } from './game/levels/baixaPlan';
@@ -109,7 +111,7 @@ async function prepare(level: LevelId, report: (done: number, text: string) => v
   }
   const soft = softwareGl();
   report(0.12, 'A descarregar os modelos');
-  await loadLibrary();
+  await Promise.all([loadLibrary(), loadMateria(level === 'preia' || (level === 'hospital' && ['reboco', 'azulejoBranco', 'cimento'])), loadPecas(level === 'preia' ? ['rua', 'casa', 'clinica', 'sala', 'quarto', 'patio', 'gare'] : level === 'baixa' ? ['rua', 'clinica', 'patio','gare'] : ['clinica', 'rua', 'patio', 'sala'])]);
   report(0.2, 'A preparar o sobrevivente');
   await pause();
   survivorGeometry(soft);

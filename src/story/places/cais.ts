@@ -1,10 +1,13 @@
 /** Cais das Colunas em baixa-mar: degraus de lioz com limos, os dois pilares e a barreira da quarentena. */
+import { ground, have, heap, stand } from './objetos';
+import { pecaMesh } from '../../ue5/models/pecas';
 import * as THREE from 'three';
+import { drawn } from '../textures';
 import { city, nightSky, rain } from '../city';
 import { shore } from './mare';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
-import { bags, cobbles, crate, hera, launch, put, root, tram } from './props';
+import { bags, cobbles, crate, fallen, hera, launch, put, root, taipal, tram } from './props';
 
 const LAND = 3.4;
 export class Cais extends Place {
@@ -61,8 +64,8 @@ export class Cais extends Place {
     // barreira da quarentena: o rio já levou o meio, e pela brecha vê-se a praça
     for (let i = -11; i <= 11; i++) {
       const x = i * 3.4, c = i % 2 ? '#8c9490' : '#7d8682';
-      if (Math.abs(i) <= 2) { this.add('ferro', new THREE.BoxGeometry(3.2, 0.12, 5.2).rotateX(0.05 + (i & 1) * 0.06).rotateY(i * 0.31).translate(x * 1.25, LAND + 0.16, -14.5 - Math.abs(i) * 0.8), c); continue; }
-      this.box(this.paint(c, 0.62), x, LAND, -13, 3.3, 5.4, 0.22, 0); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
+      if (Math.abs(i) <= 2) { fallen(this, x * 1.25, LAND + 0.1, -14.5 - Math.abs(i) * 0.8, i * 0.31, c); continue; }
+      taipal(this, x, LAND, -13, 3.34, 5.4, 0, c); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
     }
     this.sign('ZONA DE QUARENTENA\nNÃO ATRAVESSAR', 11.9, LAND + 3.6, -12.83, 2.8, 0.9, 0, '#d9b21c', '#14130e');
     this.seg(-45, -12.7, -8.6, -12.7); this.seg(8.6, -12.7, 45, -12.7); this.seg(-8.6, -12.7, -8.6, -29); this.seg(8.6, -12.7, 8.6, -29); this.seg(-8.6, -29, 8.6, -29);
@@ -75,19 +78,20 @@ export class Cais extends Place {
     put(this, 'ramos', 'r1', -4.6, LAND, -3.2, 0.7, 1.4); put(this, 'ramos', 'r2', 5.4, LAND, -1.4, 2.4, 1.3);
     // o elétrico no lugar onde vai estar na praça
     tram(this, 17.2, LAND + 0.5, -128, 0.7 + Math.PI, false);
-    crate(this, -7.6, LAND, -3.4, 0.8, 0.5);
-    this.solid('madeira', 11, LAND, -4, 2.2, 0.45, 0.5, 1.2, '#8d6a42');
+    crate(this, -7.6, LAND, -3.4, 0.8, 0.5); ground(this, ['pneu', -7.3, 0.127, -2.3, 0.4, 1, Math.PI / 2], ['pneu', 7.1, 0, -6.2, 1.2, 1, -0.25], ['jerrican', -6.7, 0, -3.3, 1], ['cone', 3.2, 0, -8.4, 0], ['cone', -3.6, 0.17, -7.6, 1, 1, 1.5], ['mala', 5.2, 0.135, -4.4, 2, 1, 1.45], ['sacoPapel', 4.7, 0.085, -3.6, 1, 1, 1.5], ['triciclo', -4.2, 0.27, -9.6, 1, 1, 1.45]); stand(this, 'barreira', -10.6, -8.2, 0.4, 1.85, 0.5); stand(this, 'barreira', 10.4, -8.6, -0.3, 1.85, 0.5); heap(this, 12.6, -8.6, 0.1, 6, false);
+    if (have('bancoRua')) stand(this, 'bancoRua', 11, -4, 1.2, 2.4, 0.6); else this.solid('madeira', 11, LAND, -4, 2.2, 0.45, 0.5, 1.2, '#8d6a42');
+    ground(this, ['colete', -5.4, 0.06, -4.8, 0.8, 1, -1.5], ['colete', 3.4, 0.06, 2.6, 2.4, 1, -1.5], ['boia', 6.3, 0.05, 1.8, 0.3, 1, -1.5], ['botas', -6.4, 0, -4.6, 2.2], ['caixaMed', 5.8, 0, -3.1, 0.7]); for (const [x, z, r] of [[-11.6, -9.6, 0.3], [9.6, -10.4, -0.5]] as const) stand(this, 'projetor', x, z, r, 0.7, 0.4);
     this.tape([-7, LAND + 1, 3.8], [7, LAND + 1.1, 3.8]); this.tape([-8.6, LAND + 1, 4], [-12, LAND + 1.2, -8]);
     for (const x of [-7, 7]) this.cyl('ferro', x, LAND, 3.8, 0.05, 1.2, '#c9a21c');
     // boias da quarentena e cacilheiro encalhado
-    for (const [x, z] of [[-13, 26], [12, 31], [-3, 40]]) { const g = new THREE.Group(); this.add(this.paint('#c94f1c', 0.5), new THREE.SphereGeometry(0.75, 16, 10), null, g); this.cyl(this.paint('#e4ddc4', 0.5), 0, 0.5, 0, 0.16, 1.4, null, 10, 0.1, g); this.float(g, x, z, 0.05, 0.4); }
+    for (const [x, z] of [[-13, 26], [12, 31], [-3, 40]]) { const g = new THREE.Group(); const m = pecaMesh('boiaMar'); if (m) { m.position.y = -0.55; g.add(m); } else this.add(this.paint('#c94f1c', 0.5), new THREE.SphereGeometry(0.75, 16, 10), null, g); this.float(g, x, z, 0.05, 0.4); }
     this.ferry();
     this.sea(0, 90, 420, 172, { mirror: true, colour: '#0c1714' });
     // lancha
     this.boat.add(launch(this));
     this.boat.rotation.y = Math.PI;
     this.boat.position.set(0.4, 0.1, 22.4); this.world.add(this.boat);
-    if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { skyline: true, parent: q, ground: false, landmarks: true, follow: false, reach: 0 }); }
+    if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { skyline: true, parent: q, ground: false, landmarks: true, pier: false, follow: false, reach: 0 }); }
     const flash = nightSky(this, { k: 1.25 });
     rain(this, 3600);
     this.hemi('#6f8a94', '#1a211f', 0.85);
@@ -107,15 +111,39 @@ export class Cais extends Place {
   /** atrás do jogador só há rio: a câmara pode recuar sobre a água */
   cameraRoom(x: number, z: number, tx: number, tz: number): number { return tz > 14 && z > 12 && Math.abs(tx) < 7.6 ? 1 : super.cameraRoom(x, z, tx, tz); }
   private ferry(): void {
-    const g = new THREE.Group(), white = this.paint('#c9ccc0', 0.6), or = this.paint('#a8481c', 0.6), h = new THREE.Shape();
-    h.moveTo(-13, 0); h.quadraticCurveTo(-15.5, 1.5, -15.5, 3.2); h.lineTo(15.5, 3.2); h.quadraticCurveTo(15.5, 1.5, 13, 0); h.closePath();
-    this.add(or, new THREE.ExtrudeGeometry(h, { depth: 7, bevelEnabled: false }).translate(0, 0, -3.5), null, g);
-    this.box(white, 0, 3.2, 0, 27, 2.5, 6.4, 0, null, g);
-    this.box(white, 0, 5.7, 0, 20, 2.3, 5.4, 0, null, g);
-    this.box(white, -7, 8, 0, 4, 1.9, 4, 0, null, g);
-    this.cyl(or, 4, 8, 0, 0.9, 3, null, 14, 0.8, g);
-    const lit = this.glow('#ff5a2a', 1.5), dark = this.paint('#141a1c', 0.2);
-    for (let i = 0; i < 13; i++) for (const y of [3.9, 6.3]) for (const s of [-1, 1]) this.box(i % 5 === 2 ? lit : dark, -11.4 + i * 1.9, y, s * (y > 5 ? 2.72 : 3.22), 1.2, 1, 0.05, 0, null, g);
+    // cacilheiro de duas proas: casco laranja com faixa branca, dois conveses envidraçados, ponte ao meio
+    const g = new THREE.Group(), white = this.paint('#c9ccc0', 0.6), or = this.paint('#a8481c', 0.6), dark = this.paint('#10171a', 0.14, 0.2), lit = this.glow('#ff5a2a', 1.5), steel = this.paint('#3a3f3d', 0.6, 0.4);
+    const plan = (x: number, half: number, wide: number) => wide * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(x) / half), 3.4)), 0.62);
+    const loft = (rows: Array<[number, number, number]>, n = 56): THREE.BufferGeometry => {
+      const P: number[] = [], I: number[] = [], uv: number[] = [], m = n * 2;
+      for (const [y, half, wide] of rows) for (let q = 0; q <= m; q++) { const a = (q / m) * Math.PI * 2, x = Math.cos(a) * half; P.push(x, y, Math.sign(Math.sin(a) || 1) * plan(x, half, wide)); uv.push(x * 0.3, y * 0.3); }
+      for (let r = 0; r < rows.length - 1; r++) for (let q = 0; q < m; q++) { const a = r * (m + 1) + q, b = a + m + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+      const k = new THREE.BufferGeometry(); k.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); k.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); k.setIndex(I); k.computeVertexNormals(); return k;
+    };
+    const lid = (y: number, half: number, wide: number): THREE.BufferGeometry => { const q = new THREE.Shape(); for (let i = 0; i <= 80; i++) { const a = (i / 80) * Math.PI * 2, x = Math.cos(a) * half; q[i ? 'lineTo' : 'moveTo'](x, Math.sign(Math.sin(a) || 1) * plan(x, half, wide)); } return new THREE.ShapeGeometry(q).rotateX(-Math.PI / 2).translate(0, y, 0); };
+    this.add(this.paint('#5d2416', 0.9), loft([[-1.4, 11.6, 2.4], [-0.4, 13, 3], [0.5, 13.9, 3.3]]), null, g);
+    this.add(or, loft([[0.5, 13.9, 3.3], [1.4, 14.7, 3.45], [2.5, 15.4, 3.6]]), null, g);
+    this.add(white, loft([[2.5, 15.42, 3.62], [3.9, 15.9, 3.72]]), null, g);
+    for (const y of [0.55, 2.5]) this.add(steel, loft([[y - 0.09, 15.42, 3.66], [y - 0.05, 15.52, 3.78], [y + 0.05, 15.52, 3.78], [y + 0.09, 15.42, 3.66]].map(([q, a, b]) => [q, y < 1 ? a - 1.5 : a, y < 1 ? b - 0.3 : b] as [number, number, number])), null, g);
+    this.add(steel, lid(3.15, 15.3, 3.5), null, g);
+    const deck = (y0: number, y1: number, half: number, wide: number, n: number, step: number): void => {
+      this.add(white, loft([[y0, half, wide], [y0 + 0.75, half, wide]]), null, g); this.add(dark, loft([[y0 + 0.75, half - 0.07, wide - 0.07], [y1 - 0.42, half - 0.07, wide - 0.07]]), null, g); this.add(white, loft([[y1 - 0.42, half, wide], [y1, half, wide]]), null, g);
+      this.add(white, loft([[y1, half + 0.35, wide + 0.3], [y1 + 0.12, half + 0.35, wide + 0.3]]), null, g); this.add(white, lid(y1 + 0.12, half + 0.35, wide + 0.3), null, g); this.add(white, lid(y1, half + 0.35, wide + 0.3).scale(1, -1, 1).translate(0, y1 * 2, 0), null, g);
+      for (let i = -n; i <= n; i++) for (const e of [-1, 1]) { const x = i * step, z = plan(x, half, wide); if (z < 0.3) continue; this.box(white, x, y0 + 0.7, e * (z - 0.05), 0.16, y1 - y0 - 1, 0.12, 0, null, g); if ((i + n) % 5 === 2 && i < n) this.box(lit, x + step / 2, y0 + 0.8, e * (plan(x + step / 2, half, wide) - 0.045), step - 0.2, y1 - y0 - 1.26, 0.03, 0, null, g); }
+    };
+    deck(3.15, 5.6, 13.2, 3.25, 8, 1.55); deck(5.72, 7.9, 10.6, 2.75, 6, 1.55);
+    const rail = (y: number, half: number, wide: number): void => { const N = 44; for (const h of [0.35, 0.68, 1]) { const pts = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2, x = Math.cos(a) * half; return new THREE.Vector3(x, y + h, Math.sign(Math.sin(a) || 1) * plan(x, half, wide)); }); this.add(white, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 110, h === 1 ? 0.03 : 0.016, 5, true), null, g); if (h === 1) for (const q of pts) this.bar(white, [q.x, y, q.z], [q.x, y + 1, q.z], 0.02, null, false, g); } };
+    rail(3.9, 15.7, 3.6); rail(5.72, 13.3, 3.4); rail(8.02, 10.7, 2.9);
+    // ponte, com vidros inclinados, chaminé de duas cores e mastro
+    this.box(white, -4, 8.02, 0, 3.6, 0.95, 3.4, 0, null, g); this.box(dark, -4, 8.97, 0, 3.5, 0.75, 3.3, 0, null, g); this.box(white, -4, 9.72, 0, 4.1, 0.14, 3.9, 0, null, g);
+    for (const x of [-5.75, -4.6, -3.4, -2.25]) for (const z of [-1.66, 1.66]) this.box(white, x, 8.95, z, 0.1, 0.8, 0.08, 0, null, g); for (const x of [-5.76, -2.24]) for (const z of [-0.8, 0, 0.8]) this.box(white, x, 8.95, z, 0.08, 0.8, 0.09, 0, null, g);
+    this.cyl(or, 3.6, 8.02, 0, 0.85, 2, null, 32, 0.92, g); this.cyl(steel, 3.6, 10.02, 0, 0.82, 0.55, null, 32, 0.97, g); this.cyl(white, 3.6, 9.2, 0, 0.865, 0.3, null, 32, 1, g);
+    this.bar(white, [-1.4, 8, 0], [-1.4, 13.2, 0], 0.07, null, false, g); this.bar(white, [-1.4, 11.4, -1.1], [-1.4, 11.4, 1.1], 0.035, null, false, g); for (const z of [-1.1, 1.1]) this.bar(steel, [-1.4, 13.1, 0], [z > 0 ? 9.5 : -9.5, 8.1, 0], 0.012, null, false, g); this.box(white, -1.4, 12, 0, 0.16, 0.12, 1.5, 0.3, null, g);
+    // jangadas, boias de salvação e pneus de defensa
+    for (const x of [6.4, 7.9]) for (const z of [-1.7, 1.7]) this.add(white, new THREE.CapsuleGeometry(0.32, 0.8, 8, 18).rotateZ(Math.PI / 2).translate(x, 8.45, z), null, g);
+    for (const x of [-8.5, 0, 8.5]) for (const e of [-1, 1]) { this.add(or, new THREE.TorusGeometry(0.33, 0.075, 10, 28).translate(x, 6.3, e * (plan(x, 13.3, 3.4) + 0.05)), null, g); this.add(steel, new THREE.TorusGeometry(0.42, 0.16, 10, 24).translate(x + 2, 1.7, e * (plan(x + 2, 14.8, 3.48) + 0.14)), null, g); }
+    const name = drawn(512, 96, (q, w, h) => { q.clearRect(0, 0, w, h); q.fillStyle = '#1b2326'; q.font = '700 62px "Arial Narrow", Arial, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('M A D R A G O A', w / 2, h / 2 + 4); });
+    if (name) for (const e of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.86), new THREE.MeshStandardMaterial({ map: name, transparent: true, roughness: 0.6 })); m.position.set(0, 3.25, e * 3.76); if (e < 0) m.rotation.y = Math.PI; g.add(m); }
     g.position.set(-34, -0.8, 46); g.rotation.set(0.05, 0.5, 0.27);
     this.world.add(g);
     this.lamp(-30, 6, 42, '#ff5a2a', 26, 34);

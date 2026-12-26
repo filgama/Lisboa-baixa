@@ -1,4 +1,5 @@
 /** Sala do Relógio, dentro do Arco: a máquina à escala da sala e o mostrador visto por trás. */
+import { have, lay, put } from './objetos';
 import { desk } from './moveis';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -39,6 +40,10 @@ export class Relogio extends Place {
     this.wall('lioz', -W / 2, -D / 2, -W / 2, D / 2, 0, H, 0.5); this.wall('lioz', W / 2, -D / 2, W / 2, D / 2, 0, H, 0.5, [[4.6, 1.4, 2.6, 1.1]]);
     this.wall('lioz', -W / 2, D / 2, W / 2, D / 2, 0, 8, 0.5, [[1.1, 1.2, 2.3]]);
     this.seg(-5, 6.9, -3.6, 6.9);
+    // patamar da escada de caracol por trás do vão: pedra, degraus que somem no escuro e a porta caída para dentro
+    this.wall('lioz', -5.15, 6.7, -5.15, 9.6, -2, 4.6, 0.3); this.wall('lioz', -3.45, 6.7, -3.45, 9.6, -2, 4.6, 0.3); this.box('lioz', -4.3, -2, 9.6, 2, 4.6, 0.3); this.box('lioz', -4.3, 2.35, 8.2, 2, 0.3, 3); for (let i = 0; i < 9; i++) this.box('lioz', -4.3, -0.2 - i * 0.19 - 0.5, 6.85 + i * 0.29, 1.5, 0.5, 0.31, 0, '#8f8772');
+    for (const e of [-1, 1]) this.box('lioz', -4.3 + e * 0.68, 0, 6.22, 0.16, 2.42, 0.12, 0, '#a39a84'); this.box('lioz', -4.3, 2.3, 6.22, 1.66, 0.22, 0.14, 0, '#a39a84');
+    { const leaf = new THREE.Group(); leaf.position.set(-4.86, 0.02, 6.42); leaf.rotation.y = 1.12; this.world.add(leaf); this.box('movel', 0.56, 0, 0, 1.1, 2.26, 0.055, 0, '#5a4129', leaf); for (const y of [0.25, 1.1, 1.95]) this.box('movel', 0.56, y, -0.045, 1.06, 0.14, 0.04, 0, '#4d3722', leaf); for (const y of [0.32, 2.02]) this.box('ferro', 0.3, y, -0.07, 0.6, 0.05, 0.012, 0, '#4a4d49', leaf); this.add('latao', new THREE.SphereGeometry(0.035, 12, 8).translate(1.0, 1.05, -0.07), null, leaf); }
     this.vault('estuque', 0, H - 0.6, 0, W / 2, D, 0, '#b8b09a', 0.32);
     for (const z of [-4, 0, 4]) this.box('madeira', 0, H - 0.5, z, W, 0.34, 0.3);
     // parede do mostrador, com o vão redondo
@@ -68,7 +73,7 @@ export class Relogio extends Place {
     this.bar('latao', [MX - 0.5, 1.55, -2.3], [MX - 0.5, 1.55, 0.1], 0.05); this.bar('latao', [0, 3.05, -6.5], [0, 3.05, -2.2], 0.035); this.bar('latao', [0, 3.05, -2.2], [MX + 1, 1.84, -2.2], 0.035);
     for (const x of [-1.5, 0.2, 1.6]) { this.add('madeira', new THREE.CylinderGeometry(0.24, 0.24, 0.9, 16).rotateX(Math.PI / 2).translate(x * 0.72 + MX, 0.7, -1)); const w = this.mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.8, 14), this.paint('#3a3d3a', 0.5, 0.7), x * 2.3, 2, -3.6); this.weights.push(w); this.bar('ferro', [x * 2.3, 0, -3.6], [x * 2.3, H - 0.4, -3.6], 0.012, '#c9c2a8'); }
     const pend = new THREE.Group(); pend.position.set(0, 5.6, -1); this.world.add(pend);
-    this.bar('madeira', [0, 0, 0], [0, -4.1, 0], 0.035, null, false, pend); this.add('latao', new THREE.CylinderGeometry(0.42, 0.42, 0.1, 30).rotateX(Math.PI / 2).translate(0, -4.15, 0), null, pend);
+    this.bar('madeira', [0, 0, 0], [0, -4.1, 0], 0.035, null, false, pend); this.add(brass, new THREE.LatheGeometry([[0, 0.075], [0.16, 0.068], [0.3, 0.045], [0.38, 0.022], [0.4, 0.03], [0.425, 0.02], [0.43, 0], [0.425, -0.02], [0.4, -0.03], [0.38, -0.022], [0.3, -0.045], [0.16, -0.068], [0, -0.075]].map((q) => new THREE.Vector2(q[0], q[1])), 72).rotateX(Math.PI / 2).translate(0, -4.15, 0), null, pend); this.add(this.paint('#3a3d3a', 0.45, 0.6, 'metal'), new THREE.BoxGeometry(0.12, 0.5, 0.045).translate(0, -3.62, 0), null, pend); this.cyl(brass, 0, -4.68, 0, 0.022, 0.16, null, 12, 0.022, pend);
     let beat = 0;
     this.tick((dt, t) => { const k = this.going; for (const [m, v] of spin) m.rotation.z += v * dt * k; pend.rotation.z = Math.sin(t * 2.1) * 0.24 * k; this.weights.forEach((w, i) => { w.position.y += ((i < this.wound ? 4.3 : 1) - w.position.y) * dt * 0.9; }); if (k && (beat -= dt) <= 0) { beat = 1.5; storyAudio.tick(); } });
     // janela: caixilho de madeira, vidros sujos (um em falta) e parapeito de pedra
@@ -91,7 +96,13 @@ export class Relogio extends Place {
     // cordas enroladas e ferramentas penduradas na parede
     for (const [z, r] of [[-4.6, 0.2], [-3.9, 0.15]]) for (let k = 0; k < 4; k++) this.add('pano', new THREE.TorusGeometry(r + (k % 2) * 0.02, 0.018, 6, 26).scale(1, 1.25, 1).rotateY(Math.PI / 2).translate(5.68 - k * 0.018, 1.75 - k * 0.012, z), '#8a7550');
     this.box('madeira', 5.7, 1.98, -4.25, 0.05, 0.09, 1.5, 0, '#5d4630'); desk(this, -5, 0, 2.6, 2, 0.85, 0.8, Math.PI / 2, '#7a5636');
+    if (have('relogioPe')) {
+      put(this, 'relogioPe', -5.4, 0, 0.75, Math.PI / 2); put(this, 'relogioPe', 1.1, 0, 6.05, Math.PI + 0.05); put(this, 'estante', 2.7, 0, 5.95, Math.PI); put(this, 'bau', 4.95, 0, -3.5, 0.15); put(this, 'arcaFerr', 5.35, 0, 1.75, -Math.PI / 2); put(this, 'baloico', 3.9, 0, 4.7, -2.5); put(this, 'escadote', -5.2, 0, -5.6, 0.5); put(this, 'caixaMilitar', -5.3, 0, -0.35, Math.PI / 2);
+      lay(this, ['enciclopedia', 2.55, 0.98, 5.95, Math.PI], ['relogioMesa', 2.3, 1.42, 5.95, Math.PI], ['candeia', 4.95, 0.5, -3.5, 0.4], ['berbequim', -5.3, 0.38, -0.35, Math.PI / 2], ['balde', 3.2, 0, -5.6, 1], ['malaA', 3.4, 0, 5.75, 2.7], ['candIndustrial', -4.6, 4.4, 2.6, 0], ['candIndustrial', 2.6, 4.4, 2.4, 1]);
+      for (const [x, y, r] of [[4.4, 1.7, 0.95], [5.1, 1.55, 0.8], [4.75, 2.35, 0.75], [5.35, 2.3, 0.6]] as const) lay(this, ['relogioParede', x, y, 6.14, Math.PI, r]);
+    }
     crate(this, 4.6, 0, -4.8, 0.8, 0.2); crate(this, 4.9, 0.8, -4.8, 0.5, 0.6, false);
+    lay(this, ['banco', -4.1, 0, 2.7, 0.3], ['caneca', -5.25, 0.85, 1.85, 1], ['caderno', -4.75, 0.85, 2.45, 1.5], ['livroA', -5.2, 0.85, 3.5, 0.3], ['livroB', -5.19, 0.89, 3.5, 0.7], ['pano', -4.4, 0, 3.6, 0.8], ['vinho', 4.75, 0.8, -4.45, 0]);
     wreck(this, -5.72, 2.6, 2.6, Math.PI / 2, 0, 2.2);
     this.chalk('seta', 5.72, 1.7, 0.6, -Math.PI / 2, 0.7);
     // lá fora

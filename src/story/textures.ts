@@ -1,13 +1,15 @@
-/** Materiais dos lugares da história, pintados por código: cor e relevo. */
+/** Materiais dos lugares da história: digitalizações quando carregadas (`ue5/render/materia.ts`), desenho por código no resto. */
 import * as THREE from 'three';
+import { scanned } from '../ue5/render/materia';
 
 type G = CanvasRenderingContext2D;
 export type Surface =
   | 'lioz' | 'romano' | 'estuque' | 'azulejo' | 'azulejoBranco' | 'naufragio' | 'madeira' | 'soalho' | 'telha' | 'marmore' | 'latao' | 'ferro' | 'betao'
-  | 'lodo' | 'cofre' | 'pano' | 'tijolo' | 'calcada' | 'papel' | 'fungo' | 'liso' | 'tacto' | 'fachada';
+  | 'lodo' | 'cofre' | 'pano' | 'tijolo' | 'calcada' | 'papel' | 'fungo' | 'liso' | 'tacto' | 'fachada'
+  | 'reboco' | 'cimento' | 'movel';
 interface Def { m: number; rough: number; metal?: number; bump?: number; paint: (g: G, h: G, n: number, R: () => number) => void }
 
-const rnd = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const rnd = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const fill = (g: G, c: string, n: number) => { g.fillStyle = c; g.fillRect(0, 0, n, n); };
 const grey = (v: number, a = 1) => `rgba(${v | 0},${v | 0},${v | 0},${a})`;
 /** manchas e grão que se repetem sem costura */
@@ -115,12 +117,12 @@ const planks = (g: G, h: G, n: number, R: () => number, k: number, base: [number
   g.restore(); h.restore();
 };
 
-const DEFS: Record<Surface, Def> = {
-  lioz: { m: 2.4, rough: 0.72, bump: 1.4, paint(g, h, n, R) { courses(g, h, n, R, 5, n / 2.4, (r) => `rgb(${196 + r * 26},${184 + r * 24},${162 + r * 22})`, '#94876f', 1.7, 0, '#7c7c7c'); stain(g, n, R, 60, 10, 90, (r) => `rgba(${70 + r * 60},${60 + r * 40},${40},${0.05 + r * 0.12})`); stain(h, n, R, 90, 2, 12, () => 'rgba(20,20,20,.35)'); grain(g, n, R, 5000); } },
-  romano: { m: 1.9, rough: 0.82, bump: 2.6, paint(g, h, n, R) { ashlar(g, h, n, R);
+export const DEFS: Record<Surface, Def> = {
+  lioz: { m: 2.6, rough: 0.72, bump: 1.4, paint(g, h, n, R) { courses(g, h, n, R, 5, n / 2.4, (r) => `rgb(${196 + r * 26},${184 + r * 24},${162 + r * 22})`, '#94876f', 1.7, 0, '#7c7c7c'); stain(g, n, R, 60, 10, 90, (r) => `rgba(${70 + r * 60},${60 + r * 40},${40},${0.05 + r * 0.12})`); stain(h, n, R, 90, 2, 12, () => 'rgba(20,20,20,.35)'); grain(g, n, R, 5000); } },
+  romano: { m: 2, rough: 0.82, bump: 2.6, paint(g, h, n, R) { ashlar(g, h, n, R);
     stain(g, n, R, 70, 14, 90, (r) => `rgba(${26 + r * 34},${30 + r * 34},${16},${0.08 + r * 0.16})`); stain(g, n, R, 26, 10, 60, (r) => `rgba(${196 + r * 30},${184 + r * 30},${156 + r * 30},${0.05 + r * 0.1})`); grain(g, n, R, 9000, 0.1); grain(h, n, R, 9000, 0.12); } },
-  tijolo: { m: 1.5, rough: 0.9, bump: 2, paint(g, h, n, R) { courses(g, h, n, R, 16, n / 6, (r) => `rgb(${124 + r * 50},${62 + r * 26},${42 + r * 18})`, '#6d6354', 5, 3); stain(g, n, R, 60, 10, 60, (r) => `rgba(20,16,12,${r * 0.3})`); grain(g, n, R, 5000, 0.15); } },
-  estuque: { m: 4.4, rough: 0.9, bump: 1.6, paint(g, h, n, R) {
+  tijolo: { m: 1.15, rough: 0.9, bump: 2, paint(g, h, n, R) { courses(g, h, n, R, 16, n / 6, (r) => `rgb(${124 + r * 50},${62 + r * 26},${42 + r * 18})`, '#6d6354', 5, 3); stain(g, n, R, 60, 10, 60, (r) => `rgba(20,16,12,${r * 0.3})`); grain(g, n, R, 5000, 0.15); } },
+  estuque: { m: 3.2, rough: 0.9, bump: 1.6, paint(g, h, n, R) {
     fill(g, '#b9ab8f', n); fill(h, '#a0a0a0', n);
     stain(g, n, R, 90, 20, 130, (r) => `rgba(${60 + r * 70},${54 + r * 50},${34 + r * 26},${0.06 + r * 0.16})`);
     for (let i = 0; i < 6; i++) { // estuque caído: bordo roído, fasquias à vista e sombra por dentro
@@ -148,7 +150,7 @@ const DEFS: Record<Surface, Def> = {
     for (let i = 0; i <= 8; i++) for (const [c, f] of [[g, '#7d7868'], [h, '#404040']] as Array<[G, string]>) { c.fillStyle = f; c.fillRect(i * q - 0.9, 0, 1.8, n); c.fillRect(0, i * q - 0.9, n, 1.8); }
     grain(g, n, R, 2500, 0.08);
   } },
-  azulejoBranco: { m: 1.2, rough: 0.16, bump: 0.8, paint(g, h, n, R) {
+  azulejoBranco: { m: 1.27, rough: 0.16, bump: 0.8, paint(g, h, n, R) {
     const k = 8, q = n / k;
     fill(g, '#76786f', n); fill(h, '#404040', n);
     for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const v = 208 + R() * 30; g.fillStyle = `rgb(${v},${v},${v - 8})`; g.fillRect(i * q + 1.5, j * q + 1.5, q - 3, q - 3); h.fillStyle = grey(170 + R() * 30); h.fillRect(i * q + 2, j * q + 2, q - 4, q - 4); }
@@ -167,9 +169,9 @@ const DEFS: Record<Surface, Def> = {
     const k = 8, q = n / k; for (let i = 0; i <= k; i++) for (const [c, f] of [[g, '#8b8674'], [h, '#404040']] as Array<[G, string]>) { c.fillStyle = f; c.fillRect(i * q - 1.5, 0, 3, n); c.fillRect(0, i * q - 1.5, n, 3); }
     for (const [i, j] of [[0, 6], [1, 7], [6, 1], [7, 5], [3, 0], [5, 7]]) { g.fillStyle = '#8d8069'; g.fillRect(i * q, j * q, q, q); h.fillStyle = '#4a4a4a'; h.fillRect(i * q, j * q, q, q); }
   } },
-  madeira: { m: 1.6, rough: 0.7, bump: 1.6, paint(g, h, n, R) { planks(g, h, n, R, 7, [118, 82, 50]); stain(g, n, R, 30, 10, 70, (r) => `rgba(10,8,4,${r * 0.35})`); } },
+  madeira: { m: 1.05, rough: 0.7, bump: 1.6, paint(g, h, n, R) { planks(g, h, n, R, 7, [118, 82, 50]); stain(g, n, R, 30, 10, 70, (r) => `rgba(10,8,4,${r * 0.35})`); } },
   soalho: { m: 1.8, rough: 0.62, bump: 1.4, paint(g, h, n, R) { planks(g, h, n, R, 12, [104, 74, 48], true, true); stain(g, n, R, 40, 20, 90, (r) => `rgba(20,14,8,${r * 0.4})`); } },
-  telha: { m: 1.6, rough: 0.85, bump: 3.2, paint(g, h, n, R) {
+  telha: { m: 2.5, rough: 0.85, bump: 3.2, paint(g, h, n, R) {
     fill(g, '#5a2f1e', n); fill(h, '#000', n);
     const k = 8, q = n / k;
     for (let j = 0; j < 5; j++) for (let i = 0; i < k; i++) {
@@ -180,16 +182,16 @@ const DEFS: Record<Surface, Def> = {
     }
     stain(g, n, R, 60, 6, 40, (r) => `rgba(${60 + r * 60},${74 + r * 40},30,${0.1 + r * 0.3})`);
   } },
-  marmore: { m: 1.8, rough: 0.2, bump: 0.3, paint(g, h, n, R) {
+  marmore: { m: 2, rough: 0.2, bump: 0.3, paint(g, h, n, R) {
     fill(g, '#5d6157', n); fill(h, '#808080', n);
     stain(g, n, R, 60, 30, 150, (r) => `rgba(${90 + r * 80},${96 + r * 74},${80 + r * 70},.22)`);
     for (let i = 0; i < 34; i++) { let x = R() * n, y = R() * n; g.strokeStyle = i % 4 ? `rgba(28,30,24,${0.08 + R() * 0.2})` : `rgba(196,192,170,${0.05 + R() * 0.11})`; g.lineWidth = 0.6 + R() * 2.6; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 12; k++) { x += R() * 40 - 8; y += (R() - 0.4) * 34; g.lineTo(x, y); } g.stroke(); }
     for (const c of [g, h]) { c.fillStyle = 'rgba(8,8,6,.75)'; c.fillRect(0, 0, n, 2); c.fillRect(0, 0, 2, n); }
   } },
   latao: { m: 1.2, rough: 0.32, metal: 0.9, bump: 0.6, paint(g, h, n, R) { fill(g, '#b08a45', n); fill(h, '#808080', n); stain(g, n, R, 90, 6, 60, (r) => `rgba(${40 + r * 60},${44 + r * 30},20,${0.08 + r * 0.25})`); for (let i = 0; i < 300; i++) { g.strokeStyle = `rgba(255,230,160,${R() * 0.12})`; g.beginPath(); const y = R() * n; g.moveTo(0, y); g.lineTo(n, y); g.stroke(); } grain(g, n, R, 2000, 0.1); } },
-  ferro: { m: 1.6, rough: 0.55, metal: 0.75, bump: 1.3, paint(g, h, n, R) { fill(g, '#474d4b', n); fill(h, '#909090', n); stain(g, n, R, 110, 4, 46, (r) => `rgba(${96 + r * 50},${46 + r * 20},18,${0.12 + r * 0.4})`); stain(h, n, R, 140, 2, 14, () => 'rgba(20,20,20,.4)'); for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { const x = (i + 0.5) * n / 8, y = (j + 0.05) * n / 2; h.fillStyle = '#fff'; h.beginPath(); h.arc(x, y, 6, 0, 7); h.fill(); g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(x - 1, y - 1, 5, 0, 7); g.fill(); } grain(g, n, R, 5000, 0.14); } },
+  ferro: { m: 2, rough: 0.55, metal: 0.75, bump: 1.3, paint(g, h, n, R) { fill(g, '#474d4b', n); fill(h, '#909090', n); stain(g, n, R, 110, 4, 46, (r) => `rgba(${96 + r * 50},${46 + r * 20},18,${0.12 + r * 0.4})`); stain(h, n, R, 140, 2, 14, () => 'rgba(20,20,20,.4)'); for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { const x = (i + 0.5) * n / 8, y = (j + 0.05) * n / 2; h.fillStyle = '#fff'; h.beginPath(); h.arc(x, y, 6, 0, 7); h.fill(); g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(x - 1, y - 1, 5, 0, 7); g.fill(); } grain(g, n, R, 5000, 0.14); } },
   betao: { m: 3, rough: 0.92, bump: 1.4, paint(g, h, n, R) { fill(g, '#7d7e77', n); fill(h, '#909090', n); stain(g, n, R, 120, 10, 120, (r) => `rgba(${30 + r * 60},${32 + r * 60},${28 + r * 50},${0.06 + r * 0.16})`); stain(h, n, R, 200, 1, 9, () => 'rgba(0,0,0,.4)'); for (const c of [g, h]) { c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(0, 0, n, 3); c.fillRect(0, 0, 3, n); } grain(g, n, R, 7000, 0.12); } },
-  lodo: { m: 2.6, rough: 0.34, bump: 2, paint(g, h, n, R) { fill(g, '#3a3a2c', n); fill(h, '#707070', n); stain(g, n, R, 160, 8, 80, (r) => `rgba(${36 + r * 60},${40 + r * 50},${22 + r * 26},.3)`); stain(h, n, R, 220, 4, 34, (r) => (r < 0.5 ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.3)')); grain(g, n, R, 6000, 0.14); } },
+  lodo: { m: 1.9, rough: 0.34, bump: 2, paint(g, h, n, R) { fill(g, '#3a3a2c', n); fill(h, '#707070', n); stain(g, n, R, 160, 8, 80, (r) => `rgba(${36 + r * 60},${40 + r * 50},${22 + r * 26},.3)`); stain(h, n, R, 220, 4, 34, (r) => (r < 0.5 ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.3)')); grain(g, n, R, 6000, 0.14); } },
   cofre: { m: 1.92, rough: 0.3, metal: 0.7, bump: 1.6, paint(g, h, n, R) {
     fill(g, '#2b2c28', n); fill(h, '#202020', n);
     const kx = 6, ky = 8, w = n / kx, q = n / ky;
@@ -203,8 +205,8 @@ const DEFS: Record<Surface, Def> = {
     }
     stain(g, n, R, 30, 10, 60, (r) => `rgba(60,40,16,${r * 0.3})`);
   } },
-  pano: { m: 1.2, rough: 0.95, bump: 1, paint(g, h, n, R) { fill(g, '#a7a493', n); fill(h, '#808080', n); for (let i = 0; i < n; i += 4) { g.fillStyle = `rgba(0,0,0,${0.03 + R() * 0.07})`; g.fillRect(i, 0, 2, n); g.fillRect(0, i, n, 2); h.fillStyle = 'rgba(0,0,0,.15)'; h.fillRect(i, 0, 2, n); } stain(g, n, R, 36, 10, 80, (r) => `rgba(${60 + r * 40},${44},${26},${0.05 + r * 0.25})`); } },
-  calcada: { m: 1.6, rough: 0.6, bump: 2, paint(g, h, n, R) { courses(g, h, n, R, 16, n / 16, (r) => `rgb(${168 + r * 46},${162 + r * 46},${148 + r * 42})`, '#4e4a40', 5, 5); stain(g, n, R, 50, 20, 90, (r) => `rgba(20,24,16,${r * 0.3})`); grain(g, n, R, 5000, 0.12); } },
+  pano: { m: 0.8, rough: 0.95, bump: 1, paint(g, h, n, R) { fill(g, '#a7a493', n); fill(h, '#808080', n); for (let i = 0; i < n; i += 4) { g.fillStyle = `rgba(0,0,0,${0.03 + R() * 0.07})`; g.fillRect(i, 0, 2, n); g.fillRect(0, i, n, 2); h.fillStyle = 'rgba(0,0,0,.15)'; h.fillRect(i, 0, 2, n); } stain(g, n, R, 36, 10, 80, (r) => `rgba(${60 + r * 40},${44},${26},${0.05 + r * 0.25})`); } },
+  calcada: { m: 1.1, rough: 0.6, bump: 2, paint(g, h, n, R) { courses(g, h, n, R, 16, n / 16, (r) => `rgb(${168 + r * 46},${162 + r * 46},${148 + r * 42})`, '#4e4a40', 5, 5); stain(g, n, R, 50, 20, 90, (r) => `rgba(20,24,16,${r * 0.3})`); grain(g, n, R, 5000, 0.12); } },
   papel: { m: 1.4, rough: 0.95, bump: 0.6, paint(g, h, n, R) { fill(g, '#8d8a6a', n); fill(h, '#909090', n); for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(70,74,46,.4)'; g.fillRect(i * n / 8, 0, 3, n); for (let j = 0; j < 8; j++) { const x = (i + 0.5) * n / 8, y = (j + (i % 2) / 2) * n / 8 + 20; g.fillStyle = 'rgba(120,60,44,.5)'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.fillStyle = 'rgba(60,72,40,.6)'; g.fillRect(x - 1, y + 5, 2, 18); } } stain(g, n, R, 40, 20, 120, (r) => `rgba(50,40,18,${0.05 + r * 0.3})`); } },
   fungo: { m: 0.7, rough: 0.62, bump: 2.4, paint(g, h, n, R) { fill(g, '#dcc6a4', n); fill(h, '#808080', n);
     // pele aveludada: fibras curtas, poros e nódoas húmidas; a cor vem dos vértices
@@ -221,6 +223,9 @@ const DEFS: Record<Surface, Def> = {
     for (const c of [g, h]) { c.fillStyle = '#ddd3bd'; c.fillRect(0, n * 0.95, n, n * 0.05); }
     grain(g, n, R, 4000, 0.08);
   } },
+  reboco: { m: 2.4, rough: 0.9, bump: 1.6, paint: (g, h, n, R) => DEFS.estuque.paint(g, h, n, R) },
+  cimento: { m: 2.6, rough: 0.92, bump: 1.4, paint: (g, h, n, R) => DEFS.betao.paint(g, h, n, R) },
+  movel: { m: 0.95, rough: 0.5, bump: 1, paint: (g, h, n, R) => DEFS.madeira.paint(g, h, n, R) },
 };
 
 export interface SurfaceMaps { map: THREE.Texture; normal: THREE.Texture; /** oclusão, rugosidade e metal num só mapa */ orm: THREE.Texture }
@@ -237,7 +242,7 @@ function blurred(src: Uint8ClampedArray, n: number, r: number): Float32Array {
 
 /** null fora do navegador (testes) */
 export function surface(s: Surface): SurfaceMaps | null {
-  const hit = cache.get(s);
+  const hit = scanned(s) ?? cache.get(s);
   if (hit !== undefined) return hit;
   if (typeof document === 'undefined') return null;
   const n = 512, mk = () => { const c = document.createElement('canvas'); c.width = c.height = n; return c; }, a = mk(), b = mk();
