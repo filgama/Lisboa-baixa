@@ -25,6 +25,10 @@ bun run build    # versão estática em dist/
 
 `?level=preia`, `?level=baixa` ou `?level=hospital` escolhe o cenário; `&autostart=1` salta o ecrã inicial.
 
+### Publicar no GitHub Pages
+
+O fluxo `.github/workflows/pages.yml` compila e publica o jogo a cada envio para o ramo predefinido. Precisa do Pages ligado uma vez, em Settings → Pages → Source: GitHub Actions. Em repositórios privados, o Pages exige um plano pago do GitHub.
+
 ## Comandos
 
 WASD anda, Shift corre, C agacha, o rato aponta, o botão direito ou L faz mira, clique ou Espaço dispara, 1 a 6 troca de arma, V dá um golpe rápido, R recarrega, E interage, H cura e F liga a lanterna. Na história não há barras nem minimapa: o relógio de pulso dá a hora, e a opção "Ajudas no ecrã" repõe vida, balas e objetivo (no telemóvel vem ligada). No telemóvel aparecem controlos táteis.
