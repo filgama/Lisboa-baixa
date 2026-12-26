@@ -30,11 +30,12 @@ export function cot(p: Place, x: number, y: number, z: number, ry = 0): void {
 /** tenda de triagem */
 export function tent(p: Place, x: number, y: number, z: number, w: number, d: number, ry = 0): void {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; p.world.add(g);
+  const cloth = p.paint('#8f9183', 0.93), fold = (q: THREE.PlaneGeometry, k: number): THREE.PlaneGeometry => { const v = q.attributes.position; for (let i = 0; i < v.count; i++) { const X = v.getX(i), Y = v.getY(i); v.setZ(i, Math.sin(X * 5.1 + Y * 0.8) * k * 0.4 + Math.sin(X * 11 + 2) * k * 0.2 - Math.cos((Y / d) * 3.1) * k); } q.computeVertexNormals(); return q; };
   for (const a of [-1, 1]) {
     for (const b of [-1, 1]) p.bar('ferro', [a * w / 2, 0, b * d / 2], [a * w / 2, 2.2, b * d / 2], 0.035, '#c4c8c4', false, g);
-    p.add('pano', new THREE.PlaneGeometry(w * 0.58, d + 0.3, 5, 1).rotateX(-Math.PI / 2).rotateZ(-a * 0.55).translate(a * w * 0.25, 2.62, 0), '#d6d8cc', g);
+    p.add(cloth, fold(new THREE.PlaneGeometry(w * 0.6, d + 0.3, 14, 14), 0.1).rotateX(-Math.PI / 2).rotateZ(-a * 0.55).translate(a * w * 0.25, 2.62, 0), null, g); p.bar('ferro', [0, 3.3, -d / 2], [0, 3.3, d / 2], 0.03, '#8d928c', false, g); for (const b of [-1, 1]) p.bar('ferro', [a * w / 2, 2.2, b * d / 2], [0, 3.3, b * d / 2], 0.025, '#8d928c', false, g);
   }
-  p.add('pano', new THREE.PlaneGeometry(w, 2.2, 6, 1).translate(0, 1.1, -d / 2), '#c4c7ba', g);
+  p.add(cloth, fold(new THREE.PlaneGeometry(w, 2.2, 40, 4), 0.05).translate(0, 1.1, -d / 2), null, g);
   const c = Math.cos(ry), s = Math.sin(ry);
   for (const a of [-1, 1]) for (const b of [-1, 1]) p.round(x + a * w / 2 * c + b * d / 2 * s, z - a * w / 2 * s + b * d / 2 * c, 0.1);
 }
@@ -73,7 +74,7 @@ const FLAME = new THREE.MeshBasicMaterial({ color: '#ffb347' });
 FLAME.userData.keep = true;
 export function rubble(p: Place, x: number, y: number, z: number, r: number, n = 16, s = 'estuque' as Parameters<Place['add']>[0]): void {
   const R = seeded(Math.round(x * 71 + z * 37));
-  for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r, k = 0.08 + R() * 0.24; p.add(s, sett(R, k).rotateX(R() * 3).rotateY(R() * 3).translate(x + Math.cos(a) * q, y + k * 0.25, z + Math.sin(a) * q), null); }
+  for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r, k = 0.08 + R() * 0.24; p.add(s, sett(R, k).rotateX(R() * 3).rotateY(R() * 3).translate(x + Math.cos(a) * q, y + k * 0.25, z + Math.sin(a) * q), i % 4 ? ['#8b8271', '#776d5c', '#9a907c'][i % 3] : '#6d4534'); }
 }
 
 /** cópias de um adereço; cada uma leva posição, rotação e escala */
@@ -89,9 +90,17 @@ export function many(p: Place, id: PropId, part: string, list: Spray[], parent: 
   parent.add(m);
 }
 /** hera a cobrir um pano de parede: canto, direção na horizontal, largura e altura; mais densa em baixo */
-export function hera(p: Place, x: number, y: number, z: number, ry: number, w: number, h: number, n: number, seed = 1, parent?: THREE.Object3D): void {
-  const R = seeded(seed), a: Spray[] = [], b: Spray[] = [], c = Math.cos(ry), s = Math.sin(ry);
-  for (let i = 0; i < n; i++) { const u = (R() - 0.5) * w, v = h * R() ** 1.35, out = 0.05 + R() * 0.16; (R() < 0.68 ? b : a).push([x + u * c + out * s, y + v, z - u * s + out * c, Math.PI / 2 + (R() - 0.5) * 0.5, ry + (R() - 0.5) * 0.5, R() * 6.28, 0.7 + R() * 0.8]); }
+export function hera(p: Place, x: number, y: number, z: number, ry: number, w: number, h: number, n: number, seed = 1, parent?: THREE.Object3D, hole?: (u: number, v: number) => boolean): void {
+  const R = seeded(seed), a: Spray[] = [], b: Spray[] = [], c = Math.cos(ry), s = Math.sin(ry), stems = Math.max(2, Math.round(w / 1.1)), way: Array<[number, number]> = [], bark = p.paint('#3a2e22', 0.95);
+  const at = (u: number, v: number, o: number): V3 => [x + u * c + o * s, y + v, z - u * s + o * c];
+  // caules que sobem colados à pedra e se dividem; as folhas nascem deles
+  const grow = (u0: number, v0: number, len: number, r: number, lean: number, deep: number): void => {
+    const pts: THREE.Vector3[] = []; let u = u0, v = v0; const k = Math.max(4, Math.round(len / 0.35));
+    for (let i = 0; i <= k; i++) { if (Math.abs(u) > w / 2 + 0.1 || v > h || (i && hole?.(u, v))) break; pts.push(new THREE.Vector3(...at(u, v, 0.03))); for (let q = 0; q < (deep ? 3 : 1 + i / 4); q++) way.push([u + (R() - 0.5) * 0.3, v + (R() - 0.5) * 0.35]); if (deep < 2 && i > 1 && R() < 0.3) grow(u, v, (len - i * 0.35) * (0.3 + R() * 0.4), r * 0.55, lean + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.5), deep + 1); u += Math.sin(lean) * 0.35 + (R() - 0.5) * 0.16; v += Math.cos(lean) * 0.35; lean = lean * 0.9 + (R() - 0.5) * 0.35; }
+    if (pts.length > 2 && typeof document !== 'undefined') p.add(bark, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, r, 4), null, parent, false);
+  };
+  for (let i = 0; i < stems; i++) grow(((i + 0.3 + R() * 0.4) / stems - 0.5) * w, 0, h * (0.45 + R() * 0.6), 0.028, (R() - 0.5) * 0.5, 0);
+  const m = Math.min(way.length, Math.round(n * 0.62)); for (let i = 0; i < m; i++) { const [u, v] = way[Math.floor(R() * way.length)]; if (v < 0 || v > h || hole?.(u, v)) continue; const q = at(u, v, 0.03 + R() * 0.07); (R() < 0.72 ? b : a).push([...q, Math.PI / 2 + (R() - 0.5) * 0.4, ry + (R() - 0.5) * 0.4, R() * 6.28, 0.5 + R() * 0.6]); }
   many(p, 'hera', 'viva', b, parent); many(p, 'hera', 'seca', a, parent);
 }
 /** tufos de musgo a escorrer */

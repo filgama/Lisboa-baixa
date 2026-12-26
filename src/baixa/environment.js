@@ -94,7 +94,7 @@ export function buildGround(data, H, scene, wet = null) {
       // eixos da malha pombalina
       vec2 e=vec2(dot(vW.xz,vec2(.955,-.295)),dot(vW.xz,vec2(.295,.955)));
       vec3 st=texture2D(cob,e/2.2).rgb;float big=texture2D(noi,vW.xz/90.).r*.5+texture2D(noi,vW.xz/23.).r*.5;
-      vec3 col=st*vec3(.80,.77,.71);
+      vec3 col=st*vec3(1.0,.965,.89);
       float dark=0.;
       float wv=sin(e.y*6.2832/2.3+sin(e.x*6.2832/5.2)*1.9);
       dark=max(dark,step(.5,b.r)*smoothstep(-.12,.12,wv));

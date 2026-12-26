@@ -97,7 +97,7 @@ export class Terreiro extends Place {
     many(this, 'cogumelo', 'hi', caps);
     hera(this, dx, y(dx, F) + 9.4, F + 0.35, 0, 18, 6.5, 170, 91); for (const e of [-1, 1]) hera(this, dx + e * 4.05, y(dx, dz) + 0.1, dz, -e * Math.PI / 2, 12, 7.5, 130, 95 + e);
     // fachadas norte, de cada lado do Arco
-    for (const e of [-1, 1]) for (const [x, w, h, n] of [[17, 12, 11, 170], [31, 14, 8, 130]]) hera(this, dx + e * x, y(dx + e * x, F), F - 0.9, 0, w, h, n, 100 + x + e);
+    for (const e of [-1, 1]) for (const [x, w, h, n] of [[17, 12, 11, 170], [31, 14, 8, 130]]) hera(this, dx + e * x, y(dx + e * x, F), F - 0.9, 0, w, h, n, 100 + x + e, undefined, (u, v) => { const q = ((((u + w / 2) % 4.4) + 4.4) % 4.4) - 2.2; return v < 5.6 && Math.abs(q) < 1.5; });
     // micélio cor de laranja a subir
     for (const [x, z] of [[dx - 6.5, F + 1.6], [dx + 7.4, F + 1.7], [dx + 4.3, dz + 3], [-15, F + 1], [16, F + 0.8]]) this.growth(x, y(x, z), z, 1.1, 34, Math.round(x * 3 + 60));
     for (const [x, z, t] of [[-7, 34, 0.02], [8, -14, 0.14], [-11, -44, -0.1], [13, -70, 0.05], [-13, -76, -0.22]]) { put(this, 'candeeiro', 'hi', x, y(x, z), z, 0, 1.15, 0, t); this.round(x, z, 0.25); }

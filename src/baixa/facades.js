@@ -101,12 +101,12 @@ function wallMaterial([map, aux], cut) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D aux;uniform float night;varying vec3 vW;float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}')
-      .replace('#include <color_fragment>', (cut ? `{float r=floor((1.-vMapUv.y)*8.),y=3.6*(1.-fract((1.-vMapUv.y)*8.)-.024)/.952,x=fract(vMapUv.x*4.)*3.-1.5;${hole}}` : '') + 'vec4 ax=texture2D(aux,vMapUv);diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,ax.r);diffuseColor.rgb*=mix(.8,1.,smoothstep(0.,1.,h21(floor(vW.xz*.13))*.6+.4));')
+      .replace('#include <common>', '#include <common>\nfloat gPedra=0.;').replace('#include <color_fragment>', `{float r=floor((1.-vMapUv.y)*8.);gPedra=max(step(abs(r-${ROWS.door}.),.1),step(abs(r-${ROWS.shop}.),.1));}` + (cut ? `{float r=floor((1.-vMapUv.y)*8.),y=3.6*(1.-fract((1.-vMapUv.y)*8.)-.024)/.952,x=fract(vMapUv.x*4.)*3.-1.5;${hole}}` : '') + 'vec4 ax=texture2D(aux,vMapUv);diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,ax.r);diffuseColor.rgb*=mix(.8,1.,smoothstep(0.,1.,h21(floor(vW.xz*.13))*.6+.4));')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,ax.b);')
       .replace('#include <emissivemap_fragment>', `float on=ax.b>.5?step(.62,h21(vec2(floor(vMapUv.x*4.)+floor(vW.x*.05)*7.,floor(vMapUv.y*8.)+floor(vW.z*.05)*3.))):1.;
         totalEmissiveRadiance+=ax.g*on*night*vec3(1.,.67,.32)*mix(.95,.55,ax.b)*(.5+diffuseColor.rgb*2.5);`);
   };
-  mat.customProgramCacheKey = () => 'parede' + (cut ? 1 : 0);
+  mat.userData.furos = true; mat.customProgramCacheKey = () => 'parede' + (cut ? 1 : 0);
   return mat;
 }
 
@@ -159,7 +159,7 @@ export function buildCity(data, scene) {
   const roofTint = roofMat.clone(); roofTint.color.set('#a4634a');
   const M = openings(), ARC = arcadeBay(), chunks = new Map(), colliders = [], arcInst = [], dorm = [], wallLamps = [];
   const PART = { stone: stoneMat, wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), iron: new THREE.MeshStandardMaterial({ color: '#23282a', vertexColors: true, roughness: .5, metalness: .55 }), glass: glassMaterial(false, null) }; PART.lace = PART.iron.clone(); PART.lace.side = THREE.DoubleSide;
-  const tileMat = new THREE.MeshStandardMaterial({ color: '#8a5038', vertexColors: true, roughness: .9 }), metal = new THREE.MeshStandardMaterial({ color: '#6d7375', vertexColors: true, roughness: .55, metalness: .5 }), plankMat = new THREE.MeshStandardMaterial({ color: '#7a6549', vertexColors: true, roughness: .95 }), shopGlass = glassMaterial(true, art[0]);
+  const tileMat = new THREE.MeshStandardMaterial({ color: '#8a5038', vertexColors: true, roughness: .9, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ color: '#6d7375', vertexColors: true, roughness: .55, metalness: .5 }), plankMat = new THREE.MeshStandardMaterial({ color: '#7a6549', vertexColors: true, roughness: .95 }), shopGlass = glassMaterial(true, art[0]);
   const matOf = (k, p) => k === 'eave' ? tileMat : k === 'pipe' || k.startsWith('roller') ? metal : k.startsWith('boards') ? plankMat : k === 'shop' && p === 'glass' ? shopGlass : PART[p];
   M.awning = { cloth: awning() };
   const skins = [wallMat, cutMat, stoneMat, PART.wood, PART.iron, PART.lace, tileMat, metal, plankMat, dormMat, roofTint];
@@ -179,7 +179,7 @@ export function buildCity(data, scene) {
     const r0 = hash(b.id), r1 = hash(b.id + 11), r2 = hash(b.id + 23), P = b.p, ch = chunk(P[0], P[1]);
     let cx = 0, cz = 0; for (let i = 0; i < P.length; i += 2) { cx += P[i]; cz += P[i + 1]; } cx /= P.length / 2; cz /= P.length / 2;
     const royal = PLACE(cx, cz) && (b.f.length === 3 || b.f.length === 7 || b.w.some(w => w[4] === 0 && isArcade(w[0], w[1], w[2], w[3]))), tower = royal && b.f.length === 7;
-    const floors = tower ? [6.8, 5.4, 4.6, 3.4] : royal ? [6.8, 5.2, 4.2] : b.f, nf = floors.length, H = floors.reduce((a, v) => a + v, 0), y0 = b.y, top = y0 + H;
+    const floors = tower ? [6.8, 5.4, 4.6, 3.4] : royal ? [6.8, 5.2, 4.2] : b.f.map((h, i) => b.core && !b.bare ? h * (.94 + .12 * hash(b.id * 7 + i)) : h), nf = floors.length, H = floors.reduce((a, v) => a + v, 0), y0 = b.y, top = y0 + H;
     const church = b.k === 'church' || b.k === 'cathedral', tiled = b.core && !royal && r2 < .12;
     const col = royal ? YELLOW : b.k === 'theatre' ? new THREE.Color('#f3e3cf') : new THREE.Color(pick(PAINT, r0)).multiplyScalar(.94 + r1 * .1);
     const plinth = b.core ? STONE : col;
@@ -231,28 +231,31 @@ export function buildCity(data, scene) {
             const v = rowV(tiled && kind !== 'attic' ? (kind === 'balcony' ? ROWS.tile : ROWS.tile) : ROWS[kind]); if (tiled && kind === 'balcony') kind = 'sill';
             face(0, L, y, y + fh, 0, col, [u0, v[0], u0 + n / 4, v[1]]);
             for (let i = 0; i < n; i++) {
-              const [x, , z] = at((i + .5) * bw, 0); add(kind, x, y, z, ry, bw / 3, fh / 3.6, paint);
-              if (b.core && kind !== 'attic' && hash(b.id + i * 41 + f * 7 + wi) < .06) add('boards', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff');
+              const [x, , z] = at((i + .5) * bw, 0); const gal = f === 1 && kind === 'balcony' && L > 6 && r0 * 7 % 1 < .3 && nf > 2; add(gal ? 'french' : kind, x, y, z, ry, bw / 3, fh / 3.6, paint);
+              if (b.core && !royal && f > 1 && kind !== 'attic' && r1 * 5 % 1 < .3) { const q = hash(b.id + i * 5 + f * 3 + wi); if (q > .15) add(q > .72 ? 'shutA' : 'shutB', x, y + (kind === 'sill' ? .9 : 0) * fh / 3.6, z, ry, bw / 3, fh / 3.6 * (kind === 'sill' ? .679 : 1), pick(DOORS, r1 * 9 % 1)); }
+              if (b.core && kind !== 'attic' && hash(b.id + i * 41 + f * 7 + wi) < .06) add(['boards', 'boards3', 'boards4'][(i * 5 + f + wi) % 3], x, y, z, ry, bw / 3, fh / 3.6, '#ffffff');
             }
           }
           y += fh;
         });
+        // cada prédio tem as suas manias: sacada corrida no andar nobre, gelosias de madeira
+        if (b.core && !royal && L > 6 && r0 * 7 % 1 < .3 && nf > 2) for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); add('gallery', x, y0 + floors[0], z, ry, bw / 3, floors[1] / 3.6, '#ffffff'); }
         if (b.core && !royal) for (let i = 1; i < n; i += 7) wallLamps.push([...at(i * bw, y0 + 4.1, .75), ry]);
         // trapeiras
-        if (b.core && !royal && !b.bare && n > 1 && r2 > .25) for (let i = 0; i < n; i += 2) { const [x, , z] = at((i + .5) * bw, 0, -.9); dorm.push(mat4(x, top - .1, z, ry, 1, 1)); add('dormer', x, top - .1, z, ry, 1, 1, paint); }
+        if (b.core && !royal && !b.bare && n > 1 && r2 > .58) for (let i = 0; i < n; i += 2) { const [x, , z] = at((i + .5) * bw, 0, -.9); dorm.push(mat4(x, top - .1, z, ry, 1, 1)); add('dormer', x, top - .1, z, ry, 1, 1, paint); }
       }
       // cantaria contínua: cimalha, friso do piso térreo e cunhais
       const m = at(L / 2, 0), tr = ch.trim, rx = nz, rz = -nx, B = (s, y, o, W, h, d, c = STONE) => { const p = at(s, y, o); tr.box(p[0], p[1], p[2], rx, rz, W, h, d, c); };
       const run = (prof, y, c = STONE, e = 1) => { for (let i = 0; i < prof.length - 1; i++) { const [ya, oa] = prof[i], [yb, ob] = prof[i + 1], g = ob > oa + .005 ? (yb - ya) < (ob - oa) * .4 ? .5 : .74 : ob < oa - .005 ? 1.08 : 1; tr.quad(at(-oa * e, y + ya, oa), at(L + oa * e, y + ya, oa), at(L + ob * e, y + yb, ob), at(-ob * e, y + yb, ob), c.clone().multiplyScalar(g)); } };
       run(CIMALHA, top);
-      if (type === 0 && L > 2.5) { const k = Math.max(1, Math.round(L)); for (let i = 0; i < k; i++) { const p = at((i + .5) * L / k, 0, .34), m = mat4(p[0], top + .03, p[2], ry, L / k, 1); m.tint = '#ffffff'; (ch.mods.eave ||= []).push(m); } }
+      if (type === 0 && !b.bare && L > 2.5) { const k = Math.max(1, Math.round(L)); for (let i = 0; i < k; i++) { const p = at((i + .5) * L / k, 0, .34), m = mat4(p[0], top + .03, p[2], ry, L / k, 1); m.tint = '#ffffff'; (ch.mods.eave ||= []).push(m); } }
       if (type === 0 && b.core && L > 7 && !arcade) {
         // tubo de queda e cabos presos à cinta
         const s = r1 > .5 ? .62 : L - .62, p = at(s, 0), k = Math.round(H - .7); for (let i = 0; i < k; i++) { const m = mat4(p[0], y0 + i * (H - .7) / k, p[2], ry, 1, (H - .7) / k); m.tint = '#ffffff'; (ch.mods.pipe ||= []).push(m); }
         const ink = new THREE.Color('#15181a'), Y = y0 + floors[0] + .2; for (let j = 0; j < 2 + (r2 > .5); j++) for (let a = 0, q = Math.ceil(L / .75); a < q; a++) { const w = i => { const u = i / q * L / 3.1 + j * .37, f = u - Math.floor(u); return Y + j * .045 - f * (1 - f) * (.3 + j * .16); }, sa = a * L / q, sb = (a + 1) * L / q, o = .05 + j * .02; tr.quad(at(sa, w(a), o), at(sb, w(a + 1), o), at(sb, w(a + 1) + .016, o), at(sa, w(a) + .016, o), ink); }
       }
-      // chaminés de empena, com os canudos de barro
-      if (type === 0 && b.core && !royal && !b.bare && L > 7) for (const s of r1 > .35 ? [1.15, L - 1.35] : [L - 1.35]) { const y1 = top + 2.7 + r2 * .9, o = -2.1, pl = new THREE.Color('#b9ab90'), cl = new THREE.Color('#8d5238'); B(s, (top - .3 + y1) / 2, o, 1.15, y1 - top + .3, .56, pl); B(s, y1 - .28, o, 1.27, .1, .68, STONE); B(s, y1 + .04, o, 1.34, .1, .74, STONE); for (const e of [-.36, 0, .36]) { B(s + e, y1 + .3, o, .2, .44, .2, cl); B(s + e, y1 + .55, o, .27, .07, .27, cl); } }
+      // chaminés de empena rebocadas, com fendas por baixo de um telhadinho
+      if (type === 0 && b.core && !royal && !b.bare && L > 7) for (const s of r1 > .6 ? [1.15, L - 1.35] : [L - 1.35]) { const y1 = top + 1.75 + r2 * .8, o = -2.1, w = .8 + r0 * .5, pl = new THREE.Color('#b9ab90'), cl = new THREE.Color('#7c4734'), dk = new THREE.Color('#15110e'); B(s, (top - .3 + y1) / 2, o, w, y1 - top + .3, .52, pl); B(s, y1 + .03, o, w + .14, .07, .66, STONE); B(s, y1 + .16, o, w - .08, .2, .44, dk); for (const e of [-1, 0, 1]) B(s + e * (w / 2 - .07), y1 + .16, o, .11, .2, .5, pl); for (const [h, k] of [[.29, 1.2], [.35, .86], [.41, .45]]) B(s, y1 + h, o, w + .16, .065, .66 * k, cl); }
       if (b.core || royal) run(CINTA, y0 + floors[0] - (arcade ? .1 : 0), STONE, 0);
       if (b.core && L > 4 && type === 0) for (const s of [.22, L - .22]) B(s, (arcade ? y0 + 6.8 + top : y0 + top) / 2, .02, .44, arcade ? H - 6.8 : H, .12);
       if (royal) { B(L / 2, top + .55, -.05, L, .14, .34); for (let s = .4; s < L; s += .55) B(s, top + .25, -.05, .16, .5, .18); }
@@ -312,6 +315,7 @@ for (const [k, l] of Object.entries(c.mods)) for (const [p, geo] of Object.entri
       else if (c.detail) { c.detail.visible = false; if (c.wall) c.wall.material = wallMat; if (d > radius * 3) { scene.remove(c.detail); c.detail.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); c.detail = null; } }
     }
   }
+  for (const m of [trimMat, ...skins]) if (m !== wallMat && m !== cutMat && m !== dormMat) m.userData.pedra = true;  // só o reboco cai
   weather({ traverse: f => skins.forEach(material => f({ isMesh: true, material })) });
   return { update, colliders, wallLamps, mats: [...skins, PART.glass, shopGlass] };
 }

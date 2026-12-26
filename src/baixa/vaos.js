@@ -74,11 +74,11 @@ function frame(S, w, y0, y1, t, d, sill) {
   if (sill) { mould(S, -w - t - .04, w + t + .04, [[y0 - .15, 0], [y0 - .14, .05], [y0 - .1, .06], [y0 - .06, .12], [y0 - .015, .135], [y0, .12], [y0 + .012, 0]]); }
 }
 /** varanda: laje moldada sobre mísulas e grade de ferro batido */
-function balcony(S, I, hw, dep, F) {
-  mould(S, -hw + .12, hw - .12, [[-.2, .3], [-.185, .33], [-.15, .36], [-.12, dep - .1], [-.085, dep - .05], [-.05, dep - .04], [-.045, dep], [-.005, dep], [0, dep - .015], [.001, 0]]);
+function balcony(S, I, hw, dep, F, open = false) {
+  mould(S, -hw + (open ? .3 : .12), hw - (open ? .3 : .12), [[-.2, .3], [-.185, .33], [-.15, .36], [-.12, dep - .1], [-.085, dep - .05], [-.05, dep - .04], [-.045, dep], [-.005, dep], [0, dep - .015], [.001, 0]]);
   S.quad([-hw + .12 - .3, -.2, 0], [hw - .12 + .3, -.2, 0], [hw - .12 + .3, -.2, .3], [-hw + .12 - .3, -.2, .3], G(.5));
   for (const x of [-hw + .2, 0, hw - .2]) { bev(S, x - .075, x + .075, -.42, -.2, 0, .2, .02, .9, 't'); bev(S, x - .07, x + .07, -.33, -.2, .15, .34, .03, .95, 't'); bev(S, x - .06, x + .06, -.52, -.4, 0, .1, .02, .85, 't'); }
-  const z = dep - .07, X = hw + .3, top = .96;
+  const z = dep - .07, X = open ? hw : hw + .3, top = .96;
   bev(I, -X - .02, X + .02, top - .012, top + .022, z - .03, z + .03, .008, 1); for (const s of [-1, 1]) rod(I, s * X, top, 0, s * X, top, z, .018);
   for (const y of [.07, .74, .84]) { rod(I, -X, y, z, X, y, z, .009); for (const s of [-1, 1]) rod(I, s * X, y, 0, s * X, y, z, .009); }
   const n = Math.round(X * 2 / .125);
@@ -91,6 +91,7 @@ function balcony(S, I, hw, dep, F) {
 function planks(B, w, y0, y1, seed) {
   const r = i => { const s = Math.sin(seed * 91.7 + i * 47.3) * 43758.5; return s - Math.floor(s); };
   const n = Math.round((y1 - y0) / .34); for (let i = 0; i < n; i++) { if (r(i) < .12) continue; const y = y0 + (i + .5) * (y1 - y0) / n, a = (r(i + 9) - .5) * .16, h = .1 + r(i + 5) * .04, x = (r(i + 3) - .5) * .1, z = .075 + (i % 2) * .028, l = w + .13, g = .7 + r(i + 7) * .5;
+    for (const e of [-1, 1]) for (const u of [-.3, .3]) { const nx = x + e * (w + .06), ny = y + a * e * w + u * h; B.quad([nx - .009, ny - .009, z + .027], [nx + .009, ny - .009, z + .027], [nx + .009, ny + .009, z + .027], [nx - .009, ny + .009, z + .027], G(.12)); }
     const P = (s, v, d) => [x + s * l, y + s * a * l + v * h, z + d]; B.quad(P(-1, -1, .024), P(1, -1, .024), P(1, 1, .024), P(-1, 1, .024), G(g), [0, r(i), 1, r(i) + .12]); B.quad(P(-1, 1, .024), P(1, 1, .024), P(1, 1, 0), P(-1, 1, 0), G(g * 1.1)); B.quad(P(-1, -1, 0), P(1, -1, 0), P(1, -1, .024), P(-1, -1, .024), G(g * .5)); for (const s of [-1, 1]) B.quad(P(s, -1, s > 0 ? .024 : 0), P(s, -1, s > 0 ? 0 : .024), P(s, 1, s > 0 ? 0 : .024), P(s, 1, s > 0 ? .024 : 0), G(g * .8)); }
 }
 /** estore metálico de enrolar, com a caixa em cima; `y0` é até onde desceu */
@@ -105,13 +106,18 @@ export function openings() {
   make('sill', (S, W, I, L) => { frame(S, .62, .9, 2.78, .16, .06, true); reveal(S, .62, .9, 2.78); mould(S, -.8, .8, VERGA(2.94)); casement(W, L, .62, .9, 2.78, 3); });
   make('attic', (S, W, I, L) => { frame(S, .57, .88, 2.26, .15, .055, true); reveal(S, .57, .88, 2.26); casement(W, L, .57, .88, 2.26, 2); });
   make('balcony', (S, W, I, L, F) => { frame(S, .62, 0, 2.77, .16, .06); reveal(S, .62, 0, 2.77); mould(S, -.8, .8, VERGA(2.93)); casement(W, L, .62, 0, 2.77, 4); balcony(S, I, .72, .5, F); });
+  make('french', (S, W, I, L) => { frame(S, .62, 0, 2.77, .16, .06); reveal(S, .62, 0, 2.77); mould(S, -.8, .8, VERGA(2.93)); casement(W, L, .62, 0, 2.77, 4); });
+  make('gallery', (S, W, I, L, F) => { balcony(S, I, 1.5, .62, F, true); });
+  // gelosias: duas folhas de ripas, abertas contra a parede ou meio fechadas
+  for (const [k, op] of [['shutA', [2.9, 2.75]], ['shutB', [2.95, 1.1]]]) make(k, (S, W) => { for (const s of [-1, 1]) { const a = op[s < 0 ? 0 : 1], q = new Batch(), h = 2.74, w = .56; for (const [x0, x1] of [[0, .06], [w - .06, w]]) bev(q, x0, x1, .02, h, 0, .045, .008, 1); for (const y of [.02, h * .5, h - .09]) bev(q, .06, w - .06, y, y + .09, 0, .045, .008, 1, 'lr'); for (let y = .16; y < h - .12; y += .075) if (Math.abs(y - h * .5) > .06) q.quad([.06, y, .036], [w - .06, y, .036], [w - .06, y + .062, .008], [.06, y + .062, .008], G(.85)); const c = Math.cos(a), n = Math.sin(a), R = i => { const x = q.p[i], z = q.p[i + 2]; const X = x * c + z * n, Z = x * n - z * c; return [s * (.66 - X * 1), q.p[i + 1], .085 + Math.abs(Z) * 1]; };
+    for (let i = 0; i < q.p.length; i += 12) { const v = [R(i), R(i + 3), R(i + 6), R(i + 9)], col = new THREE.Color(q.c[i], q.c[i + 1], q.c[i + 2]); W.quad(...v, col); W.quad(...v.slice().reverse(), col.clone().multiplyScalar(.7)); } } });
   make('noble', (S, W, I, L, F) => {
     frame(S, .64, 0, 2.77, .19, .1); reveal(S, .64, 0, 2.77); casement(W, L, .64, 0, 2.77, 4); balcony(S, I, .78, .56, F);
     mould(S, -.84, .84, [[2.96, .06], [2.99, .09], [3.03, .1], [3.08, .16], [3.14, .22], [3.18, .24], [3.21, .24], [3.23, 0]]);
     // frontão triangular
     const y = 3.22, q = 1.06, h = .3, d = .17; S.quad([-q, y, d], [q, y, d], [.03, y + h, d], [-.03, y + h, d], G(.9)); for (const s of [-1, 1]) { const a = [s * (q + .06), y, d + .06], b = [0, y + h + .06, d + .06], c = [0, y + h + .06, 0], e = [s * (q + .06), y, 0]; s < 0 ? S.quad(a, b, c, e, G(1.1)) : S.quad(b, a, e, c, G(1.1)); const f = [s * (q - .1), y, d + .06], g = [0, y + h - .02, d + .06]; s < 0 ? S.quad(a, f, g, b, G(1)) : S.quad(f, a, b, g, G(1)); }
   });
-  const arch = (w, sp, top, n = 9) => { const o = [[-w, 0], [-w, sp]]; for (let i = 1; i <= n; i++) { const t = i / n; o.push([-w * (1 - t * t), sp + (top - sp) * (1 - (1 - t) ** 2)]); } return [...o, ...o.slice(0, -1).reverse().map(([x, y]) => [-x, y])]; };
+  const arch = (w, sp, top, n = 14) => { const o = [[-w, 0], [-w, sp]]; for (let i = 1; i <= n; i++) { const t = i / n; o.push([-w * (1 - t * t), sp + (top - sp) * (1 - (1 - t) ** 2)]); } return [...o, ...o.slice(0, -1).reverse().map(([x, y]) => [-x, y])]; };
   make('door', (S, W, I, L) => {
     const a = arch(.93, 2.35, 2.95), b = arch(1.17, 2.37, 3.19), n = a.length, d = .075, R = -.3;
     for (let i = 0; i < n - 1; i++) {
@@ -121,7 +127,7 @@ export function openings() {
       for (const [z0, z1, g] of [[d - .02, -.06, .85], [-.06, R, .5]]) S.quad(v(p, z0), v(p, z1), v(q, z1), v(q, z0), G(g * (p[1] > 2.4 ? .7 : 1)));
     }
     // fecho do arco, impostas e socos
-    bev(S, -.13, .13, 2.9, 3.34, 0, .15, .02, 1.04); bev(S, -.17, .17, 3.3, 3.38, 0, .19, .015, 1.06);
+    bev(S, -.13, .13, 2.92, 3.32, 0, .115, .02, 1.04); bev(S, -.16, .16, 3.3, 3.365, 0, .14, .015, 1.06);
     for (const s of [-1, 1]) { const x0 = s < 0 ? -1.2 : .915, x1 = s < 0 ? -.915 : 1.2; bev(S, x0, x1, 2.3, 2.42, 0, .11, .016, 1.05); bev(S, x0, x1, 0, .5, 0, .12, .02, .92, 'b'); bev(S, x0 + (s < 0 ? .0 : 0), x1, .5, .56, 0, .1, .02, 1, 'b'); }
     S.quad([-.93, .0, .1], [.93, .0, .1], [.93, .05, R], [-.93, .05, R], G(.7));
     // duas folhas almofadadas
@@ -144,7 +150,7 @@ export function openings() {
     pane(L, -1.14, .16, .46, 2.44, z - .01); pane(L, .34, 1.06, .64, 2.34, z - .01); pane(L, -1.14, 1.14, 2.52, 2.86, z - .01);
   });
   for (const [k, y] of [['roller0', .02], ['roller1', .86], ['roller2', 1.7]]) make(k, (S, W, I) => roller(I, y));
-  make('boards', (S, W) => planks(W, .62, 1, 2.7, 3)); make('boards2', (S, W) => planks(W, 1.2, .5, 2.4, 8));
+  make('boards', (S, W) => planks(W, .62, 1, 2.7, 3)); make('boards3', (S, W) => planks(W, .62, 1.3, 2.8, 14)); make('boards4', (S, W) => planks(W, .62, .95, 2.2, 27)); make('boards2', (S, W) => planks(W, 1.2, .5, 2.4, 8));
   make('dormer', (S, W, I, L) => {
     const w = .4, y0 = .22, y1 = 1.24, z = .012; bev(S, -w - .13, -w, y0, y1, 0, .07, .012, 1, 'tb'); bev(S, w, w + .13, y0, y1, 0, .07, .012, 1, 'tb'); bev(S, -w - .16, w + .16, y1, y1 + .14, 0, .085, .012, 1.04); mould(S, -w - .16, w + .16, [[y0 - .12, 0], [y0 - .1, .06], [y0 - .03, .11], [y0, .1], [y0 + .01, 0]]);
     casement(W, L, w, y0, y1, 2, z + .02); });
@@ -221,7 +227,7 @@ export function ashlar(mat, bw = 1.2, bh = .6) {
       // veios e fósseis do lioz
       vec2 v=q.x<9e4?q:vAp.xz;float a=vn(v*3.+vn(v*1.3)*4.);diffuseColor.rgb*=.9+.14*a;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.93,.82),smoothstep(.55,.8,vn(v*.8+9.)));}`);
   };
-  mat.customProgramCacheKey = () => `silhar${bw}x${bh}`; return mat;
+  mat.userData.pedra = true; mat.customProgramCacheKey = () => `silhar${bw}x${bh}`; return mat;
 }
 /** moldura corrida à volta de um bloco de `w` por `d`: lista de [altura, saliência] */
 export function girdle(x, z, w, d, prof) {

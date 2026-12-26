@@ -27,7 +27,7 @@ export class Pombalino extends Place {
     this.wall('estuque', -5, 8.6, 5, 8.6, 0, 3, 0.2, [[4.4, 1.2, 2.3]], '#c9c39f', pat);
     this.wall('papel', -5, 3, 5, 3, 0, 3, 0.24, [[1.6, 1.7, 3]]); // vão da gaiola 1
     this.frame(-2.55, 3, 0, 1.9, 3);
-    this.wall('estuque', -5, -3, 5, -3, 0, UP + 3, 0.24, [[6.6, 1.6, 2.5]]);
+    this.wall('estuque', -5, -3, 5, -3, 0, UP + 3, 0.24, [[6.6, 1.6, 2.5]], null, pat);
     // escada de caixa, estreita
     for (const x of [0.9, 4]) { this.wall('estuque', x, -3, x, -8.6, 0, UP + 3, 0.2, [], '#c9c39f'); this.bar('madeira', [x + (x < 2 ? 0.16 : -0.16), 0.95, -3], [x + (x < 2 ? 0.16 : -0.16), UP + 0.95, -8.4], 0.035, '#6d4a2b'); }
     this.stairs('madeira', 2.45, -3.1, 2.45, -8.4, 0, UP, 3, '#a87b4e');
@@ -49,11 +49,13 @@ export class Pombalino extends Place {
     papers(this, 0, 0, 5, 8, 14, 16, 3); papers(this, 0, UP, -17, 8, 14, 16, 4); lantern(this, 2.1, 0.78, 5.75, 0.9);
     pipe(this, [[-4.82, 2.75, 13.8], [-4.82, 2.75, 9], [-4.82, 0.2, 9]], 0.022, '#7b7468');
     for (const [x, y, z, n] of [[-4.2, 0, 7.6, 20], [4.1, 0, 4, 16], [-1.2, UP, -13.6, 18], [4.2, UP, -19.2, 16]]) rubble(this, x, y, z, 0.7, n);
+    // focinho gasto em cada degrau e uma luz fraca no patamar: a escada lê-se de baixo
+    { const n = Math.round(UP / 0.18); for (let i = 0; i < n; i++) this.box('madeira', 2.45, UP * ((i + 1) / n) - 0.035, -3.1 - (5.3 * i) / n - 0.0, 3.02, 0.042, 0.05, 0, '#d8b98a'); this.lamp(2.4, UP + 1.6, -6.2, '#a9c0cc', 5, 6.5); }
     // rodapés, frisos e sancas: é o que faz de uma caixa uma sala
-    mouldings(this, -4.88, 4.88, 8.7, 13.88, 0, 3, [[0, -0.75, 0.75]]); mouldings(this, -4.88, 4.88, 3.12, 8.5, 0, 3, [[2, -0.75, 0.75], [0, -3.6, -1.5]]); mouldings(this, -4.88, 4.88, -2.88, 2.88, 0, 3, [[2, -3.6, -1.5], [0, 1.45, 3.35]], '#8f8770', 0.95);
+    mouldings(this, -4.88, 4.88, 8.7, 13.88, 0, 3, [[0, -0.75, 0.75]]); mouldings(this, -4.88, 4.88, 3.12, 8.5, 0, 3, [[2, -0.75, 0.75], [0, -3.6, -1.5]]); mouldings(this, -4.88, 4.88, -2.88, 2.88, 0, 3, [[2, -3.6, -1.5], [0, 1.45, 3.35]]);
     mouldings(this, -4.88, 4.88, -14.28, -8.7, UP, 3, [[2, 0.9, 4.1], [0, -3.8, -1.7], [0, 2.45, 3.85]]); mouldings(this, -4.88, 4.88, -19.9, -14.52, UP, 3, [[2, -3.8, -1.7], [2, 2.45, 3.85], [0, 0.75, 2.25]], '#8f8770', 0.95); mouldings(this, -4.88, 4.88, -25.38, -20.1, UP, 3, [[2, 0.75, 2.25]]);
     // janelas de sacada para a rua: a noite entra por elas
-    for (const [y, z] of [[0, -1.1], [0, 5.6], [UP, -13.1], [UP, -22.2]]) { sash(this, 4.86, y + 0.55, z, -Math.PI / 2, 1.05, 1.95, { board: z === 5.6 ? 3 : 0 }); this.lamp(4.3, y + 1.7, z, '#86a9c4', 1.6, 4.2); }
+    for (const [y, z] of [[0, 2], [0, 5.6], [UP, -9.75], [UP, -22.2]]) { sash(this, 4.86, y + 0.55, z, -Math.PI / 2, 1.05, 1.95, { board: z === 5.6 ? 3 : 0 }); this.lamp(4.3, y + 1.7, z, '#86a9c4', 1.6, 4.2); }
     this.life();
     this.lamp(1.4, 2.2, 6, '#ffb45e', 7, 9); this.lamp(-3.6, UP + 1.1, -12.4, '#9fc3ff', 5, 7); this.lamp(0.6, UP + 3.4, -23, '#9db8c4', 14, 11); this.lamp(-1, 2.3, -0.4, '#d8a25a', 4, 7);
     this.hemi('#7d8468', '#241c12', 0.35);
