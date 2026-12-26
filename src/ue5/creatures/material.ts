@@ -171,3 +171,18 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
   return mat;
 }
 export const organicU = (m: THREE.Material): OrganicUniforms => m.userData.u as OrganicUniforms;
+
+let veil: THREE.MeshBasicMaterial | null = null;
+/**
+ * Só a profundidade do corpo, desenhada antes dele: a pele e o pano são caros e, com a câmara atrás do ombro, cada
+ * píxel chegava a ser pintado três vezes. O cabelo e o pano que se rasga ficam de fora, porque são recortados.
+ */
+export function depthOnly(): THREE.Material {
+  if (veil) return veil;
+  veil = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+  veil.userData.keep = true; veil.customProgramCacheKey = () => 'so-profundidade';
+  veil.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSurf;').replace('#include <project_vertex>', '#include <project_vertex>\nif(aSurf.x>6.5&&aSurf.x<8.5)gl_Position=vec4(2.,2.,2.,1.);');
+  };
+  return veil;
+}

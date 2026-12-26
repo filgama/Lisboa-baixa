@@ -77,7 +77,7 @@ const band = (q: Drawn): number => Math.floor(Math.log2(Math.max(1, q.z)));
 /** de perto para longe: o que fica tapado não chega a ser pintado. `userData.rank`: 0 à frente, 9 no fim (céu) */
 const nearFirst = (a: Drawn, b: Drawn): number => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rank(a) - rank(b) || band(a) - band(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
 interface Drawn { groupOrder: number; renderOrder: number; material: THREE.Material; z: number; id: number; object: THREE.Object3D }
-const rank = (q: Drawn): number => (q.object as THREE.SkinnedMesh).isSkinnedMesh ? 0 : (q.object.userData.rank as number | undefined) ?? 2;
+const rank = (q: Drawn): number => q.object.userData.veu ? -1 : (q.object as THREE.SkinnedMesh).isSkinnedMesh ? 0 : (q.object.userData.rank as number | undefined) ?? 2;
 
 /** `?imagem=0|1|2` fixa a qualidade e obriga ao caminho completo, mesmo sem placa gráfica */
 const FORCED = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('imagem');
@@ -1703,7 +1703,7 @@ export class SurvivalHorrorSandbox {
   private post: PostFx | null = null;
   private readonly air: Air = { density: 0, colour: new THREE.Color(), floor: 0, time: 0, lamp: null };
   /** escolhe as peças repetidas que o olhar apanha */
-  private choose(): void { cullFields(this.scene, this.camera); spreadCull(this.scene, this.camera); }
+  private choose(): void { this.rig?.seenBy(this.camera); cullFields(this.scene, this.camera); spreadCull(this.scene, this.camera); }
   private draw(): void {
     clock.value = this.elapsedTime;
     const a = this.air, full = !!this.post?.level;

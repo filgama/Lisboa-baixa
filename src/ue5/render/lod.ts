@@ -38,7 +38,7 @@ function flat(name: string, a: THREE.BufferAttribute | THREE.InterleavedBufferAt
 }
 function job(g: THREE.BufferGeometry): Job | null {
   const { position: P, normal: N } = g.attributes; if (!P || !N || g.drawRange.count !== Infinity || g.groups.length > 1) return null;
-  if (g.index) return { attrs: [flat('position', P), flat('normal', N)], index: Uint32Array.from(g.index.array) };
+  if (g.index) return { attrs: [flat('position', P), flat('normal', N)], index: Uint32Array.from(g.index.array), lock: !!g.userData.borda };
   return plain(g) && P.count <= 600000 ? { attrs: Object.entries(g.attributes).map(([k, a]) => raw(k, a as THREE.BufferAttribute)), index: null } : null;
 }
 /**
@@ -64,14 +64,15 @@ function finish(m: THREE.Mesh): void {
   wire(m);
 }
 
-const C = new THREE.Vector3(), SCALE = new THREE.Vector3(), SPH = new THREE.Sphere(), VP = new THREE.Vector2();
+const C = new THREE.Vector3(), SCALE = new THREE.Vector3(), BACK = new THREE.Matrix4(), VP = new THREE.Vector2();
 const pick = (g: THREE.BufferGeometry, r: Range[], room: number) => { let q = r[0]; for (const l of r) if (l.err <= room) q = l; g.setDrawRange(q.start, q.count); };
 /** quantos metros mede um píxel no ponto mais próximo da malha */
 function pixel(mesh: THREE.Mesh, camera: THREE.Camera, height: number): number {
   const c = camera as THREE.PerspectiveCamera; if (!c.isPerspectiveCamera) return 0.02;
-  const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
-  SPH.copy(g.boundingSphere!).applyMatrix4(mesh.matrixWorld);
-  const d = Math.max(c.near, C.setFromMatrixPosition(c.matrixWorld).distanceTo(SPH.center) - SPH.radius);
+  // à caixa e não à esfera: a de uma pessoa tem um metro de raio e a câmara, atrás do ombro, ficava lá dentro
+  const g = mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
+  g.boundingBox!.clampPoint(C.setFromMatrixPosition(c.matrixWorld).applyMatrix4(BACK.copy(mesh.matrixWorld).invert()), SCALE);
+  const far = C.distanceTo(SCALE) * mesh.matrixWorld.getMaxScaleOnAxis(), d = Math.max(c.near, (mesh as THREE.SkinnedMesh).isSkinnedMesh ? far - 0.15 : far);
   return (2 * d) / (c.projectionMatrix.elements[5] * height);
 }
 function wire(mesh: THREE.Mesh): void {

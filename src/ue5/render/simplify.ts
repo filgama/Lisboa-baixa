@@ -5,7 +5,7 @@ import { MeshoptSimplifier as Simplifier } from 'three/examples/jsm/libs/meshopt
 export interface Range { start: number; count: number; /** desvio máximo, em metros */ err: number }
 export interface Raw { name: string; array: Float32Array | Uint32Array | Uint16Array | Int16Array | Uint8Array | Int8Array; size: number; normalized: boolean }
 /** `attrs` completos quando não há índice (é preciso compactar); com índice bastam posição e normal */
-export interface Job { attrs: Raw[]; index: Uint32Array | null }
+export interface Job { attrs: Raw[]; index: Uint32Array | null; /** as bordas não mexem: a malha encosta a outra */ lock?: boolean }
 export interface Result { attrs: Raw[] | null; index: Uint32Array | Uint16Array; ranges: Range[] }
 
 const S = Simplifier as { supported: boolean; ready: Promise<void>; simplifyWithAttributes(i: Uint32Array, p: Float32Array, ps: number, a: Float32Array, as: number, w: number[], lock: null, n: number, e: number, f: string[]): [Uint32Array, number] };
@@ -48,7 +48,7 @@ export function simplify(job: Job): Result | null {
   const all: Uint32Array[] = [full], ranges: Range[] = [{ start: 0, count: full.length, err: 0 }];
   let from = full, at = full.length, sum = 0;
   for (const e of STEPS) {
-    const [idx] = S.simplifyWithAttributes(from, pos, 3, nor, 3, [0.35, 0.35, 0.35], null, 0, e, ['ErrorAbsolute']);
+    const [idx] = S.simplifyWithAttributes(from, pos, 3, nor, 3, [0.35, 0.35, 0.35], null, 0, e, job.lock ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute']);
     sum += e;
     if (idx.length > from.length * 0.8) continue;
     if (idx.length < 90) break;

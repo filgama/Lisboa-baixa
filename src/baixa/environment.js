@@ -71,11 +71,17 @@ function noiseTex(seed, base, amp) {
 // pesadas de pintar e iguais em todos os cenários da cidade
 const kept = {};
 export function buildGround(data, H, scene, wet = null) {
-  const [mA, mB] = kept.masks ??= masks(data), step = 5, nx = 236, nz = 260, P = [], I = [], N = [];
+  const [mA, mB] = kept.masks ??= masks(data), step = 5, nx = 236, nz = 260, P = [], N = [];
   const gx0 = data.grid.x, gz0 = data.grid.z;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = gx0 + i * step, z = gz0 + j * step; P.push(x, H(x, z), z); const a = H(x + 3, z) - H(x - 3, z), b = H(x, z + 3) - H(x, z - 3), l = Math.hypot(a, 6, b); N.push(-a / l, 6 / l, -b / l); }
-  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const o = j * nx + i; I.push(o, o + nx, o + 1, o + 1, o + nx, o + nx + 1); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
+  // em talhões: só se desenham os que estão à vista, cada um com o pormenor da sua distância
+  const tiles = [], TX = 47, TZ = 52;
+  for (let tz = 0; tz < nz - 1; tz += TZ) for (let tx = 0; tx < nx - 1; tx += TX) {
+    const x1 = Math.min(tx + TX, nx - 1), z1 = Math.min(tz + TZ, nz - 1), w = x1 - tx + 1, p = [], n = [], I = [];
+    for (let j = tz; j <= z1; j++) for (let i = tx; i <= x1; i++) { const o = (j * nx + i) * 3; p.push(P[o], P[o + 1], P[o + 2]); n.push(N[o], N[o + 1], N[o + 2]); }
+    for (let j = 0; j < z1 - tz; j++) for (let i = 0; i < w - 1; i++) { const o = j * w + i; I.push(o, o + w, o + 1, o + 1, o + w, o + w + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(I); g.userData.borda = true; tiles.push(g);
+  }
   const mat = new THREE.MeshStandardMaterial({ roughness: .9 });
   const U = { mA: { value: mA }, mB: { value: mB }, cob: { value: kept.cob ??= cobbles() }, noi: { value: kept.noise ??= noiseTex(5, 128, 150) }, uPud: wet?.puddles ?? { value: 0 }, uT: wet?.time ?? { value: 0 }, uRip: wet?.ripples ?? { value: 0 }, uCube: { value: wet?.cube ?? null }, uFlip: { value: -1 } };
   mat.addEventListener('dispose', () => { mA.dispose(); mB.dispose(); });
@@ -131,7 +137,7 @@ export function buildGround(data, H, scene, wet = null) {
       #include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=wetR;');
   };
-  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; scene.add(m); m.userData.wet = U; m.userData.rank = 6;
+  for (const g of tiles) { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); m.userData.wet = U; m.userData.rank = 6; }
 
   // muro do cais e carris
   const q = new Batch(), wall = new THREE.Color('#a89f8c'), steel = new THREE.Color('#8b9094'), L = data.land;
