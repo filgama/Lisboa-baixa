@@ -29,6 +29,9 @@ const pass = (fragmentShader: string, uniforms: Record<string, unknown>, extra: 
   uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])), ...extra,
 });
 
+/** cor em 11-11-10 bits onde a placa a sabe escrever; há telemóveis que só escrevem meia precisão */
+export const small = (r: THREE.WebGLRenderer): THREE.RenderTargetOptions => r.extensions.has('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType };
+
 export class PostFx {
   level: PostLevel;
   /** fração da resolução do ecrã a que a cena se desenha; o passo final amplia com nitidez */
@@ -59,7 +62,7 @@ export class PostFx {
     this.target.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.half = [hdr(), hdr()];
     // o brilho não precisa de alfa: 11-11-10 bits, metade da largura de banda
-    for (let i = 0; i < MIPS; i++) this.mips.push(hdr({ type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat }));
+    for (let i = 0; i < MIPS; i++) this.mips.push(hdr(small(renderer)));
     this.quad.frustumCulled = false;
     this.stage.add(this.quad);
 

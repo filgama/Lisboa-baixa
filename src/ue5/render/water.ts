@@ -1,10 +1,13 @@
 /** Água com reflexo plano: a cena é desenhada outra vez, espelhada, e o efeito de Fresnel decide quanto se vê. */
 import * as THREE from 'three';
+import { small } from './post';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clock } from './shade';
 
 /** de quantos em quantos fotogramas se volta a desenhar o reflexo; sobe quando a máquina não acompanha */
 export const mirrorEvery = { value: 1 };
+/** acompanha a resolução dinâmica da cena */
+export const mirrorScale = { value: 1 };
 
 export interface MirrorOptions { colour?: string; size?: number; normal: THREE.Texture | null; rain?: boolean; clear?: number }
 
@@ -43,20 +46,20 @@ export function mirrorWater(g: THREE.BufferGeometry, o: MirrorOptions): Reflecto
         #include <fog_fragment>
       }`,
   } });
-  const tex = r.getRenderTarget().texture; tex.type = THREE.UnsignedInt101111Type; tex.format = THREE.RGBFormat;
   const m = r.material as THREE.ShaderMaterial;
   m.transparent = true;
   m.fog = true;
   m.uniforms.tN.value = o.normal;
   m.uniforms.uT = clock;
   // o reflexo é captado antes do fotograma, não a meio: assim os materiais não mudam de programa duas vezes
-  const redraw = r.onBeforeRender, sphere = new THREE.Sphere(); let n = 0;
+  const redraw = r.onBeforeRender, sphere = new THREE.Sphere(); let n = 0, typed = false;
   r.onBeforeRender = () => {};
   g.computeBoundingSphere();
   mirrors.set(r, (renderer, scene, camera, view) => {
     if (!r.visible || !view.intersectsSphere(sphere.copy(g.boundingSphere!).applyMatrix4(r.matrixWorld)) || n++ % mirrorEvery.value !== 0) return;
     // metade do ecrã chega: as ondas e a chuva desfazem o resto
-    const s = renderer.getDrawingBufferSize(SIZE), k = Math.min(0.5, size / s.x), w = Math.max(64, Math.round(s.x * k)), h = Math.max(64, Math.round(s.y * k)), t = r.getRenderTarget();
+    const s = renderer.getDrawingBufferSize(SIZE), k = Math.min(0.5, size / s.x) * mirrorScale.value, w = Math.max(64, Math.round(s.x * k)), h = Math.max(64, Math.round(s.y * k)), t = r.getRenderTarget();
+    if (!typed) { Object.assign(t.texture, small(renderer)); typed = true; }
     if (t.width !== w || t.height !== h) t.setSize(w, h);
     r.getReflectionCamera(camera).userData.espelho = true;
     redraw.call(r, renderer, scene, camera, g, m, null as never);

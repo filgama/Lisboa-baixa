@@ -14,12 +14,18 @@ const WINDOW = 0.8;
 export class Governor {
   at = 0;
   private t = 0; private n = 0; private sum = 0; private calm = 0; private patience = 4; private sinceUp = 1e9;
-  private before = 0; private vain = 0; private from = 0; private rest = 0; private skip = 0;
+  private before = 0; private vain = 0; private from = 0; private rest = 0; private skip = 0; private bad = 0;
   /** `beat`: duração do fotograma que se quer, em ms */
   constructor(readonly steps: Rung[], readonly beat = 1000 / 60) {}
   get now(): Rung { return this.steps[this.at]; }
-  /** mudança de lugar: o que se mediu já não conta */
-  hold(): void { this.t = this.n = this.sum = this.calm = this.before = 0; this.skip = 0.5; }
+  /** o que se mediu já não conta */
+  hold(): void { this.t = this.n = this.sum = this.calm = this.before = this.bad = 0; this.skip = 0.5; }
+  /** lugar novo: esquece o que correu mal no anterior e devolve as sombras; true se mudou de degrau */
+  fresh(): boolean {
+    this.hold(); this.skip = 1.5; this.patience = 4; this.vain = this.rest = 0;
+    if (this.now.shadows) return false;
+    this.at = this.steps.length - 2; return true;
+  }
   /** `gpu` em ms (0 se não se sabe), `dt` em segundos; devolve true quando mudou de degrau */
   feed(gpu: number, dt: number): boolean {
     if (dt > 0.25) { this.hold(); return false; }
@@ -37,9 +43,10 @@ export class Governor {
       this.calm = 0;
       if (this.at >= this.steps.length - 1 || this.rest > 0) return false;
       if (this.sinceUp < 6) this.patience = Math.min(240, this.patience * 2);
-      // o degrau sem sombras obriga a recompilar: só em último caso
+      // o degrau sem sombras obriga a recompilar: só em último caso, com cinco segundos seguidos muito abaixo do que se quer
       const last = this.steps.length - 2;
-      if (this.at === last && load < 1.7) return false;
+      if (this.at === last && (load < 1.7 || ++this.bad < 6)) return false;
+      if (this.at !== last) this.bad = 0;
       if (!known) { if (!this.vain) this.from = this.at; this.before = ms; }
       this.at = this.at >= last ? last + 1 : Math.min(last, this.at + (load > 1.6 ? 2 : 1)); this.sinceUp = 1e9; this.skip = 0.3;
       return true;

@@ -21,3 +21,5 @@ test('volta a subir quando a cena alivia', () => { const g = new Governor(ladder
 test('se o atraso não é da placa devolve a qualidade', () => { const g = new Governor(ladder(true)); run(g, 40, 5, { timer: false, cpu: 30 }); assert.equal(g.at, 0); });
 test('ecrã a 30 Hz não estraga a imagem', () => { const g = new Governor(ladder(true)); run(g, 40, 5, { timer: false, hz: 30 }); assert.equal(g.at, 0); });
 test('as sombras só caem em último caso', () => { const g = new Governor(ladder(true)); run(g, 60, 45); assert.equal(g.now.shadows, true); run(g, 60, 90); assert.equal(g.now.shadows, false); });
+test('um lugar novo devolve as sombras', () => { const g = new Governor(ladder(true)); run(g, 90, 90); assert.equal(g.now.shadows, false); assert.equal(g.fresh(), true); assert.equal(g.now.shadows, true); assert.equal(g.fresh(), false); });
+test('um arranque aos soluços não tira as sombras', () => { const g = new Governor(ladder(true)); run(g, 4, 60, { timer: false }); assert.equal(g.now.shadows, true); });

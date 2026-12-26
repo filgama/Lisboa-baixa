@@ -44,8 +44,8 @@ import { WADE, clockHands, loadSave, wade, type Hero } from '../story/core';
 import { Place, isHeavy, type Host } from '../story/place';
 import { storyAudio } from '../story/audio';
 import { PostFx, type Air, type PostLevel } from './render/post';
-import { clock, softenShadows, skipDarkLights } from './render/shade';
-import { mirrorEvery, drawMirrors } from './render/water';
+import { clock, softenShadows, skipDarkLights, steadyPoints } from './render/shade';
+import { mirrorEvery, mirrorScale, drawMirrors } from './render/water';
 import { refineClear, refineLater, refineStep, spreadCull } from './render/lod';
 import { Governor, ladder } from './render/governor';
 import { cullFields, around } from '../baixa/field.js';
@@ -442,7 +442,7 @@ export class SurvivalHorrorSandbox {
    * malhas leves, mapas de sombra e o reflexo da rua. Quando a cena abre já não há nada por fazer.
    */
   private warmUp(): void {
-    this.governor?.hold();
+    if (this.governor?.fresh()) this.applyRung(false);
     if (this.isSoftwareGl || this.contextLost || !this.story) return;
     this.warming = { asked: false, ready: false, drawn: 0, since: performance.now() };
   }
@@ -453,7 +453,7 @@ export class SurvivalHorrorSandbox {
     const late = performance.now() - w.since > 12000;
     if (!w.asked) {
       // só agora, um fotograma depois de entrar: o protagonista e quem o espera já estão em cena
-      w.asked = true; this.stepSimulation(0.001); refineLater(this.playerRoot); if (this.stage) refineLater(this.stage.root); this.choose(); this.emitHudSnapshot(true);
+      w.asked = true; this.stepSimulation(0.001); steadyPoints(this.scene); refineLater(this.playerRoot); if (this.stage) refineLater(this.stage.root); this.choose(); this.emitHudSnapshot(true);
       if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
       void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined).then(() => { w.ready = true; });
       this.renderer.setRenderTarget(null);
@@ -1681,7 +1681,7 @@ export class SurvivalHorrorSandbox {
   private draw(): void {
     clock.value = this.elapsedTime;
     const a = this.air, full = !!this.post?.level;
-    mirrorEvery.value = this.post?.level === 2 ? 1 : full ? 2 : 3;
+    mirrorEvery.value = full ? 1 : 3; mirrorScale.value = full ? this.post!.scale * (this.post!.level === 2 ? 1 : 0.75) : 1;
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
@@ -1698,8 +1698,10 @@ export class SurvivalHorrorSandbox {
     const g = this.governor, p = this.post; if (!g || !p) return;
     if (document.hidden) { g.hold(); return; }
     const had = g.now.shadows;
-    if (!g.feed(p.timer.seen > 12 ? p.timer.ms : 0, dt)) return;
-    p.level = g.now.level; p.scale = g.now.scale; p.timer.reset();
+    if (g.feed(p.timer.seen > 12 ? p.timer.ms : 0, dt)) this.applyRung(had);
+  }
+  private applyRung(had: boolean): void {
+    const g = this.governor!, p = this.post!; p.level = g.now.level; p.scale = g.now.scale; p.timer.reset();
     if (had !== g.now.shadows) { this.renderer.shadowMap.enabled = g.now.shadows; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach((q) => { q.needsUpdate = true; }); }); }
   }
   private governor: Governor | null = null;

@@ -70,3 +70,13 @@ export function skipDarkLights(): void {
 	#endif
 	vec3 irradiance = dotNL * directLight.color;`);
 }
+
+const BUFFER = new THREE.Vector2();
+/** o Three mede os pontos pela altura do ecrã; no reflexo e na resolução dinâmica o alvo é mais baixo e saíam enormes */
+export function steadyPoints(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const p = o as THREE.Points, m = p.material as THREE.PointsMaterial; if (!p.isPoints || !m.isPointsMaterial || !m.sizeAttenuation || p.userData.firme) return;
+    p.userData.firme = true; const size = m.size, before = p.onBeforeRender;
+    p.onBeforeRender = function (r, s, c, g, q, k) { before.call(this, r, s, c, g, q, k); const t = r.getRenderTarget(); m.size = t ? (size * t.height) / r.getDrawingBufferSize(BUFFER).y : size; };
+  });
+}
