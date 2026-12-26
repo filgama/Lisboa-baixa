@@ -63,21 +63,25 @@ export function buildRain(scene, n = 5200, dry = null) {
     ix.set([0, 1, 2, 2, 1, 3].map(v => v + i * 4), i * 6);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
-  const U = { c: { value: new THREE.Vector3() }, t: { value: 0 }, o: { value: .3 }, lo: { value: new THREE.Vector3(...(dry ? dry[0] : [9e9, 9e9, 9e9])) }, hi: { value: new THREE.Vector3(...(dry ? dry[1] : [9e9, 9e9, 9e9])) } };
+  const U = { c: { value: new THREE.Vector3() }, t: { value: 0 }, o: { value: .3 }, px: { value: .0014 }, lo: { value: new THREE.Vector3(...(dry ? dry[0] : [9e9, 9e9, 9e9])) }, hi: { value: new THREE.Vector3(...(dry ? dry[1] : [9e9, 9e9, 9e9])) } };
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 e;uniform vec3 c,lo,hi;uniform float t;varying float a;varying vec2 q2;
+    vertexShader: `attribute vec3 e;uniform vec3 c,lo,hi;uniform float t,px;varying float a;varying vec2 q2;
       void main(){float L=e.z;vec3 S=L<.5?vec3(5.,5.,5.):L<1.5?vec3(24.,15.,24.):vec3(64.,26.,64.);
       float v=17.+position.x*5.,gust=sin(t*.37+position.z*3.)*.5+sin(t*.91)*.35;vec3 dir=normalize(vec3(1.7+gust,-v,.5*gust));
       vec3 q=position*S+dir*v*t;q.x+=sin(t*1.3+position.z*40.)*.04;
       vec3 w=mod(q-c+S*.5,S)-S*.5+c;float d=distance(w,c);
       float len=L<.5?.34:L<1.5?.42+.2*position.x:1.5,wd=L<.5?.0032:L<1.5?.0016+d*.00042:.007+d*.0004;
       a=L<.5?smoothstep(2.4,1.4,d)*smoothstep(.45,.9,d)*.34:L<1.5?smoothstep(12.,5.,d)*smoothstep(1.2,2.6,d):smoothstep(31.,20.,d)*smoothstep(9.,15.,d)*.5;
+      // mais fino do que um píxel, o risco saía tracejado: alarga-se e fica mais transparente na mesma conta
+      float mn=.8*px*d;if(wd<mn){a*=max(wd/mn,.35);wd=mn;}
       if(all(greaterThan(w,lo))&&all(lessThan(w,hi)))a=0.;
       vec3 side=normalize(cross(dir,w-c));w+=-dir*len*e.x+side*wd*e.y;q2=e.xy;
       gl_Position=a<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: 'uniform float o;varying float a;varying vec2 q2;void main(){float f=max(0.,1.-q2.y*q2.y)*smoothstep(0.,.25,q2.x)*smoothstep(1.,.35,q2.x);gl_FragColor=vec4(.44,.55,.64,a*o*f*1.25);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
   })); m.frustumCulled = false; scene.add(m);
+  const box = new THREE.Vector2();
+  m.onBeforeRender = (r, _, cam) => { const t = r.getRenderTarget(), h = t ? t.height : r.getDrawingBufferSize(box).y; U.px.value = 2 / (Math.abs(cam.projectionMatrix.elements[5]) * h); };
   return (time, cam) => { U.t.value = time; U.c.value.copy(cam); };
 }
 

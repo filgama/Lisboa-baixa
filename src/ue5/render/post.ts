@@ -4,11 +4,13 @@
  */
 import * as THREE from 'three';
 
-/** 0: direto para o ecrã; 1: brilho e ACES; 2: tudo */
+/** 0: direto para o ecrã; 1: tudo, com o ar e a oclusão a um terço da resolução e metade dos passos; 2: tudo a sério */
 export type PostLevel = 0 | 1 | 2;
 export interface Air { density: number; colour: THREE.Color; floor: number; time: number; lamp: THREE.SpotLight | null }
 
 const LIGHTS = 4, MIPS = 5;
+/** passos do nevoeiro e amostras da oclusão */
+const FINE = new THREE.Vector2(16, 12), LIGHT = new THREE.Vector2(9, 7);
 const VERT = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const IGN = 'float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
 
@@ -66,7 +68,7 @@ export class PostFx {
       uniform sampler2D tDepth;uniform sampler3D tNoise;uniform sampler2DShadow tShadow;
       uniform mat4 uInvP,uCam,uShadow;uniform vec2 uTexel;uniform float uProj,uDens,uFloor,uTime,uHasShadow;uniform vec3 uFog;
       uniform vec3 uLampP,uLampD,uLampC;uniform vec4 uLampK;
-      uniform vec3 uPtP[${LIGHTS}],uPtC[${LIGHTS}];uniform float uPtR[${LIGHTS}];uniform int uLit;
+      uniform vec3 uPtP[${LIGHTS}],uPtC[${LIGHTS}];uniform float uPtR[${LIGHTS}];uniform int uLit;uniform ivec2 uSteps;
       varying vec2 vUv;${IGN}
       vec3 at(vec2 uv){float z=textureLod(tDepth,uv,0.).r;vec4 p=uInvP*vec4(vec3(uv,z)*2.-1.,1.);return p.xyz/p.w;}
       vec3 nearer(vec3 a,vec3 b){return abs(a.z)<abs(b.z)?a:b;}
@@ -74,13 +76,13 @@ export class PostFx {
         vec3 l=p-at(vUv-vec2(uTexel.x,0.)),r=at(vUv+vec2(uTexel.x,0.))-p,d=p-at(vUv-vec2(0.,uTexel.y)),u=at(vUv+vec2(0.,uTexel.y))-p;
         vec3 n=normalize(cross(nearer(l,r),nearer(d,u)));
         float R=.7,s=clamp(R*uProj/-p.z,uTexel.y*3.,.16),sum=0.;
-        for(int i=0;i<12;i++){
-          float k=(float(i)+.5)/12.,a=float(i)*2.399963+rnd*6.28318;
+        float N=float(uSteps.y);for(int i=0;i<uSteps.y;i++){
+          float k=(float(i)+.5)/N,a=float(i)*2.399963+rnd*6.28318;
           vec2 o=vec2(cos(a)*uTexel.x/uTexel.y,sin(a))*s*k;
           vec3 w=at(vUv+o)-p;float d2=dot(w,w);
           sum+=max(0.,dot(w,n)-.012-.004*-p.z)/(d2+.012)*smoothstep(R*R,0.,d2)*sqrt(d2);
         }
-        return mix(pow(clamp(1.-sum*.21,0.,1.),1.5),1.,smoothstep(28.,46.,-p.z));
+        return mix(pow(clamp(1.-sum*2.52/N,0.,1.),1.5),1.,smoothstep(28.,46.,-p.z));
       }
       float haze(vec3 p){vec3 w=vec3(uTime*.11,-uTime*.02,uTime*.06);
         float n=texture(tNoise,(p*.55+w)/8.).r*.62+texture(tNoise,(p*1.7-w*1.6)/8.).r*.38;
@@ -88,8 +90,8 @@ export class PostFx {
       void main(){
         vec3 p=at(vUv);float rnd=ign(gl_FragCoord.xy),far=min(length(p),26.);
         vec3 dir=normalize(mat3(uCam)*p),eye=uCam[3].xyz,S=vec3(0.);float T=1.,prev=0.;
-        for(int i=0;i<16;i++){
-          float k=(float(i)+rnd)/16.,t=far*k*k,ds=t-prev;prev=t;vec3 q=eye+dir*t;
+        for(int i=0;i<uSteps.x;i++){
+          float k=(float(i)+rnd)/float(uSteps.x),t=far*k*k,ds=t-prev;prev=t;vec3 q=eye+dir*t;
           float h=haze(q)*uDens,m=(uDens*.35+h)*ds;
           vec3 L=vec3(0.);
           vec3 o=q-uLampP;float d=length(o),c=dot(o/max(d,.01),uLampD);
@@ -107,7 +109,7 @@ export class PostFx {
       }`, {
       tDepth: null, tNoise: this.noise, tShadow: null, uInvP: null, uCam: null, uShadow: new THREE.Matrix4(), uTexel: new THREE.Vector2(), uProj: 1, uDens: 0, uFloor: 0, uTime: 0, uHasShadow: 0,
       uFog: new THREE.Color(), uLampP: new THREE.Vector3(), uLampD: new THREE.Vector3(0, 0, -1), uLampC: new THREE.Color(), uLampK: new THREE.Vector4(2, 3, 1, 1),
-      uPtP: Array.from({ length: LIGHTS }, () => new THREE.Vector3()), uPtC: Array.from({ length: LIGHTS }, () => new THREE.Color(0)), uPtR: new Array(LIGHTS).fill(1), uLit: 0,
+      uPtP: Array.from({ length: LIGHTS }, () => new THREE.Vector3()), uPtC: Array.from({ length: LIGHTS }, () => new THREE.Color(0)), uPtR: new Array(LIGHTS).fill(1), uLit: 0, uSteps: FINE,
     });
 
     // desfoca sem passar por cima das arestas
@@ -151,10 +153,10 @@ export class PostFx {
 
   private fit(): void {
     const s = this.renderer.getDrawingBufferSize(this.size), w = Math.max(2, Math.round(s.x * this.scale)), h = Math.max(2, Math.round(s.y * this.scale));
+    // o ar é difuso: acima de 960 de largura só custava mais
+    const k = this.level === 2 ? Math.min(0.5, 960 / w) : Math.min(1 / 3, 560 / w); for (const t of this.half) t.setSize(Math.ceil(w * k), Math.ceil(h * k));
     if (this.target.width === w && this.target.height === h) return;
     this.target.setSize(w, h);
-    // o ar é difuso: acima de 960 de largura só custava mais
-    const k = Math.min(0.5, 960 / w); for (const t of this.half) t.setSize(Math.ceil(w * k), Math.ceil(h * k));
     this.mips.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
   }
   private run(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
@@ -171,9 +173,10 @@ export class PostFx {
     r.render(scene, camera);
 
     const depth = this.target.depthTexture, auto = r.autoClear;
-    if (this.level === 2) {
+    {
       const u = this.air.uniforms, w = this.half[0].width, h = this.half[0].height;
       u.tDepth.value = depth; u.uInvP.value = camera.projectionMatrixInverse; u.uCam.value = camera.matrixWorld;
+      u.uSteps.value = this.level === 2 ? FINE : LIGHT;
       u.uTexel.value.set(1 / w, 1 / h); u.uProj.value = camera.projectionMatrix.elements[5] / 2;
       u.uDens.value = air.density; u.uFog.value.copy(air.colour); u.uFloor.value = air.floor; u.uTime.value = air.time;
       this.lantern(air.lamp);
@@ -200,7 +203,7 @@ export class PostFx {
     r.autoClear = auto;
 
     const f = this.final.uniforms;
-    f.uAir.value = this.level === 2 ? 1 : 0; f.uExpo.value = r.toneMappingExposure;
+    f.uAir.value = 1; f.uExpo.value = r.toneMappingExposure;
     f.uHalf.value.set(1 / this.half[0].width, 1 / this.half[0].height); f.uNF.value.set(camera.near, camera.far);
     f.uPx.value.set(1 / this.target.width, 1 / this.target.height); f.uSharp.value = this.scale < 0.99 ? 0.08 + 0.1 * (1 - this.scale) : 0;
     this.run(this.final, null);

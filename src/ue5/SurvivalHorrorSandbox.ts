@@ -1678,8 +1678,8 @@ export class SurvivalHorrorSandbox {
   private readonly air: Air = { density: 0, colour: new THREE.Color(), floor: 0, time: 0, lamp: null };
   private draw(): void {
     clock.value = this.elapsedTime;
-    const a = this.air, full = this.post?.level === 2;
-    mirrorEvery.value = full ? 1 : this.post?.level === 1 ? 2 : 3;
+    const a = this.air, full = !!this.post?.level;
+    mirrorEvery.value = this.post?.level === 2 ? 1 : full ? 2 : 3;
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
