@@ -162,13 +162,13 @@ export function glassMaterial(shop, atlas) {
   m.userData.gasto = true;                                    // a sujidade do vidro é feita aqui
   m.onBeforeCompile = s => {
     s.uniforms.atlas = { value: atlas };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;varying vec3 vO;varying vec2 vS;').replace('#include <project_vertex>', `#include <project_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;varying vec3 vO;flat varying vec2 vS;').replace('#include <project_vertex>', `#include <project_vertex>
       vL=position;mat4 iw=modelMatrix;
       #ifdef USE_INSTANCING
       iw=modelMatrix*instanceMatrix;
       #endif
       vO=(inverse(iw)*vec4(cameraPosition,1.)).xyz;vec2 k=floor(iw[3].xz*7.)+floor(iw[3].y*3.);vS=vec2(fract(sin(dot(k,vec2(12.9898,78.233)))*43758.5453),fract(sin(dot(k,vec2(39.346,11.135)))*24634.6345));`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL;varying vec3 vO;varying vec2 vS;uniform sampler2D atlas;float gHole=0.,gDirt=0.;vec3 gLit=vec3(0.);${HASH}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL;varying vec3 vO;flat varying vec2 vS;uniform sampler2D atlas;float gHole=0.,gDirt=0.;vec3 gLit=vec3(0.);${HASH}`)
       .replace('#include <color_fragment>', `{vec3 p=vL,d=normalize(vL-vO);vec2 S=vS;d.z=min(d.z,-.02);
       const float DP=${shop ? '1.7' : '3.4'};float bx=${shop ? '1.36' : '1.46'};
       vec3 t3=vec3((d.x>0.?bx-p.x:-bx-p.x)/(abs(d.x)<1e-4?1e-4:d.x),(d.y>0.?${shop ? '2.9' : '3.25'}-p.y:-p.y)/(abs(d.y)<1e-4?1e-4:d.y),(-DP-p.z)/d.z);
