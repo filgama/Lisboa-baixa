@@ -1,5 +1,6 @@
 /** Recorte da Baixa verdadeira para os lugares ao ar livre, rodado para o eixo da malha ficar em z. */
 import * as THREE from 'three';
+import { rng } from '../baixa/util.js';
 import { drawn } from './textures';
 import type { Seg } from '../game/cityNav';
 import { buildCity } from '../baixa/facades.js';
@@ -12,7 +13,7 @@ import type { Place } from './place';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const GRID = Math.atan2(0.295, 0.955);
 const C = Math.cos(GRID), S = Math.sin(GRID);
-export interface City { floor(x: number, z: number): number; segs: Seg[]; group: THREE.Group; local(x: number, z: number): [number, number] }
+export interface City { floor(x: number, z: number): number; segs: Seg[]; group: THREE.Group; mats: THREE.Material[]; local(x: number, z: number): [number, number] }
 
 /** `cx, cz` passa a ser a origem; -z aponta para o Rossio e +z para o rio */
 export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: THREE.Object3D; ground?: boolean; landmarks?: boolean; follow?: boolean; reach?: number; puddles?: number; skyline?: boolean } = {}): City {
@@ -27,12 +28,12 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
   group.position.set(-cx, 0, -cz);
   pivot.add(group);
   (o.parent ?? p.world).add(pivot);
-  let walls: Seg[] = [];
+  let walls: Seg[] = [], mats: THREE.Material[] = [];
   if (typeof document === 'undefined') {
     for (const b of buildings) for (let i = 0, q = b.p; i < q.length; i += 2) walls.push([q[i], q[i + 1], q[(i + 2) % q.length], q[(i + 3) % q.length]]);
   } else {
     const c = buildCity(cut, group as any);
-    walls = c.colliders as Seg[];
+    walls = c.colliders as Seg[]; mats = c.mats as THREE.Material[];
     if (o.landmarks) buildLandmarks(cut, H, group as any, walls, statue);
     group.children.slice().forEach((m) => weather(m as any));
     if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: o.puddles ?? 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
@@ -42,7 +43,39 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
     p.tick((_, t, v) => { rainTime.value = t; if (t - last < 0.3 && last) return; last = t; const w = o.follow === false ? [cx, cz] : world(v.player.x, v.player.z); c.update(w[0], w[1], o.reach ?? (p.ctx.soft ? 26 : 55)); });
   }
   const segs = walls.map((s) => [...local(s[0], s[1]), ...local(s[2], s[3])] as Seg).filter((s) => Math.min(Math.hypot(s[0], s[1]), Math.hypot(s[2], s[3])) < r + 60);
-  return { floor: (x, z) => H(...world(x, z)), segs, group, local };
+  if (o.ground !== false) segs.push(...kerbs(p, data, H, group, local, r));
+  return { floor: (x, z) => H(...world(x, z)), segs, group, mats, local };
+}
+/** a beira do passeio: lancil de lioz em pedras soltas umas das outras e pilaretes de ferro. Devolve os obstáculos */
+function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: THREE.Group, local: (x: number, z: number) => [number, number], r: number): Seg[] {
+  const out: Seg[] = [], stones: THREE.Matrix4[] = [], posts: THREE.Matrix4[] = [], o = new THREE.Object3D(), R = rng(41), lines: Array<[number, number, number, number, number]> = [];
+  for (const q of data.roads) if (q.w > 2.4) for (let i = 0; i < q.p.length - 2; i += 2) lines.push([q.p[i], q.p[i + 1], q.p[i + 2], q.p[i + 3], q.w / 2]);
+  const inRoad = (x: number, z: number, but: number) => lines.some(([a, b, c, d, w], n) => { if (n === but) return false; const dx = c - a, dz = d - b, k = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * k, z - b - dz * k) < w - 0.05; });
+  const inWall = (x: number, z: number) => { let c = false; for (const b of data.buildings) { const q = b.p; if (Math.abs(q[0] - x) > 120 || Math.abs(q[1] - z) > 120) continue; let k = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) k = !k; if (k) { c = true; break; } } return c; };
+  lines.forEach(([ax, az, bx, bz, w], n) => {
+    const l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l;
+    for (const s of [-1, 1]) for (let t = 0.5, k = 0; t < l; t += 1.02, k++) {
+      const x = ax + dx * t - dz * s * w, z = az + dz * t + dx * s * w, [lx, lz] = local(x, z);
+      if (Math.hypot(lx, lz) > Math.min(r, 130) || inRoad(x, z, n) || inWall(x, z)) continue;
+      const y = H(x, z), slope = Math.atan2(H(x + dx, z + dz) - H(x - dx, z - dz), 2);
+      o.position.set(x, y + (R() - 0.5) * 0.012, z); o.rotation.set(0, -Math.atan2(dz, dx), slope + (R() - 0.5) * 0.01, 'YXZ'); o.scale.set(1, 1, 0.94 + R() * 0.12); o.updateMatrix(); stones.push(o.matrix.clone());
+      if (k % 4 === 2 && R() > 0.12) {
+        const px = x - dz * s * 0.34, pz = z + dx * s * 0.34; if (inWall(px, pz)) continue;
+        const tilt = R() < 0.14 ? (R() - 0.5) * 0.9 : 0; o.position.set(px, y, pz); o.rotation.set(tilt, R() * 3, tilt * 0.4); o.scale.setScalar(1); o.updateMatrix(); posts.push(o.matrix.clone());
+        const [u, v] = local(px, pz); for (let i = 0; i < 4; i++) { const a = i * 1.571, b = a + 1.571; out.push([u + Math.cos(a) * 0.1, v + Math.sin(a) * 0.1, u + Math.cos(b) * 0.1, v + Math.sin(b) * 0.1]); }
+      }
+    }
+  });
+  if (typeof document === 'undefined' || !stones.length) return out;
+  const slab = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.13, -0.1], [0.13, -0.1], [0.13, 0.04], [0.105, 0.065], [-0.105, 0.065], [-0.13, 0.04]].map((q) => new THREE.Vector2(q[0], q[1]))), { depth: 0.996, bevelEnabled: false }).translate(0, 0, -0.498).rotateY(Math.PI / 2);
+  const post = new THREE.LatheGeometry([[0.085, 0], [0.09, 0.05], [0.075, 0.09], [0.06, 0.13], [0.052, 0.2], [0.046, 0.62], [0.056, 0.64], [0.06, 0.67], [0.05, 0.7], [0.042, 0.73], [0.06, 0.78], [0.066, 0.83], [0.055, 0.88], [0.025, 0.915], [0, 0.92]].map((q) => new THREE.Vector2(q[0], q[1])), 10);
+  // por quarteirões, para que só se desenhe o que se vê
+  for (const [geo, mat, list, cast] of [[slab, new THREE.MeshStandardMaterial({ color: '#b9b09c', roughness: 0.62 }), stones, false], [post, new THREE.MeshStandardMaterial({ color: '#1f2826', roughness: 0.5, metalness: 0.5 }), posts, true]] as const) {
+    const cells = new Map<string, THREE.Matrix4[]>(); for (const m of list) { const k = `${Math.floor(m.elements[12] / 45)},${Math.floor(m.elements[14] / 45)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(m); }
+    for (const q of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, q.length); q.forEach((v, i) => m.setMatrixAt(i, v)); m.receiveShadow = true; m.castShadow = cast; m.computeBoundingSphere(); group.add(m); }
+  }
+  weather({ traverse: (f: (o: unknown) => void) => group.children.slice(-1).forEach(f) } as any);
+  return out;
 }
 /** o resto da cidade, para lá do que se constrói a sério: as casas verdadeiras do mapa, só paredes e telhado, com umas luzes esparsas */
 function skyline(list: any[], parent: THREE.Object3D): void {
@@ -158,8 +191,10 @@ function splashes(p: Place, drops: THREE.Object3D, n = 90): void {
 export function carve(town: City, boxes: Array<{ min: [number, number, number]; max: [number, number, number] }>): void {
   if (typeof document === 'undefined' || !boxes.length) return;
   const lo = boxes.map((b) => new THREE.Vector3(...b.min)), hi = boxes.map((b) => new THREE.Vector3(...b.max)), done = new Set<THREE.Material>(), n = boxes.length;
-  town.group.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+  // os módulos dos vãos só nascem quando o jogador se aproxima: os materiais deles entram à parte
+  const all = [...town.mats]; town.group.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !Array.isArray(m)) all.push(m); });
+  all.forEach((q) => {
+    const m = q as THREE.MeshStandardMaterial;
     if (!m?.isMeshStandardMaterial || done.has(m)) return;
     done.add(m);
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();

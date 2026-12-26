@@ -16,7 +16,7 @@ float caustic(vec2 p,float t){
 export const BUMP_GLSL = `
 vec3 relief(vec3 n,vec3 vp,float h){
   vec3 sx=dFdx(-vp),sy=dFdy(-vp),r1=cross(sy,n),r2=cross(n,sx);float d=dot(sx,r1);
-  return normalize(abs(d)*n-sign(d)*(dFdx(h)*r1+dFdy(h)*r2));
+  vec3 o=abs(d)*n-sign(d)*(dFdx(h)*r1+dFdy(h)*r2);float l=dot(o,o);return l>1e-20&&l<1e20?o/sqrt(l):n;
 }`;
 
 /**

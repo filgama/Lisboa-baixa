@@ -1055,7 +1055,7 @@ export class SurvivalHorrorSandbox {
 
     // encurta o braço quando há parede atrás
     const tx = this.playerPos.x - this._forward.x * armLen + this._right.x * shoulderOffset, tz = this.playerPos.z - this._forward.z * armLen + this._right.z * shoulderOffset;
-    const room = this.level.cameraRoom(this.playerPos.x, this.playerPos.z, tx, tz), finalLen = Math.max(0.62, armLen * room), lift = Math.max(0, 1 - finalLen) * 0.55 * (this.aiming ? 0.3 : 1), side = shoulderOffset * Math.min(1, room * 1.3);
+    const room = this.level.cameraRoom(this.playerPos.x, this.playerPos.z, tx, tz), finalLen = Math.max(0.12, armLen * room), near = Math.min(1, Math.max(0, (0.62 - finalLen) / 0.25)), lift = Math.max(0, 1 - finalLen) * 0.55 * (this.aiming ? 0.3 : 1) * (1 - near), side = shoulderOffset * Math.min(1, room * 1.3);
 
     out.set(
       this.playerPos.x - this._forward.x * finalLen + this._right.x * side,
@@ -1429,6 +1429,8 @@ export class SurvivalHorrorSandbox {
       const posAlpha = 1 - Math.exp(-Math.max(10, this.params.cameraLagSpeed) * dt);
       this.smoothedCamPos.lerp(this._camDesiredPos, posAlpha);
       this.camera.position.copy(this.smoothedCamPos);
+      // encurralado contra uma parede vê-se pelos olhos dele: o corpo taparia tudo
+      this.rig.root.visible = Math.hypot(this.smoothedCamPos.x - this.playerPos.x, this.smoothedCamPos.z - this.playerPos.z) > (this.rig.root.visible ? 0.42 : 0.5) || !!this.stage?.cine || this.phase === 'gameover';
       this.updateCameraLookAt();
 
       this.playerRoot.updateMatrixWorld(true);

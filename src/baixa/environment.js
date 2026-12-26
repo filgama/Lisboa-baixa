@@ -112,7 +112,7 @@ export function buildGround(data, H, scene, wet = null) {
       vec2 wq=vW.xz+(texture2D(noi,vW.xz/19.+uT*.004).rg-.5)*6.;w+=vec2(sin(wq.x*3.1+wq.y*1.7+uT*1.3),cos(wq.y*2.7-wq.x*1.9+uT*1.1))*.011*smoothstep(38.,4.,length(vViewPosition));
       normal=normalize(mix(normal,normalize((viewMatrix*vec4(w.x,1.,w.y,0.)).xyz),gPud));}`)
       .replace('#include <opaque_fragment>', `if(uPud>.001){vec3 nw=inverseTransformDirection(normal,viewMatrix),vd=inverseTransformDirection(normalize(-vViewPosition),viewMatrix),rr=reflect(vd,normalize(mix(vec3(0.,1.,0.),nw,.75)));rr.y=abs(rr.y);
-        float fr=.05+.95*pow(1.-max(dot(-vd,nw),0.),4.);vec3 mir=textureCube(uCube,vec3(uFlip*rr.x,rr.yz)).rgb;outgoingLight=mix(outgoingLight,mir,clamp(fr*(gPud*.92+(1.-gPud)*.26),0.,.95));}
+        float fr=.05+.95*pow(1.-max(dot(-vd,nw),0.),4.);vec3 mir=textureCube(uCube,vec3(uFlip*rr.x,rr.yz)).rgb;if(any(isnan(mir))||any(isinf(mir)))mir=vec3(.03,.04,.045);outgoingLight=mix(outgoingLight,mir,clamp(fr*(gPud*.92+(1.-gPud)*.26),0.,.95));}
       #include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=wetR;');
   };

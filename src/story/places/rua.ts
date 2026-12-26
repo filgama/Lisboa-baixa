@@ -44,7 +44,7 @@ export class Rua extends Place {
     const y = (x: number, z: number) => this.floor(x, z), R = seeded(6);
     this.seg(-12, START + 3, 12, START + 3);
     // restos da rua: cabos caídos, sacos, caixotes, calçada levantada
-    for (const [x, z] of [[-2, 84], [2.2, 40], [-1.6, -14], [2, -64]]) { bags(this, x, y(x, z), z, 3, 3, 0.1); }
+    for (const [x, z] of [[-3.3, 84], [3.5, 40], [-3.5, -14], [-3.4, -64]]) { bags(this, x, y(x, z), z, 3, 3, 0.1); }
     for (const [x, z] of [[2.6, 66], [-2.8, 18], [1.4, -36], [-2.4, -88]]) crate(this, x, y(x, z), z, 0.9, z);
     for (let i = 0; i < 5; i++) { const z = 96 - i * 44, a = (R() - 0.5) * 6; this.bar('ferro', [-5, y(-5, z) + 5.6, z], [a, y(a, z - 5) + 0.05, z - 5], 0.02, '#4a4f4c'); this.bar('ferro', [a, y(a, z - 5) + 0.05, z - 5], [a + 1.4, y(a, z - 9) + 0.05, z - 9], 0.02, '#4a4f4c'); }
     const stone = this.paint('#16181a', 0.6), pale = this.paint('#c6bfac', 0.7);

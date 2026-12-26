@@ -36,10 +36,10 @@ export function weather(root) {
         .replace('#include <roughnessmap_fragment>', `{float u=vGw.x+vGw.z*1.13,y=vGw.y;
         float big=gn(vec2(u*.16,y*.2))*.6+gn(vec2(u*.7,y*.6))*.4,run=gn(vec2(u*3.1,y*.16))*.65+gn(vec2(u*9.,y*.4))*.35,fine=gn(vec2(u*17.,y*17.));
         float d=smoothstep(.35,.85,big*.55+run*.5),lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-        vec3 c=mix(diffuseColor.rgb,vec3(lum),.28);c*=mix(1.,.38,d)*(.86+.24*fine);
-        float moss=smoothstep(.55,.8,big*.7+fine*.18+run*.2)*(.35+.65*smoothstep(.2,.9,vGu));c=mix(c,vec3(.075,.1,.045)*(.7+fine*.6),moss*.6);
+        vec3 c=mix(diffuseColor.rgb,vec3(lum),.08);c=mix(c,c*c*vec3(.95,.9,.8)*1.1,.35);c*=mix(1.08,.52,d)*(.88+.22*fine);
+        float moss=smoothstep(.55,.8,big*.7+fine*.18+run*.2)*(.35+.65*smoothstep(.2,.9,vGu));c=mix(c,vec3(.075,.1,.045)*(.7+fine*.6),moss*.42);
         float bare=smoothstep(.735,.75,gn(vec2(u*.42+7.,y*.5))*.72+gn(vec2(u*2.3,y*2.3))*.22+fine*.1);c=mix(c,vec3(.23,.17,.125)*(.6+.6*fine),bare*step(.12,lum)*.8);
-        diffuseColor.rgb=c*.84;
+        diffuseColor.rgb=c;
         // relevo e brilho saem da mesma sujidade: reboco caído fica fundo, escorrido fica húmido
         gH=(lum*.010+fine*.004+run*.003-bare*step(.12,lum)*.014)*smoothstep(42.,14.,length(vViewPosition));gR=fine*.14-d*.26+moss*.2+bare*.1;}
         #include <roughnessmap_fragment>

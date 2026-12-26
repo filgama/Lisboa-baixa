@@ -2,19 +2,21 @@
 // A volumetria vem dos dados; o desenho das fachadas é gerado a partir da tipologia, não de levantamento.
 import * as THREE from 'three';
 import { rng, hash, pick, canvas, texture, Batch, merge, boxAt } from './util.js';
+import { HOLES, ashlar, glassMaterial, openings } from './vaos.js';
+import { weather } from './decay.js';
 
-export const CHUNK = 90;
+export const CHUNK = 60;
 const ROWS = { plain: 0, door: 1, shop: 2, balcony: 3, sill: 4, attic: 5, tile: 6, noble: 7 };
-const PAINT = ['#ecd9a6', '#e8c77e', '#f1ead9', '#f4efe4', '#e9d3c0', '#e2b9a2', '#dfe2da', '#cbd6d3', '#d5dcc6', '#ead0a0', '#f0e2c6', '#d9cdb8'];
+const PAINT = ['#e6bd62', '#d99f45', '#efe6cf', '#e9d9b4', '#d9967c', '#c97a62', '#dcdccf', '#9fb7bd', '#a9b893', '#e3b878', '#ecd3a0', '#c9ab8c'];
 const STONE = new THREE.Color('#ddd5c3'), YELLOW = new THREE.Color('#f0bf52');
 
 // ---------- textura única: 4 vãos na horizontal, 8 tipos de piso na vertical ----------
 function wallTextures() {
-  const W = 2048, RH = 256, [c, g] = canvas(W, RH * 8), [m, k] = canvas(W, RH * 8), R = rng(7);
+  const W = 2048, RH = 512, [c, g] = canvas(W, RH * 8), [m, k] = canvas(W, RH * 8), R = rng(7);
   const sx = W / 4 / 3, sy = RH / 3.6;
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, RH * 8);
   k.fillStyle = '#f00'; k.fillRect(0, 0, W, RH * 8);           // R = recebe cor, G = luz à noite, B = vidro
-  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${R() < .5 ? '90,75,60' : '255,255,255'},${R() * .05})`; const s = 4 + R() * 70; g.fillRect(R() * W, R() * RH * 8, s, s * (.4 + R())); }
+  for (let i = 0; i < 14000; i++) { g.fillStyle = `rgba(${R() < .5 ? '90,75,60' : '255,255,255'},${R() * .05})`; const s = 4 + R() * 70; g.fillRect(R() * W, R() * RH * 8, s, s * (.4 + R())); }
   for (let row = 0; row < 8; row++) for (let bay = 0; bay < 4; bay++) {
     const X = bay * W / 4, Y = (row + 1) * RH;
     // retângulo em metros: x a partir do eixo do vão, y a partir do pavimento
@@ -34,6 +36,8 @@ function wallTextures() {
       }
     }
     const stone = (x, y, w, h) => { box(x, y, w, h, '#d8cfbc', '#000'); for (let i = 0; i < 12; i++) box(x + R() * w * .9, y + R() * h * .9, .1, .05, 'rgba(120,105,85,.18)'); };
+    // rés do chão todo em cantaria: fiadas com juntas desencontradas
+    const ashlar = () => { stone(-1.5, 0, 3, 3.6); for (let c = 0; c < 8; c++) { const y = c * .45; for (let j = 0; j < 3; j++) box(-1.5 + (j + (c % 2) * .5) * 1, y, 1, .45, `rgba(${R() < .5 ? '70,58,42' : '255,250,235'},${R() * .13})`); box(-1.5, y, 3, .014, '#7d7462'); box(-1.5, y + .014, 3, .012, '#efe8d8'); for (let j = 0; j < 4; j++) { const x = -1.5 + j + (c % 2) * .5; if (x < 1.49) { box(x, y, .014, .45, '#7d7462'); box(x + .014, y, .01, .45, '#efe8d8'); } } } };
     const glass = (x, y, w, h, panes = 2, rowsN = 3, frame = '#f3f1ea') => {
       box(x, y, w, h, frame, '#000');
       const cw = w / panes, ch = h / rowsN;
@@ -45,7 +49,7 @@ function wallTextures() {
       }
     };
     if (row === ROWS.door) {
-      stone(-1.5, 0, 3, .55); stone(-1.2, 0, 2.4, 3.2);
+      ashlar(); stone(-1.2, 0, 2.4, 3.2);
       const cols = ['#24483a', '#5a2a22', '#2b3b4d', '#3b332b'], X0 = X + 1.5 * sx;
       for (const [r, col, mk] of [[.93, cols[bay], '#000']]) for (const [q, f] of [[g, col], [k, mk]]) {
         q.fillStyle = f; q.beginPath(); q.moveTo(X0 - r * sx, Y); q.lineTo(X0 - r * sx, Y - 2.35 * sy);
@@ -55,7 +59,7 @@ function wallTextures() {
       box(-.01, 0, .02, 2.3, 'rgba(0,0,0,.5)'); glass(-.72, 2.36, 1.44, .36, 4, 1, cols[bay]);
     }
     if (row === ROWS.shop) {
-      stone(-1.5, 0, 3, 3.3);
+      ashlar(); stone(-1.44, 0, 2.88, 3.15);
       const fr = ['#1d1c1a', '#2c4035', '#4a2c20', '#2a2f38'][bay];
       box(-1.22, 0, 2.44, 2.95, fr, '#000');
       const gr = g.createLinearGradient(0, Y - 2.8 * sy, 0, Y); gr.addColorStop(0, '#8d7a58'); gr.addColorStop(.55, '#51483a'); gr.addColorStop(1, '#24211d');
@@ -85,19 +89,24 @@ function wallTextures() {
 
 export const night = { value: 0 };
 
-function wallMaterial() {
-  const [map, aux] = wallTextures();
+const glf = v => (Math.round(v * 1e4) / 1e4).toFixed(4);
+/** `cut`: perto do jogador a parede tem buracos verdadeiros, e os módulos de vaos.js enchem-nos */
+function wallMaterial([map, aux], cut) {
+  const hole = Object.entries(HOLES).map(([k, [w, a, b, sp]]) => sp
+    ? `if(r==${ROWS[k]}.){float k=clamp((y-${glf(sp)})/${glf(b - sp)},0.,1.),u=1.-sqrt(1.-k);if(y<${glf(b)}&&abs(x)<${glf(w)}*(1.-u*u))discard;}`
+    : `if(r==${ROWS[k]}.&&abs(x)<${glf(w)}&&y>${glf(a)}&&y<${glf(b)})discard;`).join('');
   const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .92 });
   mat.onBeforeCompile = s => {
     s.uniforms.aux = { value: aux }; s.uniforms.night = night;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D aux;uniform float night;varying vec3 vW;float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}')
-      .replace('#include <color_fragment>', 'vec4 ax=texture2D(aux,vMapUv);diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,ax.r);diffuseColor.rgb*=mix(.8,1.,smoothstep(0.,1.,h21(floor(vW.xz*.13))*.6+.4));')
+      .replace('#include <color_fragment>', (cut ? `{float r=floor((1.-vMapUv.y)*8.),y=3.6*(1.-fract((1.-vMapUv.y)*8.)-.024)/.952,x=fract(vMapUv.x*4.)*3.-1.5;${hole}}` : '') + 'vec4 ax=texture2D(aux,vMapUv);diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,ax.r);diffuseColor.rgb*=mix(.8,1.,smoothstep(0.,1.,h21(floor(vW.xz*.13))*.6+.4));')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,ax.b);')
       .replace('#include <emissivemap_fragment>', `float on=ax.b>.5?step(.62,h21(vec2(floor(vMapUv.x*4.)+floor(vW.x*.05)*7.,floor(vMapUv.y*8.)+floor(vW.z*.05)*3.))):1.;
         totalEmissiveRadiance+=ax.g*on*night*vec3(1.,.67,.32)*mix(.95,.55,ax.b)*(.5+diffuseColor.rgb*2.5);`);
   };
+  mat.customProgramCacheKey = () => 'parede' + (cut ? 1 : 0);
   return mat;
 }
 
@@ -111,37 +120,13 @@ function roofTexture() {
   return texture(c, { repeat: true });
 }
 
-function railTexture() {
-  const [c, g] = canvas(512, 256);
-  g.strokeStyle = g.fillStyle = '#1c211f'; g.lineWidth = 7;
-  for (let i = 0; i <= 14; i++) { const x = 6 + i * 500 / 14; g.fillRect(x - 3.5, 0, 7, 256); }
-  g.fillRect(0, 0, 512, 16); g.fillRect(0, 48, 512, 9); g.fillRect(0, 236, 512, 14);
-  g.lineWidth = 6; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(42 + i * 71.4, 146, 26, 0, 7); g.stroke(); }
-  return texture(c);
-}
+const awning = () => { const plane = (w, h) => new THREE.PlaneGeometry(w, h); return merge([plane(2.5, 1.35).rotateX(-1.02).translate(0, 2.88, .62), plane(2.5, .24).translate(0, 2.41, 1.18)]); };
+const dormer = () => merge([boxAt(0, .7, -1.1, 1.35, 1.5, 2.2), boxAt(0, 1.52, -1, 1.65, .12, 2.5)]);
+/** perfis de cantaria corridos ao longo da fachada: [altura, saliência], de baixo para cima */
+const CIMALHA = [[-.66, 0], [-.63, .05], [-.52, .06], [-.45, .11], [-.36, .22], [-.32, .235], [-.3, .37], [-.17, .4], [-.1, .49], [-.01, .52], [.02, .5], [.03, 0]];
+const CINTA = [[-.13, 0], [-.11, .045], [-.03, .055], [.03, .115], [.075, .125], [.09, 0]];
+const WOOD = ['#d9d4c4', '#cfc8b4', '#d9d4c4', '#24402f', '#1f3a34', '#4c211b', '#3d4d57', '#6b6f64'], DOORS = ['#24483a', '#5a2a22', '#2b3b4d', '#3b332b', '#1f3326', '#4a3a24'];
 
-// ---------- módulos 3D (vão normalizado: 3,0 × 3,6 m; +z = rua) ----------
-function modules() {
-  const frame = (w, y0, y1, t, d) => [boxAt(-w / 2 - t / 2, (y0 + y1) / 2, d / 2, t, y1 - y0, d), boxAt(w / 2 + t / 2, (y0 + y1) / 2, d / 2, t, y1 - y0, d), boxAt(0, y1 + t / 2, d / 2, w + 2 * t, t, d)];
-  const plane = (w, h) => new THREE.PlaneGeometry(w, h);
-  const arch = (w, spring, top, t, d) => {
-    const s = new THREE.Shape(), o = w / 2 + t, H = top + t;
-    s.moveTo(-o, 0); s.lineTo(-w / 2, 0); s.lineTo(-w / 2, spring); s.quadraticCurveTo(-w / 2, top, 0, top); s.quadraticCurveTo(w / 2, top, w / 2, spring); s.lineTo(w / 2, 0);
-    s.lineTo(o, 0); s.lineTo(o, spring); s.quadraticCurveTo(o, H, 0, H); s.quadraticCurveTo(-o, H, -o, spring); s.closePath();
-    return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 6 });
-  };
-  return {
-    balcony: merge([...frame(1.24, 0, 2.77, .17, .11), boxAt(0, 3.03, .13, 1.85, .12, .26), boxAt(0, -.07, .27, 1.98, .14, .54), boxAt(-.7, -.24, .16, .16, .22, .3), boxAt(.7, -.24, .16, .16, .22, .3)]),
-    sill: merge([...frame(1.24, .9, 2.78, .17, .11), boxAt(0, 3.03, .12, 1.8, .1, .22), boxAt(0, .83, .12, 1.72, .13, .24)]),
-    attic: merge([...frame(1.14, .88, 2.26, .16, .1), boxAt(0, .81, .11, 1.56, .12, .22)]),
-    door: merge([arch(1.86, 2.35, 2.95, .24, .16), boxAt(0, 3.08, .12, .3, .42, .24)]),
-    shop: merge([...frame(2.44, 0, 2.95, .2, .14), boxAt(-1.35, .28, .1, .34, .56, .22), boxAt(1.35, .28, .1, .34, .56, .22)]),
-    noble: merge([...frame(1.28, 0, 2.77, .2, .16), boxAt(0, 3.1, .2, 2, .16, .4), boxAt(0, -.07, .27, 2, .16, .54)]),
-    rail: merge([plane(1.9, .98).translate(0, .49, .5), plane(.5, .98).rotateY(-Math.PI / 2).translate(-.95, .49, .25), plane(.5, .98).rotateY(Math.PI / 2).translate(.95, .49, .25)]),
-    awning: merge([plane(2.5, 1.35).rotateX(-1.02).translate(0, 2.88, .62), plane(2.5, .24).translate(0, 2.41, 1.18)]),
-    dormer: merge([boxAt(0, .7, -1.1, 1.35, 1.5, 2.2), boxAt(0, 1.52, -1, 1.65, .12, 2.5)]),
-  };
-}
 /** arco de galeria do Terreiro do Paço, 4,4 × 6,8 m */
 function arcadeBay() {
   const s = new THREE.Shape([[-2.2, 0], [2.2, 0], [2.2, 6.8], [-2.2, 6.8]].map(p => new THREE.Vector2(...p)));
@@ -161,20 +146,23 @@ const isArcade = (a, b, c, d) => {
 const PLACE = (x, z) => (Math.abs(x + 28) < 4 && Math.abs(z - 285) < 4) || x > -110 && x < 270 && z > 250 && z < 500 && z - 300 > (x - 10) * -.31 - 22;
 
 export function buildCity(data, scene) {
-  const wallMat = wallMaterial(), roofMat = new THREE.MeshStandardMaterial({ map: roofTexture(), vertexColors: true, roughness: .95, side: THREE.DoubleSide });
+  const art = wallTextures(), wallMat = wallMaterial(art, false), cutMat = wallMaterial(art, true), roofMat = new THREE.MeshStandardMaterial({ map: roofTexture(), vertexColors: true, roughness: .95, side: THREE.DoubleSide });
   const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: STONE, roughness: .85 });
-  const railMat = new THREE.MeshStandardMaterial({ map: railTexture(), alphaTest: .4, side: THREE.DoubleSide, roughness: .6 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: STONE, vertexColors: true, roughness: .85 });
   const awnMat = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 1, side: THREE.DoubleSide });
   const dormMat = new THREE.MeshStandardMaterial({ color: '#d9cbb4', roughness: .95 });
-  const M = modules(), ARC = arcadeBay(), chunks = new Map(), colliders = [], arcInst = [], dorm = [], wallLamps = [];
-  const MATS = { balcony: stoneMat, sill: stoneMat, attic: stoneMat, door: stoneMat, shop: stoneMat, noble: stoneMat, rail: railMat, awning: awnMat };
+  const M = openings(), ARC = arcadeBay(), chunks = new Map(), colliders = [], arcInst = [], dorm = [], wallLamps = [];
+  const PART = { stone: stoneMat, wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), iron: new THREE.MeshStandardMaterial({ color: '#23282a', vertexColors: true, roughness: .5, metalness: .55 }), glass: glassMaterial(false, null) };
+  const tileMat = new THREE.MeshStandardMaterial({ color: '#8a5038', vertexColors: true, roughness: .9 }), metal = new THREE.MeshStandardMaterial({ color: '#6d7375', vertexColors: true, roughness: .55, metalness: .5 }), plankMat = new THREE.MeshStandardMaterial({ color: '#7a6549', vertexColors: true, roughness: .95 }), shopGlass = glassMaterial(true, art[0]);
+  const matOf = (k, p) => k === 'eave' ? tileMat : k === 'pipe' || k.startsWith('roller') ? metal : k.startsWith('boards') ? plankMat : k === 'shop' && p === 'glass' ? shopGlass : PART[p];
+  M.awning = { cloth: awning() };
+  const skins = [wallMat, cutMat, stoneMat, PART.wood, PART.iron, tileMat, metal, plankMat, dormMat];
   const shopsBy = new Map();
   for (const [b, w, s, n, k] of data.shops) { const id = b + ':' + w; (shopsBy.get(id) || shopsBy.set(id, []).get(id)).push([s, n, k]); }
 
   const chunk = (x, z) => {
     const i = Math.floor(x / CHUNK), j = Math.floor(z / CHUNK), id = i + ',' + j;
-    if (!chunks.has(id)) chunks.set(id, { cx: (i + .5) * CHUNK, cz: (j + .5) * CHUNK, wall: new Batch(), roof: new Batch(), trim: new Batch(), mods: {}, signs: [], detail: null });
+    if (!chunks.has(id)) chunks.set(id, { cx: (i + .5) * CHUNK, cz: (j + .5) * CHUNK, wall: new Batch(), back: new Batch(), roof: new Batch(), trim: new Batch(), mods: {}, signs: [], detail: null });
     return chunks.get(id);
   };
   const O = new THREE.Object3D(), mat4 = (x, y, z, ry, sx, sy, sz = 1) => { O.position.set(x, y, z); O.rotation.set(0, ry, 0); O.scale.set(sx, sy, sz); O.updateMatrix(); return O.matrix.clone(); };
@@ -193,7 +181,7 @@ export function buildCity(data, scene) {
     b.w.forEach((w, wi) => {
       const [ax, az, bx, bz, type, from] = w, L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, nx = dz, nz = -dx, ry = Math.atan2(nx, nz);
       const at = (s, y, o = 0) => [bx - dx * s + nx * o, y, bz - dz * s + nz * o];           // s medido da esquerda, visto da rua
-      const face = (s0, s1, ya, yb, o, c, uv) => ch.wall.quad(at(s0, ya, o), at(s1, ya, o), at(s1, yb, o), at(s0, yb, o), c, uv);
+      const face = (s0, s1, ya, yb, o, c, uv, to = ch.wall) => to.quad(at(s0, ya, o), at(s1, ya, o), at(s1, yb, o), at(s0, yb, o), c, uv);
       const plain = (ya, yb, c = col) => face(0, L, ya, yb, 0, c, [0, 1 - 1 / 8 + .01, L / 12, 1 - .01]);
       if (type === 2) { plain(y0 + (from ?? 0), top, new THREE.Color('#d8cdbb')); return; }
       const arcade = royal && type === 0 && isArcade(ax, az, bx, bz);
@@ -202,10 +190,11 @@ export function buildCity(data, scene) {
         const c = type === 1 ? new THREE.Color('#e3dccd').lerp(col, .35) : col;
         plain(y0 - 7, y0, plinth);
         const n = Math.floor(L / 3);
-        if (type === 1 && n > 0) { let y = y0; for (const h of floors) { const v = rowV(ROWS.attic); face(0, L, y, y + h, 0, c, [r0, v[0], r0 + n / 4, v[1]]); y += h; } }
+        if (type === 1 && n > 0) { let y = y0; for (const h of floors) { const v = rowV(ROWS.attic); face(0, L, y, y + h, 0, c, [r0, v[0], r0 + n / 4, v[1]], ch.back); y += h; } }
         else plain(y0, top, c);
         if (type === 1) return;
       } else if (!arcade || true) {
+        const paint = royal ? '#2c4a3a' : pick(WOOD, r2 * 3.7 % 1), add = (k, x, y, z, ry, sx, sy, c) => { const m = mat4(x, y, z, ry, sx, sy); m.tint = c; (ch.mods[k] ||= []).push(m); };
         const n = Math.max(1, Math.round(L / (arcade ? 4.4 : royal ? 4.2 : b.core ? 3.05 : 3.3))), bw = L / n, u0 = Math.floor(r1 * 4) / 4;
         const list = shopsBy.get(bi + ':' + wi) || [], shopAt = new Map();
         for (const [s, name, kind] of list) { let i = Math.min(n - 1, Math.max(0, Math.floor((L - s) / bw))); for (let t = 0; t < n && shopAt.has(i); t++) i = (i + 1) % n; if (!shopAt.has(i)) shopAt.set(i, [name, kind]); }
@@ -215,7 +204,7 @@ export function buildCity(data, scene) {
           if (f === 0 && arcade) {
             for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0); arcInst.push(mat4(x, y0, z, ry, bw / 4.4, 1)); }
             for (let i = 0; i <= n; i++) { const e = i === 0 ? .3 : i === n ? -.3 : 0, a = at(i * bw + e - .6, 0, .1), c = at(i * bw + e + .6, 0, .1), d = at(i * bw + e + .6, 0, -.95), q = at(i * bw + e - .6, 0, -.95); for (const [m, o] of [[a, c], [c, d], [d, q], [q, a]]) colliders.push([m[0], m[2], o[0], o[2]]); }
-            const D = -5.6, v = rowV(ROWS.door); face(0, L, y0, y0 + 5.2, D, col, [0, v[0], n / 4, v[1]]); face(0, L, y0 + 5.2, y0 + 6.9, D, col, [0, .89, n / 4, .99]);
+            const D = -5.6, v = rowV(ROWS.door); face(0, L, y0, y0 + 5.2, D, col, [0, v[0], n / 4, v[1]]); for (let i = 0; i < n; i++) { const [x, , z] = at((i + .5) * bw, 0, D); add('door', x, y0, z, ry, bw / 3, 5.2 / 3.6, pick(DOORS, r2)); } face(0, L, y0 + 5.2, y0 + 6.9, D, col, [0, .89, n / 4, .99]);
             const cq = [at(0, y0 + 6.5, D), at(L, y0 + 6.5, D), at(L, y0 + 6.5, 0), at(0, y0 + 6.5, 0)]; ch.trim.quad(...cq, new THREE.Color('#efe6d2'));
             const p = at(0, 0, D), q = at(L, 0, D); colliders.push([p[0], p[2], q[0], q[2]]);
             for (const s of [0, L]) { const a = at(s, 0, -1), c = at(s, 0, D); ch.wall.quad([a[0], y0, a[2]], [c[0], y0, c[2]], [c[0], y0 + 6.8, c[2]], [a[0], y0 + 6.8, a[2]], col, [0, .89, .4, .99]); ch.wall.quad([c[0], y0, c[2]], [a[0], y0, a[2]], [a[0], y0 + 6.8, a[2]], [c[0], y0 + 6.8, c[2]], col, [0, .89, .4, .99]); }
@@ -228,15 +217,16 @@ export function buildCity(data, scene) {
             for (let i = 0; i < n; i++) {
               const sh = shopAt.get(i), k = sh || (b.core && !royal && hash(b.id + i * 31 + wi) < .42) ? 'shop' : 'door', v = rowV(ROWS[k]), u = Math.floor(hash(b.id + i * 7) * 4) / 4;
               face(i * bw, (i + 1) * bw, y, y + fh, 0, col, [u, v[0], u + .25, v[1]]);
-              const [x, , z] = at((i + .5) * bw, 0); (ch.mods[k] ||= []).push(mat4(x, y, z, ry, bw / 3, fh / 3.6));
-              if (sh) { ch.signs.push([sh[0], sh[1], x + nx * .1, y + fh * .885, z + nz * .1, ry, Math.min(bw * .92, 3.2), fh * .115, hash(b.id + i)]); if (hash(b.id + i * 3) < .3) { (ch.mods.awning ||= []).push(mat4(x, y, z, ry, bw / 3, fh / 3.6)); } }
+              const [x, , z] = at((i + .5) * bw, 0); const q = hash(b.id * 3 + i * 17 + wi * 5); add(k, x, y, z, ry, bw / 3, fh / 3.6, pick(DOORS, hash(b.id + i * 13)));
+              if (k === 'shop' && !sh && q < .5) add('roller' + (q < .24 ? 0 : q < .36 ? 1 : 2), x, y, z, ry, bw / 3, fh / 3.6, pick(['#ffffff', '#b8c4b4', '#c9b79a', '#9fb0b8'], q * 7 % 1)); else if (k === 'shop' && q > .86) add('boards2', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff');
+              if (sh) { ch.signs.push([sh[0], sh[1], x + nx * .1, y + fh * .885, z + nz * .1, ry, Math.min(bw * .92, 3.2), fh * .115, hash(b.id + i)]); if (hash(b.id + i * 3) < .3) add('awning', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff'); }
             }
           } else {
             const v = rowV(tiled && kind !== 'attic' ? (kind === 'balcony' ? ROWS.tile : ROWS.tile) : ROWS[kind]); if (tiled && kind === 'balcony') kind = 'sill';
             face(0, L, y, y + fh, 0, col, [u0, v[0], u0 + n / 4, v[1]]);
             for (let i = 0; i < n; i++) {
-              const [x, , z] = at((i + .5) * bw, 0), m = mat4(x, y, z, ry, bw / 3, fh / 3.6);
-              (ch.mods[kind] ||= []).push(m); if (kind === 'balcony' || kind === 'noble') (ch.mods.rail ||= []).push(m);
+              const [x, , z] = at((i + .5) * bw, 0); add(kind, x, y, z, ry, bw / 3, fh / 3.6, paint);
+              if (b.core && kind !== 'attic' && hash(b.id + i * 41 + f * 7 + wi) < .06) add('boards', x, y, z, ry, bw / 3, fh / 3.6, '#ffffff');
             }
           }
           y += fh;
@@ -247,8 +237,15 @@ export function buildCity(data, scene) {
       }
       // cantaria contínua: cimalha, friso do piso térreo e cunhais
       const m = at(L / 2, 0), tr = ch.trim, rx = nz, rz = -nx, B = (s, y, o, W, h, d, c = STONE) => { const p = at(s, y, o); tr.box(p[0], p[1], p[2], rx, rz, W, h, d, c); };
-      B(L / 2, top - .12, .2, L + .5, .24, .62); B(L / 2, top - .38, .08, L + .2, .3, .3);
-      if (b.core || royal) B(L / 2, y0 + floors[0] - (arcade ? .1 : .06), .06, L, .2, .2);
+      const run = (prof, y, c = STONE, e = 1) => { for (let i = 0; i < prof.length - 1; i++) { const [ya, oa] = prof[i], [yb, ob] = prof[i + 1], g = ob > oa + .005 ? (yb - ya) < (ob - oa) * .4 ? .5 : .74 : ob < oa - .005 ? 1.08 : 1; tr.quad(at(-oa * e, y + ya, oa), at(L + oa * e, y + ya, oa), at(L + ob * e, y + yb, ob), at(-ob * e, y + yb, ob), c.clone().multiplyScalar(g)); } };
+      run(CIMALHA, top);
+      if (type === 0 && L > 2.5) { const k = Math.max(1, Math.round(L)); for (let i = 0; i < k; i++) { const p = at((i + .5) * L / k, 0, .34), m = mat4(p[0], top + .03, p[2], ry, L / k, 1); m.tint = '#ffffff'; (ch.mods.eave ||= []).push(m); } }
+      if (type === 0 && b.core && L > 7 && !arcade) {
+        // tubo de queda e cabos presos à cinta
+        const s = r1 > .5 ? .62 : L - .62, p = at(s, 0), k = Math.round(H - .7); for (let i = 0; i < k; i++) { const m = mat4(p[0], y0 + i * (H - .7) / k, p[2], ry, 1, (H - .7) / k); m.tint = '#ffffff'; (ch.mods.pipe ||= []).push(m); }
+        const ink = new THREE.Color('#15181a'), Y = y0 + floors[0] + .2; for (let j = 0; j < 2 + (r2 > .5); j++) for (let a = 0, q = Math.ceil(L / .75); a < q; a++) { const w = i => { const u = i / q * L / 3.1 + j * .37, f = u - Math.floor(u); return Y + j * .045 - f * (1 - f) * (.3 + j * .16); }, sa = a * L / q, sb = (a + 1) * L / q, o = .05 + j * .02; tr.quad(at(sa, w(a), o), at(sb, w(a + 1), o), at(sb, w(a + 1) + .016, o), at(sa, w(a) + .016, o), ink); }
+      }
+      if (b.core || royal) run(CINTA, y0 + floors[0] - (arcade ? .1 : 0), STONE, 0);
       if (b.core && L > 4 && type === 0) for (const s of [.22, L - .22]) B(s, (arcade ? y0 + 6.8 + top : y0 + top) / 2, .02, .44, arcade ? H - 6.8 : H, .12);
       if (royal) { B(L / 2, top + .55, -.05, L, .14, .34); for (let s = .4; s < L; s += .55) B(s, top + .25, -.05, .16, .5, .18); }
     });
@@ -281,15 +278,19 @@ export function buildCity(data, scene) {
   });
 
   const inst = (geo, mat, list, cast = true) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); return m; };
-  for (const c of chunks.values()) for (const [k, m] of [['wall', wallMat], ['roof', roofMat], ['trim', trimMat]]) { if (!c[k].empty) scene.add(c[k].mesh(m)); c[k] = null; }
-  if (arcInst.length) scene.add(inst(ARC, new THREE.MeshStandardMaterial({ color: '#e2d6bd', roughness: .85 }), arcInst));
-  if (dorm.length) scene.add(inst(M.dormer, dormMat, dorm));
+  for (const c of chunks.values()) for (const [k, m] of [['wall', wallMat], ['back', wallMat], ['roof', roofMat], ['trim', trimMat]]) { const o = c[k].empty ? null : c[k].mesh(m); if (o) scene.add(o); c[k] = k === 'wall' ? o : null; }
+  if (arcInst.length) scene.add(inst(ARC, ashlar(new THREE.MeshStandardMaterial({ color: '#e2d6bd', roughness: .85 }), .95, .52), arcInst));
+  if (dorm.length) scene.add(inst(dormer(), dormMat, dorm));
 
   // detalhe próximo, criado quando o visitante se aproxima
-  const AWN = ['#a3322b', '#2c5a47', '#e9e0c9', '#28425e'];
+  const TINT = {}, AWN = ['#a3322b', '#2c5a47', '#e9e0c9', '#28425e'];
   function detail(c) {
     const g = new THREE.Group();
-    for (const [k, l] of Object.entries(c.mods)) { const m = inst(M[k], MATS[k], l, k !== 'sill' && k !== 'attic'); if (k === 'awning') l.forEach((_, i) => m.setColorAt(i, new THREE.Color(AWN[i % 4]))); g.add(m); }
+for (const [k, l] of Object.entries(c.mods)) for (const [p, geo] of Object.entries(M[k])) {
+      const m = inst(geo, k === 'awning' ? awnMat : matOf(k, p), l, p === 'stone' && !['sill', 'attic', 'eave'].includes(k) || p === 'iron' && k !== 'pipe' || k === 'awning'); m.userData.detail = true;
+      if (k === 'awning') l.forEach((_, i) => m.setColorAt(i, new THREE.Color(AWN[i % 4]))); else if (p === 'wood' || k.startsWith('roller')) l.forEach((q, i) => m.setColorAt(i, TINT[q.tint] ||= new THREE.Color(q.tint)));
+      g.add(m);
+    }
     if (c.signs.length) g.add(signs(c.signs));
     return g;
   }
@@ -298,11 +299,12 @@ export function buildCity(data, scene) {
     const key = Math.round(x / 8) + ',' + Math.round(z / 8) + ',' + radius; if (key === last) return; last = key;
     for (const c of chunks.values()) {
       const d = Math.hypot(Math.max(0, Math.abs(c.cx - x) - CHUNK / 2), Math.max(0, Math.abs(c.cz - z) - CHUNK / 2));
-      if (d < radius) { if (!c.detail) scene.add(c.detail = detail(c)); c.detail.visible = true; }
-      else if (c.detail) { c.detail.visible = false; if (d > radius * 3) { scene.remove(c.detail); c.detail.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); c.detail = null; } }
+      if (d < radius) { if (!c.detail) scene.add(c.detail = detail(c)); c.detail.visible = true; if (c.wall) c.wall.material = cutMat; }
+      else if (c.detail) { c.detail.visible = false; if (c.wall) c.wall.material = wallMat; if (d > radius * 3) { scene.remove(c.detail); c.detail.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); c.detail = null; } }
     }
   }
-  return { update, colliders, wallLamps };
+  weather({ traverse: f => skins.forEach(material => f({ isMesh: true, material })) });
+  return { update, colliders, wallLamps, mats: [...skins, PART.glass, shopGlass] };
 }
 
 /** Tabuletas com os nomes reais do comércio registado no OpenStreetMap. */
