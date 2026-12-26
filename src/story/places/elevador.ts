@@ -248,7 +248,8 @@ export class Elevador extends Place {
     this.world.position.y = -this.lift + jolt;
     this.other.position.y = TOP - this.lift * 1 - 1.2;
     this.flicker = Math.max(0, this.flicker - dt);
-    const on = this.out ? 0 : this.flicker > 0 && Math.sin(t * 47) + Math.sin(t * 29) > 0.1 ? 0.08 : 1;
+    // sem corrente a lâmpada fica em brasa: vê-se quem está na cabina
+    const on = this.out ? 0.2 : this.flicker > 0 && Math.sin(t * 47) + Math.sin(t * 29) > 0.1 ? 0.08 : 1;
     this.surge = Math.max(0, this.surge - dt * 0.4);
     this.lampLight.intensity = (9 * this.key + this.surge * 8) * on;
     (this.bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = (5 + this.surge * 45) * on;
@@ -329,12 +330,13 @@ export class Elevador extends Place {
     this.smoke(() => { const rig = this.host.mine(); return rig ? rig.nozzle.getWorldPosition(v) : null; });
     this.want = this.lift; this.dread = 0;
     // só o relógio, as cordas e a água contra o ferro
-    const beats = again ? 9 : 24;
+    const beats = again ? 3 : 6;
+    this.plate = 'ELEVADOR DE SANTA JUSTA — 04:11';
     storyAudio.drone(beats / 2 + 3);
-    for (let i = 0; i < beats && !this.hurry; i++) { storyAudio.beat(i / beats, i % 2 === 1); if (i % 6 === 3) storyAudio.lap(0.5 + i / beats); if (i === beats - 4) this.wrist = 1; yield* this.pause(0.5); }
+    for (let i = 0; i < beats && !this.hurry; i++) { storyAudio.beat(i / beats, i % 2 === 1); if (i % 6 === 3) storyAudio.lap(0.5 + i / beats); if (i === Math.max(0, beats - 4)) this.wrist = 1; yield* this.pause(0.5); }
     this.wrist = 1; this.want = 9; this.hurry = false;
     yield 0.6;
-    this.veil = 'none';
+    this.plate = null; this.veil = 'none';
     storyAudio.motor(true);
     const a = this.wristShot();
     for (let i = 0; i < 6; i++) this.tick(((at: number) => (dt: number) => { if (at > 0 && (at -= dt) <= 0) storyAudio.beat(0.4 - at, i % 2 === 1); })(0.5 + i * 0.5));

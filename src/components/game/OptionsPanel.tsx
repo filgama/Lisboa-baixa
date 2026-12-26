@@ -7,11 +7,11 @@ const row = 'flex items-center justify-between gap-6 py-2 text-[15px] text-[#d9e
 /** Opções partilhadas pelo ecrã inicial e pela pausa */
 export const OptionsPanel: React.FC<Props> = ({ help, softFlash, onStoryOption }) => {
   const [, again] = useState(0), set = (p: Parameters<typeof setControls>[0]) => { setControls(p); again((n) => n + 1); };
-  const slide = (t: string, k: 'sens' | 'padSens') => (
+  const slide = (t: string, k: 'sens' | 'padSens' | 'bright', min = 0.3, max = 2.5) => (
     <label className={row}>
       <span>{t}</span>
       <span className="flex items-center gap-3">
-        <input type="range" min="0.3" max="2.5" step="0.1" value={controls[k]} onChange={(e) => set({ [k]: Number(e.target.value) })} className="w-32 accent-[#e9c27a]" />
+        <input type="range" min={min} max={max} step="0.1" value={controls[k]} onChange={(e) => set({ [k]: Number(e.target.value) })} className="w-32 accent-[#e9c27a]" />
         <output className="w-8 text-right tabular-nums text-[14px]">{controls[k].toFixed(1).replace('.', ',')}</output>
       </span>
     </label>
@@ -21,6 +21,7 @@ export const OptionsPanel: React.FC<Props> = ({ help, softFlash, onStoryOption }
   );
   return (
     <div className="divide-y divide-white/10">
+      {slide('Brilho da imagem', 'bright', 0.7, 2.2)}
       {slide('Sensibilidade do rato', 'sens')}
       {slide('Sensibilidade do comando', 'padSens')}
       {tick('Inverter eixo vertical', controls.invertY, (v) => set({ invertY: v }))}
