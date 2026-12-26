@@ -59,6 +59,7 @@ import p_candeeiroN from '../../assets/props/candeeiro_n.webp';
 import p_ramos from '../../assets/props/ramos.bin?inline';
 import p_ramosA from '../../assets/props/ramos_a.webp';
 import p_ramosN from '../../assets/props/ramos_n.webp';
+import p_estatua from '../../assets/props/estatua.bin?inline';
 import p_boia from '../../assets/props/boia.bin?inline';
 import p_boiaA from '../../assets/props/boia_a.webp';
 import p_boiaN from '../../assets/props/boia_n.webp';
@@ -91,5 +92,6 @@ export const PROPS: Record<PropId, Source<object, string | null>> = {
   lampada: data(p_lampada, p_lampadaA, p_lampadaN),
   candeeiro: data(p_candeeiro, p_candeeiroA, p_candeeiroN),
   ramos: data(p_ramos, p_ramosA, p_ramosN),
+  estatua: data(p_estatua, '', null),
   boia: data(p_boia, p_boiaA, p_boiaN),
 };

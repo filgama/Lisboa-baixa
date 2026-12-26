@@ -120,7 +120,6 @@ export class SurvivalHorrorSandbox {
   private owned = new Set<WeaponId>(['pistol']);
   private meleeWeapon: 'axe' | 'knife' = 'knife';
   private fireHeld = false;
-  private backwards = false;
   private stick = { x: 0, y: 0 };
   private lookPointer: number | null = null;
   private street: string | null = null;
@@ -172,7 +171,8 @@ export class SurvivalHorrorSandbox {
   private smoothedCamPos = new THREE.Vector3();
   private smoothedShoulderSign = 1;
   private smoothedFlashlightDir = new THREE.Vector3(0.05, -0.05, -1);
-  private walkPhase = 0;
+  private readonly pace = new THREE.Vector3();
+  private readonly footing = (x: number, z: number): number => this.level.height(x, z);
   private lastFootstepCycle = 0;
   private isMoving = false;
   private autoExposureDrift = 0;
@@ -772,7 +772,7 @@ export class SurvivalHorrorSandbox {
       gameAudio.play('pistol_shot');
       this.muzzleFlashTimer = 0.055;
       this.muzzleFlashMesh.scale.set(0.8, 0.8, 0.9);
-      this.muzzleLight.intensity = 14;
+      this.muzzleLight.intensity = 9;
     } else if (weaponId === 'shotgun') {
       gameAudio.play('shotgun_shot');
       this.muzzleFlashTimer = 0.085;
@@ -972,7 +972,7 @@ export class SurvivalHorrorSandbox {
 
     const beamRadius = Math.tan(coneRad) * 11.5 * 0.62;
     this.flashlightBeamMesh.scale.set(beamRadius, beamRadius, 1.0);
-    this.flashlightBeamUniforms.uIntensity.value = 0.088 * next.flashlightVolumetricIntensity;
+    this.flashlightBeamUniforms.uIntensity.value = 0.055 * next.flashlightVolumetricIntensity;
     this.flashlightBeamUniforms.uFogFactor.value = Math.min(
       2.2,
       Math.max(0.5, (next.fogDensity / 0.042) * next.volumetricScattering)
@@ -1212,8 +1212,6 @@ export class SurvivalHorrorSandbox {
         !this.aiming &&
         wadeNow.sprint &&
         this.stamina > (this.sprinting ? 0.5 : 12);
-      this.backwards = moveForward < -0.1;
-
       if (stage && !wadeNow.long && isHeavy(this.activeWeapon)) { this.activeWeapon = [...this.owned].find((w) => !isHeavy(w)) ?? this.activeWeapon; this.reloadTimer = this.reloadDuration = 0; }
       if (this.inspectMode && (moveForward !== 0 || moveStrafe !== 0)) {
         this.setInspectMode(false);
@@ -1235,27 +1233,32 @@ export class SurvivalHorrorSandbox {
         this._v1.set(fX * moveForward + rX * moveStrafe, 0, fZ * moveForward + rZ * moveStrafe);
         if (this._v1.lengthSq() > 0.0001) {
           this._v1.normalize();
-          const speed = this.sprinting
+          const speed = (this.sprinting
             ? this.level.pace.sprint
             : this.crouching
               ? 1.75
               : this.aiming
                 ? 2.1
-                : this.level.pace.walk;
-          const pace = speed * (stage ? wadeNow.speed : 1) * simDt;
+                : this.level.pace.walk) * (stage ? wadeNow.speed : 1);
+          this._v1.multiplyScalar(speed);
+        }
+      }
+      // o corpo tem peso: ganha e perde velocidade em dois ou três passos
+      const want = this._v1.length(), rate = 1 - Math.exp(-(want > 0.01 ? 9 : 13) * simDt);
+      if (stage?.locked || this.inspectMode) this.pace.set(0, 0, 0); else this.pace.lerp(this._v1, rate);
+      if (want < 0.01 && this.pace.lengthSq() < 0.02) this.pace.set(0, 0, 0);
+      this.isMoving = false;
+      if (this.pace.lengthSq() > 0) {
           const stepRes = this.level.slide(
             this.playerPos.x,
             this.playerPos.z,
-            this._v1.x * pace,
-            this._v1.z * pace,
+            this.pace.x * simDt,
+            this.pace.z * simDt,
             0.36
           );
           this.playerPos.x = stepRes.x;
           this.playerPos.z = stepRes.z;
-          this.isMoving = stepRes.moved;
-        }
-      } else {
-        this.isMoving = false;
+          this.isMoving = stepRes.moved && this.pace.lengthSq() > 0.12;
       }
 
       // Auto-pickup ammo & medkits on walk-over so resource scavenging feels effortless
@@ -1348,8 +1351,7 @@ export class SurvivalHorrorSandbox {
     this.playerRoot.rotation.y = this.playerYaw;
 
     if (this.isMoving) {
-      this.walkPhase += dt * (this.sprinting ? 9.6 : this.crouching ? 4.8 : 7);
-      const stepCycle = Math.floor(this.walkPhase / Math.PI);
+      const stepCycle = Math.floor(this.rig.phase * 2);
       if (stepCycle !== this.lastFootstepCycle) {
         this.lastFootstepCycle = stepCycle;
         if (!this.crouching) gameAudio.play('footstep_wet');
@@ -1362,7 +1364,7 @@ export class SurvivalHorrorSandbox {
       if (c[0] || c[1]) { const r = stage.slide(this.playerPos.x, this.playerPos.z, c[0] * simDt, c[1] * simDt, 0.36); this.playerPos.x = r.x; this.playerPos.z = r.z; }
     }
     this.rig.pose({
-      walkPhase: this.walkPhase, moving: this.isMoving, backwards: this.backwards, sprinting: this.sprinting, crouching: this.crouching,
+      ground: this.depth < 1.32 ? this.footing : undefined, moving: this.isMoving, sprinting: this.sprinting, crouching: this.crouching,
       aiming: this.aiming || this.fireCooldownTimer > 0.02 && !WEAPON_SPECS[this.activeWeapon].isMelee && !this.sprinting,
       weapon: this.activeWeapon, melee: this.meleeSwingTimer > 0 ? this.meleeWeapon : null, meleeT: 1 - this.meleeSwingTimer / MELEE_TIME[this.meleeWeapon],
       recoil: this.recoilKick, reload: this.reloadDuration > 0 ? 1 - this.reloadTimer / this.reloadDuration : 0,
@@ -1430,7 +1432,8 @@ export class SurvivalHorrorSandbox {
       // junto a uma parede o feixe abre menos: evita queimar a imagem
       const fx = this.smoothedFlashlightDir.x, fz = this.smoothedFlashlightDir.z, fl = Math.hypot(fx, fz) || 1;
       const room = this.level.wallDistance(this._flashOrigin.x, this._flashOrigin.z, fx / fl, fz / fl, 9);
-      this.flashlightSpot.intensity += (15 * Math.min(1, (this.stage ? 0.12 : 0.3) + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
+      this.flashlightSpot.intensity += (15 * Math.min(1, (this.stage ? this.stage.beam : 0.3) + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
+      this.flashlightBeamUniforms.uReach.value = Math.max(1.2, room);
       this._flashAim.copy(this._flashOrigin).addScaledVector(this.smoothedFlashlightDir, 12);
       this.flashlightTarget.position.copy(this._flashAim);
       this.flashlightTarget.updateMatrixWorld();

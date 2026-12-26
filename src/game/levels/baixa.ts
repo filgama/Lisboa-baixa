@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildCity, night } from '../../baixa/facades.js';
 import { buildGround, buildSky, buildStreetLife, buildWater, makeGround } from '../../baixa/environment.js';
+import { statue } from '../../ue5/models/library';
 import { buildLandmarks } from '../../baixa/landmarks.js';
 import { buildDecay, buildProps, buildRain, weather } from '../../baixa/decay.js';
 import { LUT_PRESET_META } from '../../ue5/ue5Calculations';
@@ -22,7 +23,7 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
   const water = buildWater(scene), sky = buildSky(scene), before = new Set(scene.children), city = buildCity(data, scene);
   // só as fachadas levam hera, quadros e portas; os monumentos não
   const walls = (city.colliders as Seg[]).slice();
-  buildLandmarks(data, H, scene, city.colliders);
+  buildLandmarks(data, H, scene, city.colliders, statue);
   const life = buildStreetLife(data, H, scene, city.wallLamps, { people: false, tramStop: TRAM as any });
   life.update(0, { x: SPAWN.x, z: SPAWN.z });
   const built = scene.children.filter((o) => !before.has(o));

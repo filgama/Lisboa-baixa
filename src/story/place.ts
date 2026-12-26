@@ -84,7 +84,6 @@ export class Npc {
   crouch = false; dead = false; torch = false; aim = false;
   weapon: WeaponId = 'pistol';
   bare = true;
-  private phase = 0;
   constructor(readonly rig: SurvivorRig | null, x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; }
   update(dt: number, time: number, ground: (x: number, z: number) => number): void {
     let moving = false;
@@ -95,10 +94,9 @@ export class Npc {
     }
     const r = this.rig;
     if (!r) return;
-    if (moving) this.phase += dt * this.speed * 2.3;
     r.root.position.set(this.x, this.y ?? ground(this.x, this.z), this.z);
     r.root.rotation.y = this.yaw;
-    r.pose({ walkPhase: this.phase, moving, backwards: false, sprinting: this.speed > 3.4 && moving, crouching: this.crouch, aiming: this.aim, weapon: this.weapon, melee: null, meleeT: 0, recoil: 0, reload: 0, pitch: 0, flashlight: this.torch, inspect: this.bare, dead: this.dead, time }, dt);
+    r.pose({ ground: this.y === null ? ground : undefined, moving, sprinting: this.speed > 3.4 && moving, crouching: this.crouch, aiming: this.aim, weapon: this.weapon, melee: null, meleeT: 0, recoil: 0, reload: 0, pitch: 0, flashlight: this.torch, inspect: this.bare, dead: this.dead, time }, dt);
   }
 }
 
@@ -129,6 +127,8 @@ export abstract class Place implements Level {
   cine: { shots: Shot[]; i: number; t: number } | null = null;
   frozen = false;
   barehands = false;
+  /** força mínima do feixe junto a uma parede; as grades da cabina contam como parede mas deixam passar a luz */
+  beam = 0.12;
   mask = false;
   /** ecrã limpo: nem mira, nem objetivo, nem ajudas escritas */
   clean = false;
@@ -240,7 +240,7 @@ export abstract class Place implements Level {
         .replace('#include <color_fragment>', `#include <color_fragment>
           float tq=tn(vec2(vTide.x+vTide.z,vTide.x-vTide.z)*2.3)*.5+tn(vec2(vTide.x+vTide.z,vTide.y*2.)*7.)*.5;
           float over=vTide.y-uTide.x-(tq-.5)*.16;slime=smoothstep(.02,-.22,over);
-          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.42,.26)+vec3(.004,.008,.002),slime*(.7+.3*tq));
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.44,.45,.34)+vec3(.003,.005,.002),slime*(.7+.3*tq));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.49,.38),smoothstep(.05,.0,abs(over-.015))*smoothstep(.35,.75,tq)*.55*step(-50.,uTide.x));`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.28),slime);')
         // luz que a água refrata no fundo e devolve às paredes e aos tetos
@@ -630,7 +630,7 @@ export function chalkTexture(k: Mark): THREE.Texture | null {
     g.lineCap = 'round';
     // três passagens de giz, desencontradas
     for (let p = 0; p < 3; p++) {
-      g.strokeStyle = `rgba(240,238,226,${0.5 - p * 0.1})`; g.lineWidth = 15 - p * 4;
+      g.strokeStyle = `rgba(248,246,236,${0.85 - p * 0.15})`; g.lineWidth = 15 - p * 4;
       const j = () => (R() - 0.5) * 7;
       g.beginPath();
       if (k === 'circulo') g.arc(128 + j(), 128 + j(), 84 + j(), 0.2, 6.6);
@@ -640,7 +640,7 @@ export function chalkTexture(k: Mark): THREE.Texture | null {
       g.stroke();
     }
     g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.8})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 2); }
+    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.6})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 2); }
   });
   chalks.set(k, t);
   return t;

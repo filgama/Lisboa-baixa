@@ -40,7 +40,7 @@ export function loadLibrary(): Promise<void> {
   return (loading ??= (async () => {
     const { BODIES, GUNS, PROPS } = await import('./data');
     const scenery = Object.entries(PROPS).map(async ([id, d]) => {
-      const [map, normalMap] = await Promise.all([texture(d.albedo, true), d.normal ? texture(d.normal, false) : null]), q = LOOK[id as PropId];
+      const [map, normalMap] = await Promise.all([d.albedo ? texture(d.albedo, true) : null, d.normal ? texture(d.normal, false) : null]), q = LOOK[id as PropId];
       const m = new THREE.MeshStandardMaterial({ map, normalMap, roughness: q[0], metalness: q[1], ...(id === 'hera' ? { alphaTest: 0.4, side: THREE.DoubleSide } : {}) });
       m.userData.keep = true;
       props.set(id, d.read()); propMats.set(id, m);
@@ -53,8 +53,10 @@ export function loadLibrary(): Promise<void> {
   })().catch((e) => { loading = null; throw e; }));
 }
 /** adereços do cenário: rugosidade e metal de cada um */
-export type PropId = 'carmo' | 'hera' | 'radio' | 'relogio' | 'cogumelo' | 'lampada' | 'candeeiro' | 'ramos' | 'boia';
-const LOOK: Record<PropId, [number, number]> = { carmo: [0.8, 0], hera: [0.55, 0], radio: [0.6, 0.1], relogio: [0.3, 0.5], cogumelo: [0.6, 0], lampada: [0.45, 0.6], candeeiro: [0.45, 0.6], ramos: [0.75, 0], boia: [0.5, 0] };
+export type PropId = 'carmo' | 'hera' | 'radio' | 'relogio' | 'cogumelo' | 'lampada' | 'candeeiro' | 'ramos' | 'boia' | 'estatua';
+const LOOK: Record<PropId, [number, number]> = { carmo: [0.8, 0], hera: [0.55, 0], radio: [0.6, 0.1], relogio: [0.3, 0.5], cogumelo: [0.6, 0], lampada: [0.45, 0.6], candeeiro: [0.45, 0.6], ramos: [0.75, 0], boia: [0.5, 0], estatua: [0.7, 0] };
+/** peças do monumento a D. José I: rei, triunfo, dama, fama */
+export const statue = (part: string): THREE.BufferGeometry | null => prop('estatua', part)?.geo ?? null;
 const propGeos = new Map<string, THREE.BufferGeometry>();
 /** geometria e material de um adereço, partilhados; nulo sem modelos carregados (testes) */
 export function prop(id: PropId, part = 'hi'): { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } | null {

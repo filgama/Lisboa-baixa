@@ -139,6 +139,7 @@ export function gate(p: Place, parent: THREE.Object3D, z: number, torn = false):
 
 type Pass = 1 | 2 | 3;
 export class Elevador extends Place {
+  override beam = 0.62;
   spawn = { x: 0.1, z: -0.4, yaw: 0 };
   private readonly cab = new THREE.Group();
   private readonly other = new THREE.Group();
@@ -317,7 +318,7 @@ export class Elevador extends Place {
     ];
     for (const [i, w] of waves.entries()) {
       let t = 0; const from = this.time;
-      yield () => { t = this.time - from; return left() <= 0 || (standing() === 0 && t > 1.6) || t > 26; };
+      yield () => { t = this.time - from; return left() <= 0 || (standing() === 0 && t > 4.5) || t > 26; };
       if (left() <= 0) break;
       this.dread = 0.45 + i * 0.13;
       storyAudio.scrape(); storyAudio.strand(); this.host.shake(0.3);

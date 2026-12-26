@@ -50,7 +50,7 @@ export class Cais extends Place {
     for (let i = -11; i <= 11; i++) {
       const x = i * 3.4, c = i % 2 ? '#8c9490' : '#7d8682';
       if (Math.abs(i) <= 2) { this.add('ferro', new THREE.BoxGeometry(3.2, 0.12, 5.2).rotateX(0.05 + (i & 1) * 0.06).rotateY(i * 0.31).translate(x * 1.25, LAND + 0.16, -14.5 - Math.abs(i) * 0.8), c); continue; }
-      this.box('ferro', x, LAND, -13, 3.3, 5.4, 0.22, 0, c); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
+      this.box(this.paint(c, 0.62), x, LAND, -13, 3.3, 5.4, 0.22, 0); this.bar('ferro', [x, LAND + 4.2, -13.1], [x, LAND, -16.5], 0.1, '#6d7370'); this.box('ferro', x + 1.7, LAND, -12.86, 0.22, 5.6, 0.3, 0, '#5b625f');
     }
     this.sign('ZONA DE QUARENTENA\nNÃO ATRAVESSAR', 11.9, LAND + 3.6, -12.83, 2.8, 0.9, 0, '#d9b21c', '#14130e');
     this.seg(-45, -12.7, -8.6, -12.7); this.seg(8.6, -12.7, 45, -12.7); this.seg(-8.6, -12.7, -8.6, -29); this.seg(8.6, -12.7, 8.6, -29); this.seg(-8.6, -29, 8.6, -29);

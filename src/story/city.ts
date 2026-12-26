@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Seg } from '../game/cityNav';
 import { buildCity } from '../baixa/facades.js';
 import { buildGround, buildSky, makeGround } from '../baixa/environment.js';
+import { statue } from '../ue5/models/library';
 import { buildLandmarks } from '../baixa/landmarks.js';
 import { buildRain, weather } from '../baixa/decay.js';
 import type { Place } from './place';
@@ -31,7 +32,7 @@ export function city(p: Place, cx: number, cz: number, r: number, o: { parent?: 
   } else {
     const c = buildCity(cut, group as any);
     walls = c.colliders as Seg[];
-    if (o.landmarks) buildLandmarks(cut, H, group as any, walls);
+    if (o.landmarks) buildLandmarks(cut, H, group as any, walls, statue);
     group.children.slice().forEach((m) => weather(m as any));
     if (o.ground !== false) buildGround(data, H, group as any, { puddles: { value: 0.6 }, ripples: { value: p.sky ? 0.7 : 0 }, time: rainTime, cube: skyCube() } as any);
     let last = 0;

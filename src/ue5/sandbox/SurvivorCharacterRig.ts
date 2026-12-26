@@ -12,14 +12,14 @@ export interface FlashlightBeamUniforms {
   uIntensity: { value: number };
   uFogFactor: { value: number };
   uTime: { value: number };
+  uReach: { value: number };
   uColor: { value: THREE.Color };
 }
 
 export interface SurvivorPose {
-  walkPhase: number;
+  /** altura do chão num ponto do mundo, para assentar cada pé */
+  ground?: (x: number, z: number) => number;
   moving: boolean;
-  /** passos para trás */
-  backwards: boolean;
   sprinting: boolean;
   crouching: boolean;
   aiming: boolean;
@@ -231,7 +231,7 @@ export class SurvivorRig {
     if (this.who !== 'tomas') return;
     const yellow = new THREE.MeshStandardMaterial({ map: tapeTexture(), roughness: 0.6, side: THREE.DoubleSide });
     for (const [x, len, r] of [[0.02, 0.34, 0.12], [-0.03, 0.24, -0.2]]) {
-      const g = new THREE.PlaneGeometry(0.035, len, 1, 8).translate(0, -len / 2, 0), p = g.attributes.position;
+      const g = new THREE.PlaneGeometry(0.035, len, 1, 8).rotateY(Math.PI).translate(0, -len / 2, 0), p = g.attributes.position;
       for (let i = 0; i < p.count; i++) p.setZ(i, -Math.sin(p.getY(i) * 22) * 0.012 + p.getY(i) * 0.12);
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, yellow);
@@ -262,29 +262,98 @@ export class SurvivorRig {
     else solveArm(b[B.armR], b[B.foreR], b[B.handR], this.t1, pole, this.q2);
   }
 
+  /** voltas da passada: um pé assenta em 0, o outro em 0,5. O som dos passos lê daqui */
+  phase = 0;
+  private readonly was = V(0, 0, 0);
+  private readonly vel = V(0, 0, 0);
+  private readonly way = V(0, 0, 1);
+  private twist = 0;
+  private readonly rise = [0, 0];
+  private sink = 0;
+  private readonly hipM = new THREE.Matrix4();
+  private readonly hipQ = new THREE.Quaternion();
+  /**
+   * Passada presa ao chão: a fase avança com a distância andada, e o pé de apoio recua à velocidade do corpo,
+   * por isso fica parado no mundo. O calcanhar levanta sobre a ponta do pé. Devolve quanto a bacia desceu.
+   */
+  private legs(p: SurvivorPose, dt: number, L: number): number {
+    const b = this.bones, J = this.hero.J, k = (r: number) => 1 - Math.exp(-r * dt), root = this.root, yaw = root.rotation.y, t = this.t1;
+    // velocidade no referencial do corpo
+    let dx = root.position.x - this.was.x, dz = root.position.z - this.was.z;
+    this.was.copy(root.position);
+    if (dt <= 0 || Math.hypot(dx, dz) > 9 * dt + 0.02) dx = dz = 0;
+    const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw), lz = dx * Math.sin(yaw) + dz * Math.cos(yaw), step = Math.hypot(lx, lz);
+    if (dt > 0) this.vel.lerp(t.set(lx / dt, 0, lz / dt), k(16));
+    const sp = Math.hypot(this.vel.x, this.vel.z), w = THREE.MathUtils.smoothstep(sp, 0.08, 0.7);
+    if (sp > 0.12) this.way.set(this.vel.x / sp, 0, this.vel.z / sp);
+    // a bacia vira-se para onde se anda; o tronco fica com a mira
+    let a = Math.atan2(this.way.x, this.way.z);
+    if (Math.abs(a) > 1.75) a -= Math.sign(a) * Math.PI;
+    const lim = p.aiming ? 0.55 : 0.95;
+    this.twist += (THREE.MathUtils.clamp(a, -lim, lim) * w - this.twist) * k(9);
+    const low = this.crouch, D = (0.55 + 0.56 * sp) * (1 - 0.2 * low), S = THREE.MathUtils.clamp(0.66 - 0.1 * sp, 0.36, 0.64), A = S * D, run = THREE.MathUtils.smoothstep(sp, 2.2, 4.2);
+    this.phase = (this.phase + step / D) % 1;
+    if (p.dead) {
+      for (const [leg, shin, foot] of [[B.legL, B.shinL, B.footL], [B.legR, B.shinR, B.footR]]) { b[leg].rotation.set(-0.15, 0, leg === B.legL ? 0.12 : -0.05); b[shin].rotation.x = leg === B.legL ? 0.5 : 0.22; b[foot].rotation.set(0.3, 0, 0); }
+      b[B.hips].position.y = J[B.hips][1] - this.fall * 0.62; b[B.hips].rotation.set(this.fall * 1.25, 0, 0);
+      return 0;
+    }
+    const crouched = L * (1 - Math.cos(low * 0.82)) * 0.98, bob = w * (0.014 - 0.046 * run) * Math.cos(4 * Math.PI * (this.phase - S / 2));
+    const drop = crouched + 0.012 + w * (0.022 + 0.03 * run), sway = Math.sin(2 * Math.PI * (this.phase + 0.5 - S / 2) + Math.PI / 2) * w * (1 - run) * 0.018;
+    // pés: apoio, rolar sobre a ponta, balanço
+    const feet: Array<{ x: number; y: number; z: number; th: number; yaw: number }> = [], fx = Math.sin(this.twist), fz = Math.cos(this.twist);
+    for (const i of [0, 1]) {
+      const f = J[i ? B.footR : B.footL], s = i ? -1 : 1, u0 = (this.phase + i * 0.5) % 1, end = 0.95 * Math.min(1, 0.45 + sp * 0.2), hit = -0.24 * (1 - 0.6 * run);
+      let along: number, up = 0, th: number;
+      if (u0 < S) {
+        const u = u0 / S; along = A * (0.46 - u);
+        th = u < 0.16 ? hit * (1 - u / 0.16) : u > 0.52 ? end * ((u - 0.52) / 0.48) ** 1.7 : 0;
+      } else {
+        const u = (u0 - S) / (1 - S), m = (-A * (1 - S)) / S * 0.55, u2 = u * u, u3 = u2 * u;
+        along = (2 * u3 - 3 * u2 + 1) * -0.54 * A + (u3 - 2 * u2 + u) * m + (3 * u2 - 2 * u3) * 0.46 * A + (u3 - u2) * m;
+        up = (0.045 + 0.045 * sp) * Math.sin(Math.PI * u ** 0.85);
+        th = end + (hit - end) * THREE.MathUtils.smoothstep(u, 0, 0.95) + Math.sin(Math.PI * Math.min(1, u * 1.4)) * (0.25 + 0.55 * run);
+      }
+      const back = Math.sign(this.way.x * fx + this.way.z * fz) || 1;
+      if (back < 0) th *= 0.45;
+      th *= w; up *= w; along *= w;
+      // parado: um pé um pouco à frente; agachado: joelho de trás em baixo
+      const still = (i ? -1 : 1) * (0.045 + 0.12 * low) * (1 - w * 0.75); if (i) th += low * 0.6 * (1 - w * 0.6);
+      const wide = f[0] * (1 + 0.12 * low - 0.35 * w * (1 - Math.abs(this.way.x) * 0.6)), F = 0.125, h = f[1], roll = Math.max(0, th);
+      const fwd = f[2] + still + F * (1 - Math.cos(roll)) + h * Math.sin(roll);
+      const x = wide * fz + fwd * fx + this.way.x * along, z = -wide * fx + fwd * fz + this.way.z * along;
+      let g = 0;
+      if (p.ground) { const c = Math.cos(yaw), n = Math.sin(yaw); g = THREE.MathUtils.clamp(p.ground(root.position.x + x * c + z * n, root.position.z - x * n + z * c) - root.position.y, -0.36, 0.36); }
+      this.rise[i] += (g - this.rise[i]) * k(20);
+      feet.push({ x, y: h * Math.cos(roll) + F * Math.sin(roll) + up + this.rise[i], z, th, yaw: this.twist + s * 0.1 * (1 - w) });
+    }
+    this.sink += (Math.min(0, this.rise[0], this.rise[1]) * 0.9 - this.sink) * k(9);
+    const hips = b[B.hips];
+    hips.position.set(sway, J[B.hips][1] - drop + bob + this.sink, J[B.hips][2] - low * 0.05);
+    hips.rotation.set(0, this.twist + Math.cos(2 * Math.PI * (this.phase - 0.02)) * -0.13 * w, -Math.cos(2 * Math.PI * (this.phase - S / 2)) * 0.035 * w);
+    hips.updateMatrix();
+    this.hipM.copy(hips.matrix).invert(); this.hipQ.copy(hips.quaternion).invert();
+    for (const i of [0, 1]) {
+      const f = feet[i], q = this.q1.setFromEuler(this.e.set(f.th, f.yaw, 0, 'YXZ')).premultiply(this.hipQ), pole = V(fx + (i ? -0.12 : 0.12) * fz, 0, fz - (i ? -0.12 : 0.12) * fx).applyQuaternion(this.hipQ);
+      const ids = i ? [B.legR, B.shinR, B.footR] : [B.legL, B.shinL, B.footL];
+      solveArm(b[ids[0]], b[ids[1]], b[ids[2]], t.set(f.x, f.y, f.z).applyMatrix4(this.hipM), pole, q);
+    }
+    this.e.order = 'XYZ';
+    return drop - this.sink * 0.8;
+  }
+
   pose(p: SurvivorPose, dt: number): void {
-    const b = this.bones, k = (r: number) => 1 - Math.exp(-r * dt), ph = p.walkPhase, breath = Math.sin(p.time * 1.7);
+    const b = this.bones, k = (r: number) => 1 - Math.exp(-r * dt), breath = Math.sin(p.time * 1.7);
     this.crouch += ((p.crouching ? 1 : 0) - this.crouch) * k(10);
     this.lean += ((p.sprinting ? 0.26 : p.moving ? 0.07 : 0.02) - this.lean) * k(8);
     this.stride += ((p.moving ? (p.sprinting ? 0.86 : p.crouching ? 0.34 : 0.5) : 0) - this.stride) * k(10);
     this.fall += ((p.dead ? 1 : 0) - this.fall) * k(5);
 
     // pernas
-    const a = this.crouch * 0.82, dir = p.backwards ? -1 : 1, L = this.hero.J[B.legL][1] - this.hero.J[B.footL][1];
-    for (const [leg, shin, foot, s] of [[B.legL, B.shinL, B.footL, 1], [B.legR, B.shinR, B.footR, -1]]) {
-      const sw = Math.sin(ph) * s * dir, lift = Math.max(0, Math.cos(ph) * s);
-      const th = -a * 1.25 - sw * this.stride - lift * this.stride * 0.28, kn = a * 2 + lift * this.stride * (p.sprinting ? 1.75 : 1.25) + this.stride * 0.12;
-      b[leg].rotation.set(th, 0, (leg === B.legL ? 1 : -1) * 0.02 * (1 + this.crouch * 4));
-      b[shin].rotation.x = kn;
-      b[foot].rotation.x = -(th + kn) * 0.75;
-    }
-    const drop = L * (1 - Math.cos(a)) * 0.98 + this.stride * 0.035;
-    b[B.hips].position.y = this.hero.J[B.hips][1] - drop + Math.abs(Math.sin(ph)) * this.stride * 0.055 - this.fall * 0.62;
-    b[B.hips].position.z = -this.crouch * 0.05;
-    b[B.hips].rotation.set(this.fall * 1.25, Math.sin(ph) * this.stride * 0.16 * dir, Math.cos(ph) * this.stride * 0.04);
+    const L = this.hero.J[B.legL][1] - this.hero.J[B.footL][1], drop = this.legs(p, dt, L), ph = this.phase * Math.PI * 2 + Math.PI / 2, twist = this.twist;
     const pit = THREE.MathUtils.clamp(p.pitch, -0.55, 0.5), up = p.inspect ? 0 : pit;
-    b[B.spine].rotation.set(this.lean * 0.6 + this.crouch * 0.3 - up * 0.18, -Math.sin(ph) * this.stride * 0.1, 0);
-    b[B.chest].rotation.set(this.lean * 0.4 + this.crouch * 0.14 - up * 0.18 + breath * 0.008, -Math.sin(ph) * this.stride * 0.13 * dir, 0);
+    b[B.spine].rotation.set(this.lean * 0.6 + this.crouch * 0.3 - up * 0.18, -Math.sin(ph) * this.stride * 0.1 - twist * 0.45, -b[B.hips].rotation.z * 0.6);
+    b[B.chest].rotation.set(this.lean * 0.4 + this.crouch * 0.14 - up * 0.18 + breath * 0.008, -Math.sin(ph) * this.stride * 0.13 - twist * 0.55, -b[B.hips].rotation.z * 0.4);
     b[B.neck].rotation.x = -this.lean * 0.45 - this.crouch * 0.22 - up * 0.2;
     b[B.head].rotation.set(-this.lean * 0.4 - this.crouch * 0.2 - up * 0.4, p.inspect ? 0 : -0.06, 0);
 
@@ -428,43 +497,49 @@ export function buildSurvivorCharacterRig(
     uIntensity: { value: 0.58 },
     uFogFactor: { value: 1.0 },
     uTime: { value: 0 },
+    uReach: { value: beamLen },
     uColor: { value: new THREE.Color('#fff1d8') },
   };
 
+  // integra a luz ao longo do olhar, dentro do cone: não há casca nem aresta. Só a face de trás é desenhada
   const beamMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    depthTest: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
+    side: THREE.BackSide,
     uniforms: flashlightBeamUniforms as unknown as Record<string, THREE.IUniform>,
     vertexShader: `
-      varying vec2 vUv;
-      varying vec3 vNormalView;
-      varying vec3 vViewDir;
+      varying vec3 vP;
+      varying vec3 vEye;
       void main() {
-        vUv = uv;
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-        vNormalView = normalize(normalMatrix * normal);
-        vViewDir = normalize(-mvPos.xyz);
-        gl_Position = projectionMatrix * mvPos;
+        vP = position;
+        vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
       uniform float uIntensity;
       uniform float uFogFactor;
       uniform float uTime;
+      uniform float uReach;
       uniform vec3 uColor;
-      varying vec2 vUv;
-      varying vec3 vNormalView;
-      varying vec3 vViewDir;
+      varying vec3 vP;
+      varying vec3 vEye;
       void main() {
-        float dist = 1.0 - vUv.y;
-        float nearHotspot = exp(-dist * 5.2) * 0.65;
-        float axial = smoothstep(0.0, 0.03, dist) * (pow(1.0 - dist, 1.5) + nearHotspot);
-        float edgeSoft = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.15);
-        float mist = 0.85 + 0.15 * sin(vUv.x * 25.1 + uTime * 0.7) * cos(dist * 11.0 - uTime * 0.5);
-        float alpha = axial * (0.24 + 0.76 * edgeSoft) * mist * uIntensity * uFogFactor;
-        gl_FragColor = vec4(uColor * 0.45, clamp(alpha, 0.0, 0.62));
+        const float LEN = ${beamLen.toFixed(1)};
+        float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0;
+        vec3 d = vP - vEye;
+        for (int i = 0; i < 14; i++) {
+          vec3 q = vEye + d * ((float(i) + n) / 14.0);
+          float z = q.z / LEN;
+          if (z <= 0.0) continue;
+          float r = length(q.xy) / max(z, 0.02);
+          float mist = 0.8 + 0.2 * sin(q.x * 2.3 + q.z * 0.8 + uTime * 0.7) * cos(q.y * 3.1 - uTime * 0.5);
+          sum += exp(-r * r * 4.5) / (0.05 + z * 1.6) * (1.0 - z) * mist * (1.0 - smoothstep(uReach * 0.8, uReach, q.z));
+        }
+        float a = sum / 14.0 * min(length(d), LEN) * uIntensity * uFogFactor;
+        gl_FragColor = vec4(uColor * a, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -473,6 +548,7 @@ export function buildSurvivorCharacterRig(
 
   const flashlightBeamMesh = new THREE.Mesh(beamGeo, beamMat);
   flashlightBeamMesh.frustumCulled = false;
+  flashlightBeamMesh.renderOrder = 50;
   scene.add(flashlightBeamMesh);
 
   return {

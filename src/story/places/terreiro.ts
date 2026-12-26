@@ -1,5 +1,6 @@
 /** Terreiro do Paço, com a triagem abandonada; a porta do Arco fecha a praça a norte. */
 import * as THREE from 'three';
+import { drawn } from '../textures';
 import { city, nightSky, rain, type City } from '../city';
 import { Place, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
@@ -30,7 +31,7 @@ export class Terreiro extends Place {
     this.door = this.town.local(15.8, 284.2);
     const [dx, dz] = this.door, y = (x: number, z: number) => this.floor(x, z);
     // a barreira, do lado de dentro, com a brecha por onde se entra
-    for (let i = -20; i <= 20; i++) { if (Math.abs(i) <= 2) continue; const x = i * 3.4, z = 52; this.box('ferro', x, y(x, z) - 0.2, z, 3.3, 5.6, 0.22, 0, i % 2 ? '#8c9490' : '#7d8682'); this.bar('ferro', [x, y(x, z) + 4, z - 0.1], [x, y(x, z), z - 3.4], 0.1, '#6d7370'); }
+    for (let i = -20; i <= 20; i++) { if (Math.abs(i) <= 2) continue; const x = i * 3.4, z = 52; this.box(this.paint(i % 2 ? '#8c9490' : '#7d8682', 0.62), x, y(x, z) - 0.2, z, 3.3, 5.6, 0.22, 0); this.bar('ferro', [x, y(x, z) + 4, z - 0.1], [x, y(x, z), z - 3.4], 0.1, '#6d7370'); }
     this.seg(-70, 51.6, 70, 51.6);
     for (const x of [-20, 22]) bags(this, x, y(x, 50), 50, 7, 4);
     // triagem: tendas, macas, cadeiras em fila
@@ -77,11 +78,14 @@ export class Terreiro extends Place {
     const caps: Spray[] = [];
     for (const [i, c] of [-8.9, -5.6, 5.6, 8.9].entries()) for (const f of [1, -1]) {
       const z = dz + f * 7.25, b = y(dx + c, z);
-      hera(this, dx + c, b + 0.2, z + f * 0.8, f > 0 ? 0 : Math.PI, 1.9, 13, 90, 50 + i * 3 + f);
+      // a coluna da seta fica limpa em baixo
+      const up = c === 5.6 && f > 0 ? 3.2 : 0.2;
+      hera(this, dx + c, b + up, z + f * 0.8, f > 0 ? 0 : Math.PI, 1.9, 13.2 - up, 90, 50 + i * 3 + f);
       for (const e of [-1, 1]) hera(this, dx + c + e * 0.7, b + 0.2, z, e * Math.PI / 2, 1.5, 9, 34, 70 + i * 3 + f + e);
       for (let k = 0; k < 8; k++) { const a = (k * 2.4) % 6.283; caps.push([dx + c + Math.sin(a) * 0.62, b + 2.6 + k * 0.95, z + Math.cos(a) * 0.62, 0, a, 0, 1.3 + (k % 3) * 0.6]); }
     }
-    this.chalk('seta', dx + 5.6, y(dx + 5.6, dz + 8) + 1.6, dz + 8.13, 0, 0.55); // ainda húmida, do lado de quem chega
+    this.decal(drawn(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 8, 64, 64, 62); q.addColorStop(0, 'rgba(34,33,28,.92)'); q.addColorStop(0.6, 'rgba(38,37,30,.7)'); q.addColorStop(1, 'rgba(40,40,34,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), dx + 5.6, y(dx + 5.6, dz + 8) + 1.6, dz + 8.12, 1.68, 1.9, 0, 0);
+    this.chalk('seta', dx + 5.6, y(dx + 5.6, dz + 8) + 1.6, dz + 8.14, 0, 1.05); // ainda húmida, do lado de quem chega
     many(this, 'cogumelo', 'hi', caps);
     hera(this, dx, y(dx, F) + 9.4, F + 0.35, 0, 18, 6.5, 170, 91); for (const e of [-1, 1]) hera(this, dx + e * 4.05, y(dx, dz) + 0.1, dz, -e * Math.PI / 2, 12, 7.5, 130, 95 + e);
     // fachadas norte, de cada lado do Arco
