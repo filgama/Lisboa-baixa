@@ -48,7 +48,7 @@ import { clock, softenShadows, skipDarkLights, steadyPoints } from './render/sha
 import { mirrorEvery, mirrorScale, drawMirrors } from './render/water';
 import { refineClear, refineLater, refineStep, spreadCull } from './render/lod';
 import { Governor, ladder } from './render/governor';
-import { cullFields, around } from '../baixa/field.js';
+import { cullFields, captures, view } from '../baixa/field.js';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
 const MELEE_TIME = { axe: 0.52, knife: 0.26 } as const;
@@ -71,8 +71,10 @@ function softwareGl(): boolean {
   const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return false;
   const soft = detectSoftwareWebGL(gl); gl.getExtension('WEBGL_lose_context')?.loseContext(); return soft;
 }
+/** a distância conta-se às oitavas (1, 2, 4, 8 m…): dentro de cada uma agrupa-se por material, para não trocar de programa a cada peça */
+const band = (q: Drawn): number => Math.floor(Math.log2(Math.max(1, q.z)));
 /** de perto para longe: o que fica tapado não chega a ser pintado. `userData.rank`: 0 à frente, 9 no fim (céu) */
-const nearFirst = (a: Drawn, b: Drawn): number => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rank(a) - rank(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
+const nearFirst = (a: Drawn, b: Drawn): number => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rank(a) - rank(b) || band(a) - band(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
 interface Drawn { groupOrder: number; renderOrder: number; material: THREE.Material; z: number; id: number; object: THREE.Object3D }
 const rank = (q: Drawn): number => (q.object as THREE.SkinnedMesh).isSkinnedMesh ? 0 : (q.object.userData.rank as number | undefined) ?? 2;
 
@@ -277,7 +279,7 @@ export class SurvivalHorrorSandbox {
     const initH = Math.max(1, container.clientHeight);
     this.lastCanvasW = initW;
     this.lastCanvasH = initH;
-    this.renderer.setPixelRatio(this.pixelRatio(initW, initH));
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(initW, initH, false);
     this.renderer.setOpaqueSort(nearFirst);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -290,10 +292,8 @@ export class SurvivalHorrorSandbox {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     softenShadows();
     skipDarkLights();
-    // os telemóveis começam sem oclusão nem nevoeiro volumétrico
-    const touch = this.touch, dense = touch || this.renderer.getPixelRatio() >= 1.5;
-    if (!this.contextLost) this.post = new PostFx(this.renderer, FORCED !== null ? (Number(FORCED) as PostLevel) : this.isSoftwareGl ? 0 : touch ? 1 : 2, dense ? 2 : 4);
-    if (!this.contextLost && !this.isSoftwareGl) this.governor = new Governor(ladder(!touch));
+    if (!this.contextLost) this.post = new PostFx(this.renderer, FORCED !== null ? (Number(FORCED) as PostLevel) : this.isSoftwareGl ? 0 : this.touch ? 1 : 2, this.samples(initW, initH));
+    if (!this.contextLost && !this.isSoftwareGl) { const l = this.rungs(initW, initH); this.governor = new Governor(l.steps, l.start); if (FORCED === null && this.post) this.post.scale = this.governor.now.scale; }
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -458,7 +458,7 @@ export class SurvivalHorrorSandbox {
       void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined).then(() => { w.ready = true; });
       this.renderer.setRenderTarget(null);
     }
-    if (!refineStep(24) && !late) return true;
+    if (!refineStep(24, true) && !late) return true;
     if (!w.ready && !late) return true;
     this.post?.rescan(); this.draw();
     if (++w.drawn < 3 && !late) return true;
@@ -1677,17 +1677,18 @@ export class SurvivalHorrorSandbox {
   private post: PostFx | null = null;
   private readonly air: Air = { density: 0, colour: new THREE.Color(), floor: 0, time: 0, lamp: null };
   /** escolhe as peças repetidas que o olhar apanha */
-  private choose(): void { cullFields(this.scene, this.camera); spreadCull(this.scene, this.camera, around.value); }
+  private choose(): void { cullFields(this.scene, this.camera); spreadCull(this.scene, this.camera); }
   private draw(): void {
     clock.value = this.elapsedTime;
     const a = this.air, full = !!this.post?.level;
-    mirrorEvery.value = full ? 1 : 3; mirrorScale.value = full ? this.post!.scale * (this.post!.level === 2 ? 1 : 0.75) : 1;
+    mirrorEvery.value = !full ? 3 : this.post!.misty ? 1 : 2; view.height = this.renderer.domElement.height * (this.post?.scale ?? 1); mirrorScale.value = full ? this.post!.scale * (this.post!.level === 2 ? 1 : 0.75) : 1;
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
     refineStep(3);
     this.post?.timer.begin();
     this.choose();
+    for (const f of captures) f(this.renderer, this.scene);
     drawMirrors(this.renderer, this.scene, this.camera);
     if (this.post) this.post.render(this.scene, this.camera, a); else this.renderer.render(this.scene, this.camera);
     this.post?.timer.end();
@@ -1701,15 +1702,15 @@ export class SurvivalHorrorSandbox {
     if (g.feed(p.timer.seen > 12 ? p.timer.ms : 0, dt)) this.applyRung(had);
   }
   private applyRung(had: boolean): void {
-    const g = this.governor!, p = this.post!; p.level = g.now.level; p.scale = g.now.scale; p.timer.reset();
+    const g = this.governor!, p = this.post!; p.level = g.now.level; p.scale = g.now.scale; p.misty = g.now.air; p.timer.reset();
     if (had !== g.now.shadows) { this.renderer.shadowMap.enabled = g.now.shadows; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach((q) => { q.needsUpdate = true; }); }); }
   }
   private governor: Governor | null = null;
-  /** píxeis a mais não se veem: num ecrã 4K a cena desenha-se a 1440p */
-  private pixelRatio(w: number, h: number): number {
-    if (this.isSoftwareGl) return 1;
-    return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((this.touch ? 2.1e6 : 3.7e6) / (w * h)));
-  }
+  /** a tela tem os píxeis do ecrã; a cena pode ter menos, e o passo final amplia-a */
+  private pixelRatio(): number { return this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2); }
+  /** num ecrã Retina ou 4K começa-se por 3,7 milhões de píxeis (2,1 num telemóvel) e sobe-se se a placa puder */
+  private rungs(w: number, h: number): ReturnType<typeof ladder> { return ladder(!this.touch, Math.min(1, Math.sqrt((this.touch ? 2.1e6 : 3.7e6) / (w * h * this.pixelRatio() ** 2)))); }
+  private samples(w: number, h: number): number { return this.touch || w * h * this.pixelRatio() ** 2 > 3.2e6 ? 2 : 4; }
   private touch = false;
 
   private handleResize = (): void => {
@@ -1721,8 +1722,10 @@ export class SurvivalHorrorSandbox {
     this.lastCanvasH = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(this.pixelRatio(w, h));
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(w, h, false);
+    if (this.post) this.post.samples = this.samples(w, h);
+    if (this.governor && FORCED === null) { const l = this.rungs(w, h); this.governor.refit(l.steps, l.start); this.applyRung(this.renderer.shadowMap.enabled); }
   };
 
   private scheduleResize = (): void => {
@@ -2033,6 +2036,7 @@ export class SurvivalHorrorSandbox {
   private handleContextRestored = (): void => {
     if (this.disposed) return;
     this.contextLost = false;
+    this.post?.timer.restore(); this.governor?.hold();
     this.envTexture.dispose();
     this.envTexture = createHospitalOvercastEnvTexture(this.renderer);
     if (!this.level.sky) this.scene.environment = this.envTexture;

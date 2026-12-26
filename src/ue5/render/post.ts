@@ -36,6 +36,8 @@ export class PostFx {
   level: PostLevel;
   /** fração da resolução do ecrã a que a cena se desenha; o passo final amplia com nitidez */
   scale = 1;
+  /** sem isto não há nevoeiro nem oclusão: o último recurso */
+  misty = true;
   readonly timer: GpuTimer;
   readonly target: THREE.WebGLRenderTarget;
   private readonly half: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
@@ -52,7 +54,10 @@ export class PostFx {
   private readonly blur: THREE.ShaderMaterial;
   private readonly down: THREE.ShaderMaterial;
   private readonly up: THREE.ShaderMaterial;
+  private readonly merge: THREE.ShaderMaterial;
   private readonly final: THREE.ShaderMaterial;
+  /** a cena com o ar, antes de ampliar */
+  private readonly joined: THREE.WebGLRenderTarget;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, level: PostLevel, samples = 4) {
     this.level = level;
@@ -61,6 +66,7 @@ export class PostFx {
     this.target = hdr({ depthBuffer: true, samples });
     this.target.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.half = [hdr(), hdr()];
+    this.joined = hdr(small(renderer));
     // o brilho não precisa de alfa: 11-11-10 bits, metade da largura de banda
     for (let i = 0; i < MIPS; i++) this.mips.push(hdr(small(renderer)));
     this.quad.frustumCulled = false;
@@ -131,29 +137,54 @@ export class PostFx {
       void main(){gl_FragColor=vec4((t(0.,0.)*4.+(t(1.,0.)+t(-1.,0.)+t(0.,1.)+t(0.,-1.))*2.+t(1.,1.)+t(-1.,1.)+t(1.,-1.)+t(-1.,-1.))/16.,1.);}`,
       { tMap: null, uTexel: new THREE.Vector2() }, { blending: THREE.AdditiveBlending, transparent: true });
 
-    this.final = pass(`uniform sampler2D tMap,tBloom,tAir,tDepth;uniform vec2 uHalf,uNF;uniform float uAir,uBloom,uExpo,uSharp;uniform vec2 uPx;varying vec2 vUv;${IGN}
-      float lin(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
-      // o ar foi calculado a metade: junta só vizinhos à mesma distância
-      vec4 air(){float c=lin(textureLod(tDepth,vUv,0.).r),w=1e-4;vec4 s=texture2D(tAir,vUv)*w;
+    // o ar foi calculado a metade: junta só vizinhos à mesma distância
+    const JOIN = `float lin(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
+      vec4 airAt(float c){float w=1e-4;vec4 s=texture2D(tAir,vUv)*w;
         for(int i=0;i<4;i++){vec2 u=vUv+(vec2(float(i&1),float(i>>1))-.5)*uHalf;float k=1./(.02+abs(lin(textureLod(tDepth,u,0.).r)-c)/max(c,.1));s+=texture2D(tAir,u)*k;w+=k;}return s/w;}
-      // ampliação com contraste local: devolve a aresta que a resolução mais baixa amolece, sem halos
+      // numa silhueta o píxel já traz as duas cores misturadas: o ar mistura-se na mesma conta, senão a aresta sai picotada
+      vec4 air(){vec2 t=1./vec2(textureSize(tDepth,0));float c=lin(textureLod(tDepth,vUv,0.).r);
+        vec4 d=vec4(lin(textureLod(tDepth,vUv+vec2(t.x,0.),0.).r),lin(textureLod(tDepth,vUv-vec2(t.x,0.),0.).r),lin(textureLod(tDepth,vUv+vec2(0.,t.y),0.).r),lin(textureLod(tDepth,vUv-vec2(0.,t.y),0.).r));
+        vec4 a=airAt(c);float lo=min(c,min(min(d.x,d.y),min(d.z,d.w))),hi=max(c,max(max(d.x,d.y),max(d.z,d.w)));
+        if(hi>lo*1.15+.1){float m=(lo+hi)*.5,k=dot(step(vec4(m),d),vec4(.15))+step(m,c)*.4;a=mix(airAt(lo),airAt(hi),k);}
+        return a;}
+      vec3 join(vec3 c){vec4 a=air();float l=dot(c,vec3(.3,.59,.11))*uExpo;return c*mix(a.a,1.,smoothstep(.5,2.5,l)*.7)+a.rgb;}`;
+    // ao ampliar, o ar junta-se antes: depois, a profundidade de baixa resolução recortava as silhuetas em escada
+    this.merge = pass(`uniform sampler2D tMap,tAir,tDepth;uniform vec2 uHalf,uNF;uniform float uExpo;varying vec2 vUv;
+      ${JOIN}
+      void main(){vec3 c=texture2D(tMap,vUv).rgb;gl_FragColor=vec4(join(c.r+c.g+c.b>=0.?c:vec3(0.)),1.);}`, { tMap: this.target.texture, tAir: this.half[0].texture, tDepth: this.target.depthTexture, uHalf: new THREE.Vector2(), uNF: new THREE.Vector2(), uExpo: 1 });
+    this.final = pass(`uniform sampler2D tMap,tBloom,tAir,tDepth;uniform vec2 uHalf,uNF;uniform float uAir,uBloom,uExpo,uGrow;uniform vec2 uPx;varying vec2 vUv;${IGN}
+      ${JOIN}
       vec3 pick(vec2 u){vec3 c=texture2D(tMap,u).rgb;return c.r+c.g+c.b>=0.?c:vec3(0.);}
-      float lum(vec3 c){float l=dot(c,vec3(.3,.59,.11))*uExpo;return l/(1.+l);}
-      vec3 sharp(){vec3 c=pick(vUv);if(uSharp<=0.)return c;
-        vec3 n=pick(vUv+vec2(0.,uPx.y)),s=pick(vUv-vec2(0.,uPx.y)),e=pick(vUv+vec2(uPx.x,0.)),w=pick(vUv-vec2(uPx.x,0.));
-        float a=lum(n),b=lum(s),d=lum(e),f=lum(w),m=lum(c),lo=min(m,min(min(a,b),min(d,f))),hi=max(m,max(max(a,b),max(d,f)));
-        float k=-sqrt(clamp(min(lo,1.-hi)/max(hi,1e-3),0.,1.))*uSharp;
-        return max((c+(n+s+e+w)*k)/(1.+4.*k),vec3(0.));}
-      void main(){vec3 c=sharp();
-        if(uAir>.5){vec4 a=air();float l=dot(c,vec3(.3,.59,.11))*uExpo;c=c*mix(a.a,1.,smoothstep(.5,2.5,l)*.7)+a.rgb;}
+      // comprimida como o olho a vê: uma lâmpada não esmaga a aresta ao lado
+      vec4 soft(ivec2 p){vec3 c=texelFetch(tMap,clamp(p,ivec2(0),textureSize(tMap,0)-1),0).rgb*uExpo;c=c.r+c.g+c.b>=0.?c:vec3(0.);c/=1.+max(c.r,max(c.g,c.b));return vec4(c,dot(c,vec3(.3,.59,.11)));}
+      // ampliação que segue as arestas, segundo a ideia do FSR 1 (AMD): doze vizinhos num filtro esticado ao longo da aresta
+      vec3 grow(){
+        vec2 q=vUv/uPx-.5,f=fract(q);ivec2 o=ivec2(floor(q));
+        vec4 b=soft(o+ivec2(0,-1)),c=soft(o+ivec2(1,-1)),e=soft(o+ivec2(-1,0)),g=soft(o),h=soft(o+ivec2(1,0)),i=soft(o+ivec2(2,0)),
+          j=soft(o+ivec2(-1,1)),k=soft(o+ivec2(0,1)),l=soft(o+ivec2(1,1)),m=soft(o+ivec2(2,1)),n=soft(o+ivec2(0,2)),p=soft(o+ivec2(1,2));
+        // inclinação da luz em cada um dos quatro píxeis do meio
+        vec4 w=vec4((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y);
+        vec2 d=vec2(h.a-e.a,k.a-b.a)*w.x+vec2(i.a-g.a,l.a-c.a)*w.y+vec2(l.a-j.a,n.a-g.a)*w.z+vec2(m.a-k.a,p.a-h.a)*w.w;
+        float r=dot(d,d);vec3 lo=min(min(g.rgb,h.rgb),min(k.rgb,l.rgb)),hi=max(max(g.rgb,h.rgb),max(k.rgb,l.rgb));
+        float edge=smoothstep(.02,.22,sqrt(r));d=r<1e-7?vec2(1.,0.):d*inversesqrt(r);
+        float st=1./max(abs(d.x),abs(d.y));vec2 len=vec2(1.+(st-1.)*edge,1.-.5*edge);float lob=.5-.29*edge,cut=1./lob;
+        vec4 s=vec4(0.);
+        #define TAP(P,C) {vec2 v=vec2(P)-f;v=vec2(dot(v,d),dot(v,vec2(-d.y,d.x)))*len;float x=min(dot(v,v),cut),a=.4*x-1.,z=lob*x-1.;a*=a;z*=z;s+=vec4(C.rgb,1.)*(1.5625*a-.5625)*z;}
+        TAP(vec2(0.,-1.),b) TAP(vec2(1.,-1.),c) TAP(vec2(-1.,0.),e) TAP(vec2(0.,0.),g) TAP(vec2(1.,0.),h) TAP(vec2(2.,0.),i)
+        TAP(vec2(-1.,1.),j) TAP(vec2(0.,1.),k) TAP(vec2(1.,1.),l) TAP(vec2(2.,1.),m) TAP(vec2(0.,2.),n) TAP(vec2(1.,2.),p)
+        vec3 t=clamp(s.rgb/s.a,lo,hi);return t/(max(1e-3,1.-max(t.r,max(t.g,t.b)))*uExpo);}
+      void main(){vec3 c=uGrow>.5?grow():pick(vUv);
+        if(uAir>.5)c=join(c);
         c+=texture2D(tBloom,vUv).rgb*uBloom/uExpo;
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor.rgb+=(ign(gl_FragCoord.xy)-.5)/255.;
-      }`, { tMap: this.target.texture, tBloom: this.mips[0].texture, tAir: this.half[0].texture, tDepth: this.target.depthTexture, uHalf: new THREE.Vector2(), uNF: new THREE.Vector2(), uAir: 0, uBloom: 0.16, uExpo: 1, uSharp: 0, uPx: new THREE.Vector2() }, { toneMapped: true });
+      }`, { tMap: this.target.texture, tBloom: this.mips[0].texture, tAir: this.half[0].texture, tDepth: this.target.depthTexture, uHalf: new THREE.Vector2(), uNF: new THREE.Vector2(), uAir: 0, uBloom: 0.16, uExpo: 1, uGrow: 0, uPx: new THREE.Vector2() }, { toneMapped: true });
   }
 
+  /** amostras por píxel; num ecrã denso bastam duas */
+  set samples(n: number) { if (this.target.samples !== n) { this.target.samples = n; this.target.dispose(); } }
   private fit(): void {
     const s = this.renderer.getDrawingBufferSize(this.size), w = Math.max(2, Math.round(s.x * this.scale)), h = Math.max(2, Math.round(s.y * this.scale));
     // o ar é difuso: acima de 960 de largura só custava mais
@@ -176,7 +207,7 @@ export class PostFx {
     r.render(scene, camera);
 
     const depth = this.target.depthTexture, auto = r.autoClear;
-    {
+    if (this.misty) {
       const u = this.air.uniforms, w = this.half[0].width, h = this.half[0].height;
       u.tDepth.value = depth; u.uInvP.value = camera.projectionMatrixInverse; u.uCam.value = camera.matrixWorld;
       u.uSteps.value = this.level === 2 ? FINE : LIGHT;
@@ -206,9 +237,15 @@ export class PostFx {
     r.autoClear = auto;
 
     const f = this.final.uniforms;
-    f.uAir.value = 1; f.uExpo.value = r.toneMappingExposure;
+    f.uAir.value = this.misty ? 1 : 0; f.uExpo.value = r.toneMappingExposure;
     f.uHalf.value.set(1 / this.half[0].width, 1 / this.half[0].height); f.uNF.value.set(camera.near, camera.far);
-    f.uPx.value.set(1 / this.target.width, 1 / this.target.height); f.uSharp.value = this.scale < 0.99 ? 0.08 + 0.1 * (1 - this.scale) : 0;
+    f.uPx.value.set(1 / this.target.width, 1 / this.target.height); f.uGrow.value = this.target.width < this.size.x ? 1 : 0;
+    const up = f.uGrow.value > 0; f.tMap.value = this.target.texture;
+    if (up && this.misty) {
+      const g = this.merge.uniforms; if (this.joined.width !== this.target.width || this.joined.height !== this.target.height) this.joined.setSize(this.target.width, this.target.height);
+      g.uHalf.value.copy(f.uHalf.value); g.uNF.value.copy(f.uNF.value); g.uExpo.value = f.uExpo.value; this.run(this.merge, this.joined);
+      f.tMap.value = this.joined.texture; f.uAir.value = 0;
+    }
     this.run(this.final, null);
   }
 
@@ -242,8 +279,8 @@ export class PostFx {
   dispose(): void {
     this.timer.dispose();
     this.target.depthTexture?.dispose();
-    [this.target, ...this.half, ...this.mips].forEach((t) => t.dispose());
-    [this.air, this.blur, this.down, this.up, this.final].forEach((m) => m.dispose());
+    [this.target, this.joined, ...this.half, ...this.mips].forEach((t) => t.dispose());
+    [this.air, this.blur, this.down, this.up, this.merge, this.final].forEach((m) => m.dispose());
     this.noise.dispose();
     this.quad.geometry.dispose();
   }
@@ -254,9 +291,9 @@ export class GpuTimer {
   ms = 0;
   /** quantas medidas já chegaram */
   seen = 0;
-  readonly able: boolean;
+  able: boolean;
   private readonly gl: WebGL2RenderingContext;
-  private readonly ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private readonly wait: WebGLQuery[] = [];
   private open = false;
   constructor(r: THREE.WebGLRenderer) { this.gl = r.getContext() as WebGL2RenderingContext; this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.able = !!this.ext; }
@@ -271,5 +308,7 @@ export class GpuTimer {
   }
   end(): void { if (this.open) { this.gl.endQuery(this.ext!.TIME_ELAPSED_EXT); this.open = false; } }
   reset(): void { this.ms = 0; this.seen = 0; }
+  /** depois de perder o contexto as perguntas antigas nunca mais têm resposta */
+  restore(): void { this.wait.length = 0; this.open = false; this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.able = !!this.ext; this.reset(); }
   dispose(): void { this.wait.forEach((q) => this.gl.deleteQuery(q)); this.wait.length = 0; }
 }
