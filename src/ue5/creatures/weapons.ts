@@ -124,4 +124,4 @@ export function weaponGeometry(id: WeaponId): THREE.BufferGeometry {
 /** boca do cano, no referencial da arma */
 export const MUZZLE: Record<WeaponId, V3> = { pistol: [0, 0.058, 0.185], shotgun: [0, 0.052, 0.745], rifle: [0, 0.052, 0.83], axe: [0, 0.56, 0.1], flamethrower: [0, 0.165, 0.72], knife: [0, 0.2, 0] };
 /** onde pousa a mão esquerda */
-export const SUPPORT: Partial<Record<WeaponId, V3>> = { shotgun: [0.01, 0.004, 0.41], rifle: [0.01, 0.018, 0.34], flamethrower: [0.006, 0.15, 0.47], axe: [0, 0.17, 0] };
+export const SUPPORT: Partial<Record<WeaponId, V3>> = { shotgun: [0.01, 0.004, 0.41], rifle: [0.01, 0.018, 0.34], flamethrower: [0.006, 0.135, 0.4], axe: [0, 0.17, 0] };

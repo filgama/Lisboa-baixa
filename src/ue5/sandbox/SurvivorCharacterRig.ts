@@ -58,9 +58,9 @@ export function tapeTexture(): THREE.Texture {
 
 /** armas às costas: posição e rotação no peito */
 const PACK: Partial<Record<WeaponId, { at: [number, number, number]; r: [number, number, number] }>> = {
-  flamethrower: { at: [0.17, -0.3, -0.3], r: [-1.42, 0.1, 0.16] },
-  axe: { at: [-0.13, -0.3, -0.43], r: [0, Math.PI / 2, 0.1] },
-  shotgun: { at: [-0.22, -0.2, -0.33], r: [-1.5, 0, -0.16] },
+  flamethrower: { at: [0.13, -0.36, -0.385], r: [-1.5, 0, 0.1] },
+  axe: { at: [-0.13, -0.03, -0.37], r: [Math.PI, Math.PI / 2, 0.42] }, // lâmina para baixo: não tapa a vista
+  shotgun: { at: [0.215, 0.04, -0.23], r: [1.5, 0, -0.05] },
 };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const LONG: Partial<Record<WeaponId, true>> = { shotgun: true, rifle: true, flamethrower: true };
@@ -119,6 +119,7 @@ export class SurvivorRig {
     const hero = (this.hero = HEROES[who]), body = survivorGeometry(soft, who), { bones, skeleton } = makeSkeleton(hero.J);
     this.material = organicMaterial(0.35, bodyMaps(hero.body));
     this.bones = bones;
+    organicU(this.material).uHero.value = 0.13;
     this.mesh = new THREE.SkinnedMesh(body, this.material);
     this.mesh.add(bones[0]);
     this.mesh.bind(skeleton);
@@ -134,6 +135,7 @@ export class SurvivorRig {
       m.castShadow = !soft;
       m.visible = false;
       m.position.set(...this.hero.R);
+      if (id === 'flamethrower') { m.position.y += 0.07; m.position.z -= 0.03; } // o punho fica à frente da origem do modelo
       m.rotation.x = Math.PI / 2;
       bones[B.handR].add(m);
       this.held.set(id, m);
@@ -170,15 +172,30 @@ export class SurvivorRig {
     this.qR.copy(RX);
   }
 
-  /** luva rasgada com a palma queimada, na palma da mão esquerda */
+  /** queimadura na palma esquerda: decalque recortado da própria mão, para assentar em cada prega */
   private wound(): void {
-    const raw = new THREE.MeshStandardMaterial({ color: '#8e2414', emissive: '#3a0803', emissiveIntensity: 0.5, roughness: 0.32 }), deep = new THREE.MeshStandardMaterial({ color: '#4a0f09', roughness: 0.25 }), hide = new THREE.MeshStandardMaterial({ color: '#24140d', roughness: 0.8, side: THREE.DoubleSide }), [x, y, z] = this.hero.L;
-    const spot = (r: number, dy: number, dz: number, m: THREE.Material, k: number) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10).scale(0.32, 1.25, 1), m); o.position.set(x - 0.02 - k, y + dy, z + dz); this.burn.add(o); };
-    spot(0.027, 0.02, 0, raw, 0); spot(0.012, 0.028, 0.008, deep, 0.006); spot(0.009, 0.008, -0.009, deep, 0.006);
-    // couro levantado à volta do rasgão
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283, f = new THREE.Mesh(new THREE.CircleGeometry(0.011, 3), hide); f.position.set(x - 0.029, y + 0.02 + Math.sin(a) * 0.033, z + Math.cos(a) * 0.026); f.rotation.set(a, Math.PI / 2 - 0.5, 0, 'XYZ'); this.burn.add(f); }
     this.burn.visible = false;
     this.bones[B.handL].add(this.burn);
+    if (typeof document === 'undefined' || this.who !== 'tomas') return;
+    const c = document.createElement('canvas'), g = c.getContext('2d')!, N = 256;
+    c.width = c.height = N;
+    let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // couro chamuscado à volta, depois a carne viva, bolhas rebentadas e fibras de luva por cima
+    const blob = (r: number, rough: number, fill: string) => { g.beginPath(); for (let k = 0; k <= 60; k++) { const a = (k / 60) * 6.283, q = r * (1 + rough * (Math.sin(a * 3 + 1) * 0.35 + Math.sin(a * 7 + 2) * 0.3 + (R() - 0.5) * 0.9)); g.lineTo(128 + Math.cos(a) * q, 128 + Math.sin(a) * q * 0.86); } g.closePath(); g.fillStyle = fill; g.fill(); };
+    for (let k = 0; k < 9; k++) blob(116 - k * 5, 0.14, 'rgba(9,6,4,.2)');
+    blob(74, 0.24, '#0f0805'); blob(66, 0.24, '#4d140c'); blob(56, 0.3, '#5f1d15'); blob(36, 0.5, '#7c3426');
+    for (let k = 0; k < 420; k++) { const a = R() * 6.283, r = Math.sqrt(R()) * 58, l = 1 + R() * 5; g.fillStyle = ['rgba(38,8,6,.45)', 'rgba(170,78,54,.35)', 'rgba(206,150,104,.22)', 'rgba(80,14,10,.5)'][k % 4]; g.beginPath(); g.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r * 0.86, l, l * 0.6, R() * 3, 0, 7); g.fill(); }
+    for (let k = 0; k < 26; k++) { const a = (k / 26) * 6.283 + R() * 0.2, r0 = 72 + R() * 6, r1 = 30 + R() * 32; g.strokeStyle = k % 3 ? '#1b100a' : '#3a2417'; g.lineWidth = 1 + R() * 2.6; g.beginPath(); g.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0 * 0.86); g.quadraticCurveTo(128 + Math.cos(a + 0.2) * 60, 128 + Math.sin(a + 0.2) * 50, 128 + Math.cos(a + 0.1) * r1, 128 + Math.sin(a + 0.1) * r1 * 0.86); g.stroke(); }
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+    const geo = this.mesh.geometry, P = geo.attributes.position, Q = geo.attributes.normal, S = geo.attributes.skinIndex, I = geo.index!, J = this.hero.J[B.handL], C = [-0.03, -0.045, 0.02], size = 0.078, pos: number[] = [], nor: number[] = [], uv: number[] = [];
+    for (let t = 0; t < I.count; t += 3) {
+      const v = [I.getX(t), I.getX(t + 1), I.getX(t + 2)];
+      if (!v.every((k) => S.getX(k) === B.handL && Q.getX(k) < -0.12 && Math.hypot(P.getX(k) - J[0] - C[0], P.getY(k) - J[1] - C[1], P.getZ(k) - J[2] - C[2]) < size * 0.72)) continue;
+      for (const k of v) { const x = P.getX(k) - J[0], y = P.getY(k) - J[1], z = P.getZ(k) - J[2]; pos.push(x + Q.getX(k) * 0.0007, y + Q.getY(k) * 0.0007, z + Q.getZ(k) * 0.0007); nor.push(Q.getX(k), Q.getY(k), Q.getZ(k)); uv.push(0.5 + (z - C[2]) / size, 0.5 + (y - C[1]) / size); }
+    }
+    const d = new THREE.BufferGeometry();
+    d.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); d.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); d.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    this.burn.add(new THREE.Mesh(d, new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.42, bumpMap: map, bumpScale: 1.4, color: '#b9a8a0', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
   }
   /** mostra na mochila o que não está nas mãos */
   carry(list: Iterable<WeaponId>, active: WeaponId | null): void { const on = new Set(list); for (const [id, m] of this.pack) m.visible = on.has(id) && id !== active; }
@@ -187,13 +204,19 @@ export class SurvivorRig {
   /** mostrador do relógio, usado do lado de dentro do pulso esquerdo, e a fita da proteção civil presa à mochila */
   private dress(dark: THREE.Material): void {
     const J = this.hero.J, a = J[B.foreL], h = J[B.handL], w = new THREE.Group(), at = V(h[0] - a[0], h[1] - a[1], h[2] - a[2]);
-    w.position.copy(at).multiplyScalar(0.8).add(V(-0.037, 0, 0));
-    w.rotation.y = -Math.PI / 2; w.name = 'relogio';
+    // do lado de dentro do pulso, pousado na correia e perpendicular ao antebraço
+    const up = at.clone().normalize().negate(), out = V(-1, 0, 0.12).addScaledVector(up, up.x).normalize(), side = new THREE.Vector3().crossVectors(up, out);
+    w.position.copy(at).multiplyScalar(this.who === 'tomas' ? 1 : 0.8).addScaledVector(up, this.who === 'tomas' ? 0.03 : 0).addScaledVector(out, this.who === 'tomas' ? 0.044 : 0.037);
+    w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().negate(), side, out)); w.name = 'relogio';
     const own = prop('relogio', 'caixa');
     if (own) {
       const m = own.mat.clone(); m.emissiveMap = m.map; m.emissive.set('#8fb39a'); m.emissiveIntensity = 0.3; m.transparent = false;
       const add = (part: string, z: number, mat: THREE.Material) => { const o = propMesh('relogio', part, mat)!; o.position.z = z; w.add(o); return o; }, lume = new THREE.MeshStandardMaterial({ color: '#efe8d2', emissive: '#cfe8b8', emissiveIntensity: 0.6 });
-      add('caixa', 0.002, m);
+      const body = add('caixa', 0.002, m) as THREE.Mesh, g = body.geometry.clone(), P = g.attributes.position, I = g.index!, keep: number[] = [];
+      // o vidro do modelo vem opaco e tapava o mostrador
+      for (let t = 0; t < I.count; t += 3) { const q = [I.getX(t), I.getX(t + 1), I.getX(t + 2)]; if (!q.every((k) => P.getZ(k) > 0.0043 && Math.hypot(P.getX(k), P.getY(k)) < 0.0185)) keep.push(...q); }
+      g.setIndex(keep); body.geometry = g;
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0168, 32), new THREE.MeshStandardMaterial({ color: '#dfe9ea', transparent: true, opacity: 0.1, roughness: 0.05, depthWrite: false })); lens.position.z = 0.0086; w.add(lens);
       this.watchHands.push(add('hora', 0.0036, lume), add('minuto', 0.004, lume));
     } else {
       const face = new THREE.Mesh(new THREE.CircleGeometry(0.0185, 24), new THREE.MeshStandardMaterial({ color: '#e9e2cf', roughness: 0.4 }));
@@ -219,7 +242,7 @@ export class SurvivorRig {
     this.bones[B.chest].add(this.tape);
     // rádio de curto alcance, preso ao peito
     const radio = propMesh('radio');
-    if (radio) { radio.position.set(0.115, 0.03, 0.165); radio.rotation.set(-0.12, 0.25, 0.05); radio.scale.setScalar(0.8); this.bones[B.chest].add(radio); this.radio = radio; }
+    if (radio) { radio.position.set(0.125, 0.02, 0.125); radio.rotation.set(-0.12, 0.25, 0.05); radio.scale.setScalar(0.8); this.bones[B.chest].add(radio); this.radio = radio; }
   }
 
   radio: THREE.Object3D | null = null;

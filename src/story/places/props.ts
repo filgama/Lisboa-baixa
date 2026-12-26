@@ -105,7 +105,14 @@ export function hera(p: Place, x: number, y: number, z: number, ry: number, w: n
 /** tufos de musgo a escorrer */
 export function moss(p: Place, at: V3[], size: number, seed = 3, parent?: THREE.Object3D): void {
   const R = seeded(seed);
-  for (const [x, y, z] of at) for (let k = 0; k < 4; k++) { const r = size * (0.35 + R() * 0.5); p.add('lodo', new THREE.IcosahedronGeometry(r, 1).scale(1, 0.5 + R() * 0.7, 0.8).translate(x + (R() - 0.5) * size * 2.2, y - k * size * 0.2, z + (R() - 0.5) * size), R() < 0.5 ? '#6f8f3c' : '#4c6a2e', parent); }
+  // almofadas baixas e esfiapadas, baças: nada de esferas
+  const tint = ['#3b4a22', '#4d5a2a', '#2e3a1f'].map((c) => p.paint(c, 0.97));
+  for (const [x, y, z] of at) for (let k = 0; k < 5; k++) {
+    const r = size * (0.32 + R() * 0.4), g = new THREE.IcosahedronGeometry(r, 4), a = g.attributes.position, s = R() * 40;
+    for (let i = 0; i < a.count; i++) { const X = a.getX(i) / r, Y = a.getY(i) / r, Z = a.getZ(i) / r, f = 0.72 + 0.2 * Math.sin(X * 4.1 + s) * Math.cos(Z * 3.7 + s) + 0.14 * Math.sin(X * 11 + Y * 9 + s) * Math.sin(Z * 12 - s) + 0.1 * Math.sin(X * 29 + s) * Math.sin(Y * 31) * Math.sin(Z * 27 + s); a.setXYZ(i, a.getX(i) * f, a.getY(i) * f * (Y < 0 ? 0.9 : 0.42), a.getZ(i) * f * 0.8); }
+    g.computeVertexNormals();
+    p.add(tint[k % 3], g.translate(x + (R() - 0.5) * size * 2.6, y - k * size * 0.08, z + (R() - 0.5) * size), null, parent);
+  }
   many(p, 'hera', 'viva', at.map(([x, y, z]) => [x, y - size * 0.5, z, 1.3 + R() * 0.5, R() * 6.28, R() * 6.28, size * 1.9]), parent);
 }
 /** raiz grossa que levanta a calçada */

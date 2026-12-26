@@ -293,7 +293,7 @@ export class Elevador extends Place {
     yield* this.film({ from: a.from, to: [a.from[0] * 0.98, a.from[1] - 0.01, a.from[2]], look: a.look, time: 3.2, fov: 30 });
     this.wrist = 0;
     const e = this.host.eye?.();
-    if (e) yield* this.film({ from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 3.4, fov: 30, fovTo: e.fov });
+    if (e) yield* this.film({ from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 3.6, fov: 30, fovTo: e.fov, arc: [0.25, 0.5] });
     this.frozen = false;
     // a lâmpada chia sempre que o cabo estremece
     let shiver = 1.2, live = true;

@@ -9,7 +9,7 @@ const BAYS = [16, 8, 0, -8, -16], X = 5.4;
 interface Fire { x: number; z: number; on: boolean }
 interface Pillar { g: THREE.Group; x: number; z: number; fall: number }
 export class Nave extends Place {
-  spawn = { x: 0, z: 23, yaw: Math.PI };
+  spawn = { x: 0, z: 20.5, yaw: Math.PI };
   private readonly fires: Fire[] = [];
   private readonly pillars = new Map<string, Pillar>();
   private readonly hung = new THREE.Group();
@@ -88,10 +88,10 @@ export class Nave extends Place {
       moss(this, [[0.6, 0.75, 0.6], [-0.7, 0.7, 0.5]], 0.24, k, g);
     }
     for (const s of [-1, 1]) for (let i = 0; i < 6; i++) hera(this, s * 12.3, 0.1, 20 - i * 8 + 3.4, -s * Math.PI / 2, 2.6, 8, 60, 200 + i * 2 + s);
-    hera(this, 0, 0.1, 24.4, Math.PI, 20, 9, 160, 230);
+    hera(this, 0, 0.1, 24.85, Math.PI, 20, 9, 160, 230);
     for (const z of BAYS) hera(this, 0, 13.6, z + 0.45, 0, 7, 3.4, 40, 240 + z);
-    for (const [x, z, r, t] of [[-3.4, 14, 0.2, 0], [3.2, 17, -0.3, 1.2], [2.8, 5, 0.5, 0], [-2.9, -8, -0.4, 1.4]]) { const g = new THREE.Group(); g.position.set(x, t ? 0.22 : 0, z); g.rotation.set(0, r, t); this.world.add(g); this.box('madeira', 0, 0.42, 0, 2.2, 0.07, 0.4, 0, '#7a5636', g); this.box('madeira', 0, 0.62, -0.2, 2.2, 0.4, 0.05, 0, '#7a5636', g); for (const e of [-0.9, 0.9]) this.box('madeira', e, 0, 0, 0.08, 0.42, 0.38, 0, '#5d4028', g); this.block(x, z, 2.2, 0.5, r); }
-    for (const [x, z, i, r] of [[1.2, 10, 0, 0.6], [-1.6, 7, 1, 2.2], [2.2, -1, 2, 4], [-2, -13, 0, 1], [-8, 9, 1, 3], [8, -9, 2, 5]]) put(this, 'ramos', `r${i}`, x, 0.04, z, r, 1.4);
+    for (const [x, z, r, t] of [[-3.4, 14, 0.2, 0], [3.2, 16.4, -0.3, 1.57], [2.8, 5, 0.5, 0], [-2.9, -8, -0.4, 1.57]]) { const g = new THREE.Group(); g.position.set(x, t ? 0.22 : 0, z); g.rotation.set(t, r, 0, 'YXZ'); this.world.add(g); this.box('madeira', 0, 0.42, 0, 2.2, 0.07, 0.4, 0, '#7a5636', g); this.box('madeira', 0, 0.62, -0.2, 2.2, 0.4, 0.05, 0, '#7a5636', g); for (const e of [-0.9, 0.9]) this.box('madeira', e, 0, 0, 0.08, 0.42, 0.38, 0, '#5d4028', g); this.block(x, z, 2.2, 0.5, r); }
+    for (const [x, z, i, r] of [[9.6, 10, 0, 0.6], [-8.6, 16, 1, 2.2], [9.2, -1, 2, 4], [-9.2, -13, 0, 1], [-8, 9, 1, 3], [8, -9, 2, 5]]) put(this, 'ramos', `r${i}`, x, 0.04, z, r, 0.95);
   }
   /** nervura ogival entre dois pontos */
   private rib(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, rise: number, r: number): void {

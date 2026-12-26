@@ -40,7 +40,7 @@ export class Cais extends Place {
       this.seg(s * 8.4, 5, s * 45, 5);
       this.seg(s * 45, 5, s * 45, -20);
     }
-    this.seg(-8.4, 19.6, 8.4, 19.6);
+    this.seg(-8.4, 21, 8.4, 21);
     // cracas e algas até à linha da preia-mar
     const R = seeded(8);
     for (let i = 0; i < 260; i++) { const z = 7 + R() * 12, x = (R() - 0.5) * 16.4, y = this.floor(x, z); if (y > 2.6) continue; if (R() < 0.55) this.add('lodo', new THREE.SphereGeometry(0.03 + R() * 0.05, 5, 4).scale(1, 0.6, 1).translate(x, y + 0.01, z), '#c9c4ae'); else { const h = 0.1 + R() * 0.3; this.add('lodo', new THREE.PlaneGeometry(0.05, h, 1, 3).rotateX(-1.2 + R() * 0.5).rotateY(R() * 6).translate(x, y + 0.04, z), '#7fa04a'); } }
@@ -78,7 +78,7 @@ export class Cais extends Place {
     if (c.data) { const q = new THREE.Group(); q.position.y = LAND - 4.05; this.world.add(q); city(this, 76.6, 458, 230, { parent: q, ground: false, landmarks: true, follow: false, reach: 0 }); }
     const flash = nightSky(this, { k: 1.25 });
     rain(this, 3600);
-    this.hemi('#53727a', '#121a17', 0.55);
+    this.hemi('#6f8a94', '#1a211f', 0.85);
     this.lamp(-9.4, LAND + 3.4, 1.4, '#ffb05a', 12, 15);
     this.lightning([-0.7, 0.75, 0.9], 3.6, 7, flash);
     this.tick((dt, t) => {

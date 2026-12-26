@@ -81,6 +81,7 @@ export class Terreiro extends Place {
       for (const e of [-1, 1]) hera(this, dx + c + e * 0.7, b + 0.2, z, e * Math.PI / 2, 1.5, 9, 34, 70 + i * 3 + f + e);
       for (let k = 0; k < 8; k++) { const a = (k * 2.4) % 6.283; caps.push([dx + c + Math.sin(a) * 0.62, b + 2.6 + k * 0.95, z + Math.cos(a) * 0.62, 0, a, 0, 1.3 + (k % 3) * 0.6]); }
     }
+    this.chalk('seta', dx + 5.6, y(dx + 5.6, dz + 8) + 1.6, dz + 8.13, 0, 0.55); // ainda húmida, do lado de quem chega
     many(this, 'cogumelo', 'hi', caps);
     hera(this, dx, y(dx, F) + 9.4, F + 0.35, 0, 18, 6.5, 170, 91); for (const e of [-1, 1]) hera(this, dx + e * 4.05, y(dx, dz) + 0.1, dz, -e * Math.PI / 2, 12, 7.5, 130, 95 + e);
     // fachadas norte, de cada lado do Arco

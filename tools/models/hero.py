@@ -171,7 +171,7 @@ def grip(rig, w, roots, k):
     rig.align(t[0], t[1], ax * .42 + inward * .7 + fwd * .12)
     rig.align(t[1], t[2], ax * .5 + inward * .3 - fwd * .62)
     rig.apply(t[2], axis_angle(unit(np.cross(ax, -fwd)), .3))
-    return np.mean(mid, 0) - rig.pos(w)
+    return np.array([-.010 * k, -.083, .022])  # centro do túnel do punho, medido na malha
 
 
 def ears(V, y, x):
@@ -354,7 +354,7 @@ def pack(H, J):
 
 
 # ───────── Blender: redução, novo mapa de texturas e cozedura ─────────
-FACES = dict(cara=17000, cabelo=13000, roupa=21000, maoL=5000, maoR=5000, botaL=2600, botaR=2600, mochila=13000)
+FACES = dict(cara=17000, cabelo=13000, roupa=21000, maoL=10000, maoR=10000, botaL=2600, botaR=2600, mochila=13000)
 ROOM = dict(cara=2.6, cabelo=1.3, roupa=1, maoL=1.7, maoR=1.7, botaL=1.1, botaR=1.1, mochila=1.05)
 
 
@@ -1009,7 +1009,27 @@ def gear(body, pack, J):
     e = unit(np.cross(ax, [0, 0, 1.]))
     g = np.cross(ax, e)
     P, N = zip(*[K.hit(c + .1 * (np.cos(a) * e + np.sin(a) * g), c, full) for a in np.linspace(0, 2 * np.pi, 33)])
-    K.strap(P, N, .021, .0032, 'belt', closed=True, bone='foreL')
+    # punhos de malha: rematam a passagem da manga para a mão
+    for t in 'LR':
+        E, W_ = J[B['fore' + t]], J[B['hand' + t]]
+        ax = unit(W_ - E)
+        c = W_ - ax * (.012 if t == 'L' else -.002)
+        e = unit(np.cross(ax, [0, 0, 1.]))
+        g = np.cross(ax, e)
+        A = np.linspace(0, 2 * np.pi, 41)
+        r = np.zeros(41)
+        for h in (-.022, -.008, .006, .02):
+            q = c + ax * h
+            r = np.maximum(r, [np.linalg.norm(K.hit(q + .08 * (np.cos(a) * e + np.sin(a) * g), q, full)[0] - q) for a in A])
+        r[r > .046] = np.median(r)
+        r = np.mean([np.roll(r[:-1], i) for i in range(-4, 5)], 0)
+        r = np.r_[r, r[0]] + .001
+        d = np.cos(A)[:, None] * e + np.sin(A)[:, None] * g
+        K.strap(c + d * r[:, None], d, .056, .0035, 'web', closed=True, bone='fore' + t)
+        K.out[-1]['C'] = K.out[-1]['C'] * [.42, .42, .5]
+        if t == 'L':  # correia do relógio, por cima do punho
+            K.strap(c - ax * .018 + d * (r[:, None] + .0055), d, .02, .0026, 'belt', closed=True, bone='foreL')
+            print('raio do pulso', r.max(), r.min())
     o, F = 0, []
     for q in K.out:
         F.append(q['F'] + o)
@@ -1242,4 +1262,5 @@ if __name__ == '__main__':
         np.savez(f'{OUT}/hero.npz', **{k: (v if k == 'pos' else np.round(np.clip(v, 0, 1) * 255).astype('u1')) for k, v in res.items()})
         sys.exit()
     low, J, fist = pickle.load(open(f'{OUT}/hero.pkl', 'rb'))
+    fist = {'L': np.array([-.010, -.083, .022]), 'R': np.array([.010, -.083, .022])}
     paint(low, dict(np.load(f'{OUT}/hero.npz')), J, fist)

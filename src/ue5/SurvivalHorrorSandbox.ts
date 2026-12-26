@@ -1051,11 +1051,11 @@ export class SurvivalHorrorSandbox {
 
     // encurta o braço quando há parede atrás
     const tx = this.playerPos.x - this._forward.x * armLen + this._right.x * shoulderOffset, tz = this.playerPos.z - this._forward.z * armLen + this._right.z * shoulderOffset;
-    const room = this.level.cameraRoom(this.playerPos.x, this.playerPos.z, tx, tz), finalLen = Math.max(0.5, armLen * room), side = shoulderOffset * Math.min(1, room * 1.3);
+    const room = this.level.cameraRoom(this.playerPos.x, this.playerPos.z, tx, tz), finalLen = Math.max(0.62, armLen * room), lift = Math.max(0, 1 - finalLen) * 0.55 * (this.aiming ? 0.3 : 1), side = shoulderOffset * Math.min(1, room * 1.3);
 
     out.set(
       this.playerPos.x - this._forward.x * finalLen + this._right.x * side,
-      Math.max(this.playerPos.y + 0.55, this.playerPos.y + camHeight - this._forward.y * finalLen * 0.65),
+      Math.max(this.playerPos.y + 0.55, this.playerPos.y + camHeight + lift - this._forward.y * finalLen * 0.65),
       this.playerPos.z - this._forward.z * finalLen + this._right.z * side
     );
     if (view) out.y = Math.min(out.y, this.playerPos.y + view.ceiling);

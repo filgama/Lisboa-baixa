@@ -1,10 +1,9 @@
-/** O sobrevivente: corpo, blusão e mochila convertidos por `tools/models`; rolo de cama, coldre, correias e ligaduras montados por cima. */
+/** Os sobreviventes: Tomás vem inteiro de `tools/models/hero.py`; Inês recebe aqui máscara, correias, coldre e botija. */
 import * as THREE from 'three';
 import { bodyFile, type BodyId } from '../models/library';
-import { B, mir, type Joints } from './biped';
-import { Sculpture, lerp3, noise, norm, rand, rgb, type V3 } from './sculpt';
+import { B, type Joints } from './biped';
+import { Sculpture, lerp3, rgb, type V3 } from './sculpt';
 
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
 /** juntas e centro dos punhos; preenchidos com o modelo, por `survivorGeometry` */
 export const SURVIVOR_J: Joints = Array.from({ length: 22 }, () => [0, 0, 0] as V3);

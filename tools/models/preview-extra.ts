@@ -7,6 +7,7 @@ import type { WeaponId } from '../../src/game/gameRules';
 import { weaponGeometry } from '../../src/ue5/creatures/weapons';
 import { bodyFile, bodyMaps, gunMaps } from '../../src/ue5/models/library';
 export async function build(id: string): Promise<THREE.Object3D> {
+  if (id === 'rig') return rig();
   if (id.startsWith('w:')) {
     const w = id.slice(2) as WeaponId, g = weaponGeometry(w), m = new THREE.Mesh(g, organicMaterial(0.25, gunMaps(w)));
     g.computeBoundingBox();
@@ -27,4 +28,18 @@ export async function build(id: string): Promise<THREE.Object3D> {
   const m = new THREE.SkinnedMesh(g, organicMaterial(0.4, bodyMaps(id === 'ines' ? 'ines' : 'survivor'))), { bones, skeleton } = makeSkeleton(raw ? f.meta.J : HEROES[id === 'ines' ? 'ines' : 'tomas'].J);
   m.add(bones[0]); m.bind(skeleton); m.frustumCulled = false;
   return m;
+}
+
+/** boneco em pose: m=rig&w=pistol&aim=1&luz=1&s=walk&pack=axe,flamethrower&pulso=1&ph=1.2 */
+export async function rig(): Promise<THREE.Object3D> {
+  const { SurvivorRig } = await import('../../src/ue5/sandbox/SurvivorCharacterRig');
+  const q = new URLSearchParams(location.search), n = (k: string, d = 0) => Number(q.get(k) ?? d);
+  const g = new SurvivorRig({ contactShadow: new THREE.Texture() } as never, false, new THREE.MeshBasicMaterial({ color: '#fff' }), (q.get('who') ?? 'tomas') as 'tomas');
+  const weapon = (q.get('w') ?? 'pistol') as never;
+  g.carry((q.get('pack') ?? '').split(',').filter(Boolean) as never[], weapon);
+  g.tape.visible = n('fita') > 0; g.burn.visible = n('ferida') > 0;
+  if (q.has('vazia')) g.slide(true);
+  for (let i = 0; i < 200; i++) g.pose({ walkPhase: n('ph'), moving: n('ph') !== 0, backwards: false, sprinting: n('corre') > 0, crouching: n('baixo') > 0, aiming: n('aim') > 0, weapon, melee: null, meleeT: 0, recoil: 0, reload: n('rl'), pitch: n('pitch'), flashlight: n('luz', 1) > 0, inspect: false, dead: false, time: 1, wrist: n('pulso') }, 0.05);
+  g.root.updateMatrixWorld(true);
+  return g.root;
 }

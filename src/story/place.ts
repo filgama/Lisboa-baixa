@@ -67,7 +67,7 @@ export interface PlaceCtx {
   spawnPickup(place: Place): (id: string, kind: WorldPickupKind, label: string, x: number, z: number, y?: number) => void;
   beacon(root: THREE.Object3D): THREE.Group;
 }
-export interface Shot { from: V3; to?: V3; look: V3; lookTo?: V3; time: number; fov?: number; fovTo?: number }
+export interface Shot { from: V3; to?: V3; look: V3; lookTo?: V3; time: number; fov?: number; fovTo?: number; /** desvio a meio do caminho: para a direita e para cima */ arc?: [number, number] }
 export interface Say { who: string; text: string }
 interface Use { spot: Spot; r: number; prompt: string; hold: number; run: () => void; once: boolean; when?: () => boolean }
 interface Floater { o: THREE.Object3D; x: number; z: number; lift: number; seed: number; drift: number; ground: number }
@@ -492,7 +492,7 @@ export abstract class Place implements Level {
     this.wrist = 1; this.frozen = true;
     yield 0.5;
     const a = this.wristShot();
-    yield* this.film({ from: e.from, to: a.from, look: e.look, lookTo: a.look, time: 0.7, fov: e.fov, fovTo: 30 }, { ...a, time, fov: 30 }, { from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 0.8, fov: 30, fovTo: e.fov });
+    yield* this.film({ from: e.from, to: a.from, look: e.look, lookTo: a.look, time: 0.8, fov: e.fov, fovTo: 30, arc: [0.25, 0.5] }, { ...a, time, fov: 30 }, { from: a.from, to: e.from, look: a.look, lookTo: e.look, time: 0.9, fov: 30, fovTo: e.fov, arc: [0.25, 0.5] });
     this.wrist = 0; this.frozen = false;
   }
   /** plano fechado do punho esquerdo, de frente para o mostrador */
@@ -535,6 +535,7 @@ export abstract class Place implements Level {
     const s = this.cine.shots[this.cine.i], k = smooth(this.cine.t / s.time), m = (a: V3, b: V3 = a): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
     pos.set(...m(s.from, s.to));
     look.set(...m(s.look, s.lookTo));
+    if (s.arc) { look.lerpVectors(new THREE.Vector3(...s.look), new THREE.Vector3(...(s.lookTo ?? s.look)), k * k); const b = 4 * k * (1 - k), dx = look.x - pos.x, dz = look.z - pos.z, l = Math.hypot(dx, dz) || 1; pos.x += (-dz / l) * s.arc[0] * b; pos.z += (dx / l) * s.arc[0] * b; pos.y += s.arc[1] * b; }
     const f = s.fov ?? 46;
     return f + ((s.fovTo ?? f) - f) * k;
   }

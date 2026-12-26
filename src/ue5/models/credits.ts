@@ -8,7 +8,6 @@ export const CREDITS: Credit[] = [
   cc('Inchado', 'zombie', 'Gowo.Stoyanov', 'a344286c1a364d96b08c35a26317e961'),
   cc('Quimera', 'Mutant', 'Dekolator', '849ce817170d42f7adc9c5d8a4b983b4'),
   cc('Crânios da Quimera', 'ZOMBIE CORPSE', 'Colin.Greenall', 'bb2ebca80471423a93a60a6552928abe'),
-  cc('Mochila', 'Old Soviet Backpack', 'twilightfox', 'bb89dfa7ec13478e85645497dfeafdcd'),
   cc('M1911-S', 'Colt 1911', 'AlexChuchvaga', '561fccb5b3314feda06da315b8d36553'),
   cc('Bruiser', 'Remington 870', 'tris09', '26e37df4c38c4e8a9da8adeb4b66bff6'),
   cc('Hunter-06', 'Kar98k', 'I_Live', 'c383b7ac23854314989773776e6c76ff'),
@@ -20,6 +19,8 @@ export const CREDITS: Credit[] = [
   cc('Relógio de pulso', 'Old Wrist Watch DH', 'TwilightFox', '438651fc63e84a8aaf5f58202a79c157'),
   cc('Cogumelos nas colunas', 'Shelf Mushroom', 'Xuuya', '7da70e1dfdab4d69b505e3983bdc624e'),
   { use: 'Lâmpada da cabina, candeeiros, ramos e boia', title: 'Industrial Wall Lamp, Street Lamp 01, Dry Branches Medium 01, Lifebuoy', author: 'Poly Haven', url: 'https://polyhaven.com/models', licence: 'CC0' },
-  { use: 'Sobrevivente e roupa dos infetados', title: 'Microsoft Rocketbox Avatar Library', author: 'Microsoft', url: 'https://github.com/microsoft/Microsoft-Rocketbox', licence: 'MIT' },
+  { use: 'Tomás: cara, mãos, botas e mochila', title: 'Hiker (malha de origem gerada por IA, segundo a página)', author: 'Grab3D', url: 'https://grab3d.com/models/characters/hiker/', licence: 'CC0' },
+  { use: 'Tomás: cabelo, blusão e calças', title: 'Casual Man (malha de origem gerada por IA, segundo a página)', author: 'Grab3D', url: 'https://grab3d.com/models/characters/man/', licence: 'CC0' },
+  { use: 'Inês e roupa dos infetados', title: 'Microsoft Rocketbox Avatar Library', author: 'Microsoft', url: 'https://github.com/microsoft/Microsoft-Rocketbox', licence: 'MIT' },
 ];
 export const CHANGES = 'Todos os modelos foram alterados: pose, cores, texturas, menos polígonos e peças novas por cima.';

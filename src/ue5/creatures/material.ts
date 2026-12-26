@@ -12,6 +12,8 @@ export interface OrganicUniforms {
   /** 0..1: carbonizado pelo fogo */
   uBurn: { value: number };
   uWet: { value: number };
+  /** luz de recorte só para o herói: lê-se contra o escuro sem alumiar o cenário */
+  uHero: { value: number };
 }
 
 /** cor e relevo de um modelo com texturas próprias (superfície 6) */
@@ -44,11 +46,12 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
     uTeleColor: { value: new THREE.Color('#ff5a1f') },
     uBurn: { value: 0 },
     uWet: { value: wet },
+    uHero: { value: 0 },
   };
   const tex = detail();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   mat.userData.u = u;
-  mat.customProgramCacheKey = () => 'organic-v7';
+  mat.customProgramCacheKey = () => 'organic-v8';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { tSkin: { value: tex.skin }, tFungus: { value: tex.fungus }, tCloth: { value: tex.cloth }, tBody: { value: maps.albedo }, tBodyN: { value: maps.normal } });
     s.vertexShader = s.vertexShader
@@ -60,7 +63,7 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         `#include <common>
         varying vec2 vSurf;varying vec3 vBP;varying vec3 vBN;varying vec2 vBU;
         uniform sampler2D tBody,tBodyN;vec3 gBody;float gOwn;
-        uniform sampler2D tSkin,tFungus,tCloth;uniform float uFlash,uTele,uBurn,uWet;uniform vec3 uTeleColor;
+        uniform sampler2D tSkin,tFungus,tCloth;uniform float uFlash,uTele,uBurn,uWet,uHero;uniform vec3 uTeleColor;
         float gLum;float gMat;vec3 gHairT;
         vec3 tri(sampler2D t,vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=(w.x+w.y+w.z);return texture2D(t,p.zy).rgb*w.x+texture2D(t,p.xz).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}
         float is(float m){return clamp(1.-abs(gMat-m)*3.,0.,1.);}
@@ -124,7 +127,10 @@ export function organicMaterial(wet = 0.5, maps: BodyMaps = noMaps()): THREE.Mes
         gSss=(max(is(0.),is(1.)*.9)+is(6.)*step(.25,vSurf.y)*red*.8*(1.-metalnessFactor))*(1.-uBurn);gBlood=mix(vec3(1.,.28,.16),vec3(1.,.55,.18),is(1.));}
         #include <lights_fragment_begin>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        reflectedLight.indirectSpecular+=(irradiance+iblIrradiance)*(1.-.8*is(8.))*pow(1.-saturate(dot(normal,geometryViewDir)),3.5)*smoothstep(.0,.14,dot(normal,geometryViewDir))*vec3(.8,.95,1.05)*.1;`)
+        reflectedLight.indirectSpecular+=(irradiance+iblIrradiance)*(1.-.8*is(8.))*pow(1.-saturate(dot(normal,geometryViewDir)),3.5)*smoothstep(.0,.14,dot(normal,geometryViewDir))*vec3(.8,.95,1.05)*.1;
+        if(uHero>0.){vec3 up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);float h=.5+.5*dot(normal,up),e=1.-saturate(dot(normal,geometryViewDir));
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.62,.8,.92)*uHero*(.18+.82*h*h);
+        reflectedLight.indirectSpecular+=vec3(.5,.72,.88)*uHero*e*e*e*(.12+.88*h)*(1.-roughnessFactor*.6)*(1.-.7*is(8.));}`)
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>

@@ -44,7 +44,7 @@ Os dados estão em `public/baixa.json` e são gerados por `tools/build_data.py`.
 - Relevo: Terrain Tiles (Mapzen/AWS Open Data).
 - Imagem aérea usada para tirar cores: OrtoSat2023, Direção-Geral do Território.
 
-- Modelos 3D (infetados, sobrevivente, armas): lista de autores e licenças em `src/ue5/models/credits.ts`, visível no ecrã inicial. São CC BY 4.0 do Sketchfab e a biblioteca Microsoft Rocketbox (MIT), convertidos por `tools/models`.
+- Modelos 3D (infetados, sobrevivente, armas): lista de autores e licenças em `src/ue5/models/credits.ts`, visível no ecrã inicial. São CC BY 4.0 do Sketchfab a biblioteca Microsoft Rocketbox (MIT), Poly Haven e Grab3D (CC0), convertidos por `tools/models`.
 
 ## Organização
 

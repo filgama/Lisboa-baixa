@@ -25,7 +25,7 @@ r.clear();
 const cols = ids.length * views.length;
 for (const [i, id] of ids.entries()) {
   let object: THREE.Object3D;
-  if (id.startsWith('w:') || id === 'survivor' || id === 'ines') object = await (await import('./preview-extra')).build(id);
+  if (id.startsWith('w:') || id === 'survivor' || id === 'ines' || id.startsWith('rig')) object = await (await import('./preview-extra')).build(id);
   else {
     const m = creatureModel(id as EnemyArchetype, false), { bones, skeleton } = makeSkeleton(m.J);
     const mesh = new THREE.SkinnedMesh(q.has('lo') ? m.lo : m.hi, organicMaterial(0.4, bodyMaps(id as EnemyArchetype)));
@@ -39,7 +39,9 @@ for (const [i, id] of ids.entries()) {
   for (const [j, a] of views.entries()) {
     const w = W / cols, k = i * views.length + j, cam = new THREE.PerspectiveCamera(20, w / H, 0.01, 50), d = zoom / 2 / Math.tan(THREE.MathUtils.degToRad(10));
     cam.position.set(Math.sin(a) * d, y + 0.1 * d * 0.4, Math.cos(a) * d);
-    cam.lookAt(0, y, 0);
+    const c = (q.get('at') ?? '0,0').split(',').map(Number);
+    cam.position.x += c[0]; cam.position.z += c[1]; cam.position.y += Number(q.get('up') ?? 0) * d;
+    cam.lookAt(c[0], y, c[1]);
     sun.position.set(Math.sin(a + 0.7) * 5, 5, Math.cos(a + 0.7) * 5);
     rim.position.set(Math.sin(a + 3.6) * 5, 3, Math.cos(a + 3.6) * 5);
     r.setViewport(k * w, 0, w, H);
