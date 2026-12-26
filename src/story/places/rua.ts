@@ -44,9 +44,14 @@ export class Rua extends Place {
     const y = (x: number, z: number) => this.floor(x, z), R = seeded(6);
     this.seg(-12, START + 3, 12, START + 3);
     // restos da rua: cabos caídos, sacos, caixotes, calçada levantada
-    for (const [x, z] of [[-2, 84], [2.2, 40], [-1.6, -14], [2, -64]]) { bags(this, x, y(x, z), z, 3, 3, 0.1); }
+    for (const [x, z] of [[-3.3, 84], [3.5, 40], [-3.5, -14], [-3.4, -64]]) { bags(this, x, y(x, z), z, 3, 3, 0.1); }
     for (const [x, z] of [[2.6, 66], [-2.8, 18], [1.4, -36], [-2.4, -88]]) crate(this, x, y(x, z), z, 0.9, z);
-    for (let i = 0; i < 5; i++) { const z = 96 - i * 44, a = (R() - 0.5) * 6; this.bar('ferro', [-5, y(-5, z) + 5.6, z], [a, y(a, z - 5) + 0.05, z - 5], 0.02, '#4a4f4c'); this.bar('ferro', [a, y(a, z - 5) + 0.05, z - 5], [a + 1.4, y(a, z - 9) + 0.05, z - 9], 0.02, '#4a4f4c'); }
+    for (let i = 0; i < 5; i++) {
+      // cabo arrancado da parede: pende em curva e acaba enrolado no passeio
+      const z = 96 - i * 44, e = i % 2 ? 1 : -1, X = e * 6.02, g = y(X, z), q: THREE.Vector3[] = [new THREE.Vector3(X, g + 3.3, z), new THREE.Vector3(X - e * 0.05, g + 2.9, z - 0.12), new THREE.Vector3(X - e * 0.16, g + 2.1, z - 0.75), new THREE.Vector3(X - e * 0.3, g + 1.2, z - 1.25), new THREE.Vector3(X - e * 0.5, g + 0.12, z - 1.5)];
+      for (let k = 0; k < 15; k++) { const a = k * 0.8, l = 0.42 + R() * 0.16; q.push(new THREE.Vector3(X - e * (0.95 + Math.cos(a) * l), g + 0.018 + k * 0.003, z - 2 - Math.sin(a) * l)); }
+      this.add(this.paint('#0f1112', 0.6), new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q), 110, 0.011, 5)); this.box('ferro', X, g + 3.3, z, 0.12, 0.34, 0.24, 0, '#5b615d');
+    }
     const stone = this.paint('#16181a', 0.6), pale = this.paint('#c6bfac', 0.7);
     for (let i = 0; i < 6; i++) { const z = 90 - i * 36; for (let n = 0; n < 40; n++) { const t = n / 40, x = (t < 0.6 ? (n % 2 ? 0.12 : -0.12) : (n % 2 ? 1 : -1) * (1 - t) * 2), q = z + 1.6 - t * 3.4; this.box(n % 7 === 6 ? pale : stone, x + (R() - 0.5) * 0.1, y(x, q) + 0.002, q, 0.12, 0.035, 0.12, R() * 3); } }
     // quem ficou acendeu lume: é a única luz quente da rua
@@ -58,7 +63,7 @@ export class Rua extends Place {
     for (const [x, z] of [[-5.4, 74], [5.4, 8], [-5.4, -28]] as const) rubble(this, x, y(x, z), z, 1.1, 22);
     { const z = 88, X = 2.9, h = y(X, z), am = this.glow('#ff9a2e', 0), li = this.lamp(X, h + 1.3, z, '#ff9a3c', 0, 17), gl = this.glare(X, h + 1.16, z, '#ff9a3c', 3.2, 0);
       const wh = this.paint('#b9b4a4', 0.6), rd = this.paint('#8c2a1e', 0.6); for (let k = 0; k < 8; k++) this.box(k % 2 ? wh : rd, X - 0.88 + k * 0.25, h + 0.72, z, 0.25, 0.22, 0.04); for (const e of [-0.9, 0.9]) { this.bar('ferro', [X + e, h, z - 0.3], [X + e, h + 1, z], 0.025); this.bar('ferro', [X + e, h, z + 0.3], [X + e, h + 1, z], 0.025); } this.block(X, z, 1.9, 0.3);
-      this.cyl(am, X, h + 1, z, 0.09, 0.2, null, 18); this.tick((_, t) => { const k = Math.max(0, Math.sin(t * 4.4)) ** 3; am.emissiveIntensity = k * 5; li.intensity = k * 34; if (gl) gl.material.opacity = k * 0.55; }); }
+      this.cyl('ferro', X, h + 0.94, z, 0.06, 0.05); this.cyl(am, X, h + 0.985, z, 0.09, 0.2, null, 18); this.tick((_, t) => { const k = Math.max(0, Math.sin(t * 4.4)) ** 3; am.emissiveIntensity = k * 5; li.intensity = k * 34; if (gl) gl.material.opacity = k * 0.55; }); }
     // o que ficou parado na última noite: uma carrinha da Proteção Civil, táxis, portas abertas
     for (const [kind, x, z, a, tint] of [['van', -2.7, 96, 0.22, '#d8d2c0'], ['car', 3.3, 71, -0.5, '#23272a'], ['car', -3.4, 43, 0.12, '#6d2a24'], ['van', 3.5, -8, 2.8, '#4d6470'], ['car', -3.2, -42, 0.4, '#b8b19c'], ['car', 3.2, -61, 3.5, '#2f4238']] as const) {
       const L = kind === 'van' ? 5.4 : 4.3, W = kind === 'van' ? 2.05 : 1.8, s = Math.sin(a), k = Math.cos(a), f = y(x + s * L * 0.4, z + k * L * 0.4), b = y(x - s * L * 0.4, z - k * L * 0.4);

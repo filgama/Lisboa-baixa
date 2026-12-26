@@ -23,6 +23,7 @@ export class Batch {
   /** a,b,c,d no sentido anti-horário visto de fora */
   quad(a, b, c, d, col, uv = [0, 0, 1, 1]) {
     const o = this.p.length / 3;
+    if (a[0] === b[0] && a[1] === b[1] && a[2] === b[2]) b = c.map((v, k) => (v + b[k]) / 2); // triângulo: a normal não pode ser nula
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
     let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1;
     x /= l; y /= l; z /= l;

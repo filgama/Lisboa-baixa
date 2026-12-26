@@ -89,9 +89,9 @@ export class PostFx {
           vec3 L=vec3(0.);
           vec3 o=q-uLampP;float d=length(o),c=dot(o/max(d,.01),uLampD);
           if(c>uLampK.x){
-            float a=smoothstep(uLampK.x,uLampK.y,c)*pow(max(d,.35),-uLampK.z)*pow(clamp(1.-pow(d/uLampK.w,4.),0.,1.),2.);
+            float a=smoothstep(uLampK.x,uLampK.y,c)*pow(max(d,1.7),-uLampK.z)*pow(clamp(1.-pow(d/uLampK.w,4.),0.,1.),2.);
             if(uHasShadow>.5){vec4 s=uShadow*vec4(q,1.);s.xyz/=s.w;a*=texture(tShadow,vec3(s.xy,s.z-.0006));}
-            float g=dot(dir,uLampD);a*=.045+.05*pow(max(-g,0.),4.)+.03*pow(max(g,0.),3.);
+            float g=dot(dir,uLampD);a*=.026+.05*pow(max(-g,0.),4.)+.018*pow(max(g,0.),3.);
             L+=uLampC*a;
           }
           for(int j=0;j<${LIGHTS};j++){vec3 e=uPtP[j]-q;float d2=dot(e,e);L+=uPtC[j]*.06/(d2+.35)*pow(clamp(1.-d2/(uPtR[j]*uPtR[j]),0.,1.),2.);}

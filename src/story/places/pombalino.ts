@@ -6,9 +6,11 @@ import { drawn } from '../textures';
 import { storyAudio } from '../audio';
 import { rubble } from './props';
 import { wreck } from './painel';
-import { casing, lantern, papers, pipe } from './vestir';
+import { casing, lantern, papers, pipe, sash, mouldings } from './vestir';
 
 const UP = 3.2;
+/** casaco pendurado: ombros caídos e pregas que abrem para a bainha */
+const coat = (n: number): THREE.BufferGeometry => { const g = new THREE.LatheGeometry([[0.015, 1.76], [0.05, 1.73], [0.07, 1.68], [0.17, 1.6], [0.185, 1.48], [0.15, 1.2], [0.17, 0.95], [0.2, 0.72 + n * 0.05]].reverse().map((q) => new THREE.Vector2(q[0], q[1])), 40), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), f = Math.max(0, 1.6 - y), k = 1 + Math.sin(Math.atan2(z, x) * 9 + n) * 0.13 * f; q.setXYZ(i, x * k * 0.5, y, z * k); } g.computeVertexNormals(); return g; };
 export class Pombalino extends Place {
   spawn = { x: 0, z: 13, yaw: Math.PI };
   private readonly walls: THREE.Group[] = [];
@@ -27,7 +29,7 @@ export class Pombalino extends Place {
     this.wall('estuque', -5, 8.6, 5, 8.6, 0, 3, 0.2, [[4.4, 1.2, 2.3]], '#c9c39f', pat);
     this.wall('papel', -5, 3, 5, 3, 0, 3, 0.24, [[1.6, 1.7, 3]]); // vão da gaiola 1
     this.frame(-2.55, 3, 0, 1.9, 3);
-    this.wall('estuque', -5, -3, 5, -3, 0, UP + 3, 0.24, [[6.6, 1.6, 2.5]]);
+    this.wall('estuque', -5, -3, 5, -3, 0, UP + 3, 0.24, [[6.6, 1.6, 2.5]], null, pat);
     // escada de caixa, estreita
     for (const x of [0.9, 4]) { this.wall('estuque', x, -3, x, -8.6, 0, UP + 3, 0.2, [], '#c9c39f'); this.bar('madeira', [x + (x < 2 ? 0.16 : -0.16), 0.95, -3], [x + (x < 2 ? 0.16 : -0.16), UP + 0.95, -8.4], 0.035, '#6d4a2b'); }
     this.stairs('madeira', 2.45, -3.1, 2.45, -8.4, 0, UP, 3, '#a87b4e');
@@ -49,10 +51,37 @@ export class Pombalino extends Place {
     papers(this, 0, 0, 5, 8, 14, 16, 3); papers(this, 0, UP, -17, 8, 14, 16, 4); lantern(this, 2.1, 0.78, 5.75, 0.9);
     pipe(this, [[-4.82, 2.75, 13.8], [-4.82, 2.75, 9], [-4.82, 0.2, 9]], 0.022, '#7b7468');
     for (const [x, y, z, n] of [[-4.2, 0, 7.6, 20], [4.1, 0, 4, 16], [-1.2, UP, -13.6, 18], [4.2, UP, -19.2, 16]]) rubble(this, x, y, z, 0.7, n);
+    // focinho gasto em cada degrau e uma luz fraca no patamar: a escada lê-se de baixo
+    { const n = Math.round(UP / 0.18), l = 5.3 / n, paint = this.paint('#a59b82', 0.7); for (let i = 0; i < n; i++) { const Y = UP * ((i + 1) / n), z = -3.1 - 5.3 * (i / n); this.box(paint, 2.45, Y - UP / n, z + 0.008, 3, UP / n - 0.03, 0.012); this.box('madeira', 2.45, Y - 0.03, z + 0.012, 3.02, 0.034, 0.05, 0, '#7d5a38'); } this.lamp(2.4, UP + 1.6, -6.2, '#a9c0cc', 5, 6.5); }
+    // rodapés, frisos e sancas: é o que faz de uma caixa uma sala
+    mouldings(this, -4.88, 4.88, 8.7, 13.88, 0, 3, [[0, -0.75, 0.75]]); mouldings(this, -4.88, 4.88, 3.12, 8.5, 0, 3, [[2, -0.75, 0.75], [0, -3.6, -1.5]]); mouldings(this, -4.88, 4.88, -2.88, 2.88, 0, 3, [[2, -3.6, -1.5], [0, 1.45, 3.35]]);
+    mouldings(this, -4.88, 4.88, -14.28, -8.7, UP, 3, [[2, 0.9, 4.1], [0, -3.8, -1.7], [0, 2.45, 3.85]]); mouldings(this, -4.88, 4.88, -19.9, -14.52, UP, 3, [[2, -3.8, -1.7], [2, 2.45, 3.85], [0, 0.75, 2.25]], '#8f8770', 0.95); mouldings(this, -4.88, 4.88, -25.38, -20.1, UP, 3, [[2, 0.75, 2.25]]);
+    // janelas de sacada para a rua: a noite entra por elas
+    for (const [y, z] of [[0, 2], [0, 5.6], [UP, -9.75], [UP, -22.2]]) { sash(this, 4.86, y + 0.55, z, -Math.PI / 2, 1.05, 1.95, { board: z === 5.6 ? 3 : 0 }); this.lamp(4.3, y + 1.7, z, '#86a9c4', 1.6, 4.2); }
     this.life();
     this.lamp(1.4, 2.2, 6, '#ffb45e', 7, 9); this.lamp(-3.6, UP + 1.1, -12.4, '#9fc3ff', 5, 7); this.lamp(0.6, UP + 3.4, -23, '#9db8c4', 14, 11); this.lamp(-1, 2.3, -0.4, '#d8a25a', 4, 7);
     this.hemi('#7d8468', '#241c12', 0.35);
     this.lightning([0.4, 0.8, -0.5], 1.4, 10);
+  }
+  /** o que uma família deixou para trás ao sair à pressa; tudo encostado às paredes, fora do caminho */
+  private lived(): void {
+    const rug = (x: number, z: number, y: number, w: number, d: number, ry: number, c: string[], seed: number): void => { this.decal(drawn(256, 384, (g, W, H) => { const R = seeded(seed); g.fillStyle = c[0]; g.fillRect(0, 0, W, H); for (const [m, k] of [[14, 1], [24, 2], [34, 0], [46, 1]] as const) { g.fillStyle = c[k]; g.fillRect(m, m, W - 2 * m, H - 2 * m); } g.fillStyle = c[2]; for (let j = 0; j < 7; j++) for (let i = 0; i < 4; i++) { const X = 68 + i * 40, Y = 72 + j * 40; g.beginPath(); g.moveTo(X, Y - 15); g.lineTo(X + 13, Y); g.lineTo(X, Y + 15); g.lineTo(X - 13, Y); g.fill(); g.fillStyle = (i + j) % 2 ? c[2] : c[0]; } for (let i = 0; i < 5200; i++) { g.fillStyle = R() < 0.6 ? `rgba(20,14,8,${R() * 0.3})` : `rgba(230,210,170,${R() * 0.14})`; g.fillRect(R() * W, R() * H, 1, 3); } for (let i = 0; i < 9; i++) { const X = R() * W, Y = R() * H, r = 20 + R() * 50, q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, 'rgba(22,16,10,.5)'); q.addColorStop(1, 'rgba(22,16,10,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H); } }), x, y + 0.012, z, w, d, ry, 0, this.world, -Math.PI / 2); };
+    rug(0.7, 6.2, 0, 2.6, 3.6, 0.08, ['#4d1f1a', '#83623a', '#223038'], 5); rug(-2.6, -0.4, 0, 1.7, 2.5, -0.12, ['#27343a', '#8a7350', '#5a241d'], 6); rug(0.4, -11.4, UP, 2, 2.9, 0.2, ['#4a2a1c', '#92784c', '#2c3a30'], 7);
+    const china = this.paint('#ded9c9', 0.3), blue = this.paint('#3c5877', 0.35), brass = this.paint('#7a6234', 0.4, 0.7);
+    // louceiro com pratos ao alto e um que caiu
+    cabinet(this, -4.62, 0, 6, 1.5, 0.95, 0.48, Math.PI / 2, '#5a3e27', 3);
+    for (const y of [1.35, 1.72, 2.08]) this.box('madeira', -4.76, y, 6, 0.24, 0.03, 1.5, 0, '#5a3e27'); for (const e of [-0.75, 0.75]) this.box('madeira', -4.76, 0.95, 6 + e, 0.26, 1.3, 0.035, 0, '#4d3420');
+    for (let i = 0; i < 9; i++) { const k = i % 3, y = [1.38, 1.75][Math.floor(i / 5)] ?? 1.38, z = 5.42 + (i % 5) * 0.28; if (i === 3) continue; this.add(k === 1 ? blue : china, new THREE.CylinderGeometry(0.115, 0.075, 0.018, 28).rotateZ(Math.PI / 2 - 0.2).translate(-4.82, y + 0.115, z)); }
+    for (let i = 0; i < 4; i++) this.cyl(china, -4.6, 0.95, 5.5 + i * 0.33, 0.035, 0.08, null, 16, 0.045);
+    { const R = seeded(8); for (let i = 0; i < 9; i++) this.add(china, new THREE.CircleGeometry(0.03 + R() * 0.05, 3, R() * 6).rotateX(-Math.PI / 2 + (R() - 0.5) * 0.5).translate(-4 + R() * 0.5, 0.02 + R() * 0.01, 6 + (R() - 0.5) * 0.7)); }
+    // malas da fuga que não chegou a sair, casacos no cabide
+    for (const [x, z, w, h, d, r, c] of [[4.35, 11.6, 0.72, 0.46, 0.2, 1.5, '#5d3c22'], [4.3, 11.15, 0.58, 0.38, 0.18, 1.72, '#2f3b36'], [4.28, 11.35, 0.5, 0.16, 0.36, 0.3, '#6e5a3a']] as const) { const y = h < 0.2 ? 0.46 : 0; this.box(this.paint(c, 0.75), x, y, z, w, h, d, r); for (const e of [-0.32, 0.32]) this.box(this.paint('#2a1c10', 0.6), x + Math.cos(r) * e * w, y - 0.002, z - Math.sin(r) * e * w, 0.035, h + 0.006, d + 0.008, r); this.box(brass, x, y + h, z, 0.14, 0.03, 0.025, r); }
+    this.block(4.35, 11.35, 0.5, 0.9);
+    this.box('madeira', 4.84, 1.68, 10.2, 0.03, 0.1, 1.1, 0, '#5a3e27'); for (let i = 0; i < 4; i++) { const z = 9.8 + i * 0.27; this.bar(brass, [4.82, 1.72, z], [4.72, 1.76, z], 0.01); if (i !== 2) this.add(this.paint(['#4b555a', '#7a5f43', '', '#5c684c'][i], 0.95), coat(i).translate(4.73, 0, z)); }
+    // sala de passagem: canapé, mesinha com rádio, livros
+    this.solid(this.paint('#4c5a4c', 0.95), -4.42, 0.12, -0.6, 0.82, 0.32, 1.7); this.box(this.paint('#46544a', 0.95), -4.74, 0.3, -0.6, 0.2, 0.62, 1.7); for (const e of [-0.85, 0.85]) this.box(this.paint('#46544a', 0.95), -4.42, 0.12, -0.6 + e, 0.8, 0.5, 0.14); for (const e of [-0.4, 0.4]) this.add(this.paint('#566356', 0.95), new THREE.SphereGeometry(0.4, 18, 10).scale(0.9, 0.2, 0.98).translate(-4.36, 0.46, -0.6 + e));
+    table(this, -4.45, 0, 1.0, 0.5, 0.55, 0.5, 0, '#6b4a2e'); this.box(this.paint('#4d2f1a', 0.45), -4.45, 0.55, 1, 0.26, 0.22, 0.38, 0.1); this.cyl(brass, -4.31, 0.62, 1.1, 0.03, 0.02);
+    { const R = seeded(15); for (const [x, z, n] of [[-4.6, 1.7, 7], [4.55, 1.2, 9], [-4.6, 8.4, 6]]) for (let i = 0; i < n; i++) this.box(this.paint(['#5a2a22', '#2e3f4a', '#6d6243', '#39442f', '#7c7460'][Math.floor(R() * 5)], 0.85), x + (R() - 0.5) * 0.05, i * 0.036, z + (R() - 0.5) * 0.05, 0.17, 0.034, 0.24, (R() - 0.5) * 0.7); }
   }
   /** gaiola: prumos, travessas e cruz de Santo André, coberta por estuque que se parte */
   private frame(x: number, z: number, y: number, w: number, h: number): void {
@@ -89,6 +118,7 @@ export class Pombalino extends Place {
     for (const [a, b] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) { this.cyl(china, 1.4 + a, 0.78, 6 + b, 0.13, 0.015, null, 18, 0.15); this.cyl(china, 1.4 + a * 0.55, 0.78, 6 + b * 0.6, 0.035, 0.12, null, 10); }
     this.cyl('latao', 1.4, 0.78, 6, 0.09, 0.16, null, 14);
     chair(this, 0.2, 0, 6, Math.PI / 2 - 0.1); chair(this, 2.62, 0, 6.2, -Math.PI / 2 + 0.2); chair(this, 1.1, 0, 7.15, Math.PI + 0.25); chair(this, 1.9, 0, 4.5, 0.6, '#6d4a2e', true);
+    this.lived();
     // televisão sem emissão
     cabinet(this, -4.2, UP, -12.4, 1.3, 0.6, 0.6, Math.PI / 2, '#5d4028');
     this.box(this.paint('#26221c', 0.5), -4.2, UP + 0.6, -12.4, 0.5, 0.52, 0.66);
@@ -126,7 +156,7 @@ export class Pombalino extends Place {
     };
     frame(2.5, 1.72, 0.42, 0.56, 0.05, 1); frame(3.25, 1.66, 0.34, 0.46, -0.12, 2); frame(-3.7, 1.75, 0.5, 0.66, -0.03, 3);
     for (const s of [0, 0.22, 0.44, 0.66]) this.add('latao', new THREE.TorusGeometry(0.035, 0.007, 6, 12, 4).rotateY(Math.PI / 2).translate(-1.9 + s, 1.62, 8.78)); this.box('madeira', -1.57, 1.62, 8.74, 0.9, 0.1, 0.03, 0, '#4d3521');
-    this.box('pano', -1.9, 0.82, 8.83, 0.34, 0.8, 0.12, 0.05, '#3c4038'); this.box('pano', -1.46, 0.95, 8.82, 0.26, 0.66, 0.09, -0.08, '#5a3a2c');
+    this.add(this.paint('#59604f', 0.95), coat(1).rotateY(Math.PI / 2).translate(-1.9, -0.12, 8.84)); this.add(this.paint('#74503e', 0.95), coat(3).rotateY(Math.PI / 2).translate(-1.46, -0.12, 8.84));
     this.clock(-2.7, 2.2, 8.72, 0, 0.2); this.clock(1.9, UP + 2.1, -14.26, 0, 0.2);
   }
   floor(_x: number, z: number): number { return z > -3 ? 0 : z < -8.4 ? UP : (UP * (-3 - z)) / 5.4; }

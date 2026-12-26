@@ -24,8 +24,8 @@ export class Estacaria extends Place {
     this.tideLine = 0.75;
     const W = 28, D = 44;
     this.box('lodo', 0, -0.5, -2, W + 30, 0.5, D + 30);
-    this.box('romano', 0, 3.1, -2, W + 30, 0.6, D + 30, 0, '#8f8672');
-    for (const s of [-1, 1]) for (let z = -20; z <= 18; z += 4.2) this.box('madeira', 0, 2.82, z, W + 26, 0.28, 0.32, 0, '#6f4d2e');
+    this.box('tijolo', 0, 3.5, -2, W + 30, 0.4, D + 30, 0, '#6f5a4a'); for (let z = -34; z <= 34; z += 4.2) this.vault('tijolo', 0, 3.02, z - 0.1, 2.12, W + 30, Math.PI / 2, '#94806c', 0.2);
+    for (const s of [-1, 1]) for (let z = -36.8; z <= 36; z += 4.2) this.box('madeira', 0, 2.82, z, W + 26, 0.28, 0.32, 0, '#6f4d2e');
     const R = seeded(77);
     // estacas em quincôncio; as de fora servem só de fundo
     for (let i = -14; i <= 14; i++) for (let k = -15; k <= 13; k++) {

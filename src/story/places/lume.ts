@@ -8,6 +8,7 @@ const FLAME = `
   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
   float fbm(vec2 p){return n(p)*.52+n(p*2.1+3.1)*.28+n(p*4.3+7.7)*.14+n(p*8.9)*.06;}`;
 let flame: THREE.ShaderMaterial | null = null;
+let pools: ReturnType<typeof drawn> | undefined;
 /** labareda: um plano que encara a câmara só na horizontal, com a forma roída por ruído que sobe */
 function fireMaterial(): THREE.ShaderMaterial {
   if (flame) return flame;
@@ -16,7 +17,7 @@ function fireMaterial(): THREE.ShaderMaterial {
     vertexShader: `varying vec2 q;varying float s;void main(){q=uv;vec4 o=modelMatrix*vec4(0.,0.,0.,1.);s=o.x*3.7+o.z*1.3;vec3 d=cameraPosition-o.xyz;d.y=0.;d=normalize(d);vec3 r=vec3(d.z,0.,-d.x);float k=length(modelMatrix[1].xyz);vec3 w=o.xyz+(r*position.x+vec3(0.,position.y,0.)+d*.12)*k;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: `uniform float t;varying vec2 q;varying float s;${FLAME}
       void main(){vec2 p=vec2((q.x-.5)*2.,q.y);
-        float bend=(fbm(vec2(p.y*1.6-t*1.1+s,s))-.5)*1.1*p.y;p.x+=bend;
+        float tg=n(vec2(p.x*2.4+s*3.+t*.35,t*1.25+s));p.y/=.5+.75*tg;float bend=(fbm(vec2(p.y*1.6-t*1.1+s,s))-.5)*1.1*p.y;p.x+=bend;
         float f=fbm(vec2(p.x*2.3+s,p.y*2.1-t*2.3));
         float w=.62*(1.-p.y*.75)*smoothstep(0.,.1,p.y+.04),d=1.-abs(p.x)/max(w,.02);
         float body=smoothstep(.0,.55,d+f*1.25-.62-p.y*.75);
@@ -25,7 +26,7 @@ function fireMaterial(): THREE.ShaderMaterial {
         // faúlhas
         vec2 e=vec2(q.x*13.,q.y*9.-t*2.6);vec2 g=floor(e);float r=h(g+s);vec2 o=fract(e)-vec2(.3+.4*h(g+1.7),.3+.4*r);
         c+=vec3(2.6,1.,.25)*smoothstep(.09,.0,length(o))*step(.93,r)*smoothstep(1.,.35,q.y)*smoothstep(.0,.3,q.x)*smoothstep(1.,.7,q.x);
-        gl_FragColor=vec4(c*smoothstep(1.,.82,q.y),1.);
+        gl_FragColor=vec4(c*smoothstep(1.,.8,q.y),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -46,6 +47,8 @@ export function braziers(p: Place, at: Array<[x: number, y: number, z: number]>,
     if (typeof document === 'undefined') continue;
     const f = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.35).translate(0, 0.675, 0), fireMaterial()); f.position.set(x, y + 0.74, z); f.scale.setScalar(0.92 + R() * 0.25); f.frustumCulled = false; f.renderOrder = 12; p.world.add(f);
     p.glare(x, y + 1.15, z, '#ff7a28', 3.4, 0.34);
+    // a poça de luz à volta de cada bidão existe sempre, mesmo longe das duas luzes verdadeiras
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(3.6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: pools ??= drawn(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 6, 64, 64, 64); q.addColorStop(0, '#000'); q.addColorStop(0.12, '#c8662a'); q.addColorStop(0.45, '#4a2009'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, opacity: 0.32 })); pool.position.set(x, y + 0.07, z); p.world.add(pool);
   }
   const lamps = [0, 1].map((i) => { const a = at[i % at.length]; return p.lamp(a[0], a[1] + 1.5, a[2], '#ff8b3c', at.length > i ? power : 0, reach); });
   p.tick((_, t, v) => {

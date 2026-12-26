@@ -49,7 +49,7 @@ export class Cais extends Place {
         // em colónias, no espelho e na quina dos degraus, e cada uma à sua altura da maré
         if (i % 9 === 0) { cx = (R() < 0.5 ? -1 : 1) * (8 - R() * R() * 8); cz = 8 + R() * 11; }
         const z = Math.max(5.6, cz + (R() - 0.5) * 1.5), x = Math.max(-8.2, Math.min(8.2, cx + (R() - 0.5) * 1.7)), edge = R() < 0.62, k = Math.floor((z - 5) / 0.7), zz = edge ? 5 + (k + 1) * 0.7 - 0.02 : z, y = this.floor(x, edge ? zz - 0.05 : z); if (y > 1.05) continue;
-        const kind = y > 0.7 ? 'craca' : R() < 0.5 ? 'mexilhao' : R() < 0.8 ? 'craca' : 'sargaco';
+        const kind = y > 0.7 ? 'craca' : R() < 0.22 ? 'mexilhao' : R() < 0.85 ? 'craca' : 'sargaco';
         list[kind].push([x, edge ? y - R() * 0.14 : y, zz + (edge ? 0.02 : 0), edge ? Math.PI / 2 : 0, edge ? 0 : R() * 6.28, (kind === 'sargaco' ? 0.3 : 0.5) + R() * (kind === 'sargaco' ? 0.35 : 0.7)]);
       }
       for (let i = 0; i < 9; i++) list.sargaco.push([(R() - 0.5) * 16, this.floor(0, 11.6 + R() * 0.6) + 0.02, 11.4 + R() * 0.9, 0, R() * 6.28, 0.35 + R() * 0.5]); // o que a última vaga deixou
