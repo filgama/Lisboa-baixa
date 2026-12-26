@@ -7,6 +7,7 @@ import type { Seg } from '../game/cityNav';
 import { buildCity } from '../baixa/facades.js';
 import { buildGround, fitRoads, buildSky, makeGround } from '../baixa/environment.js';
 import { statue } from '../ue5/models/library';
+import { around, Field } from '../baixa/field.js';
 import { buildLandmarks } from '../baixa/landmarks.js';
 import { buildRain, weather } from '../baixa/decay.js';
 import type { Place } from './place';
@@ -132,7 +133,9 @@ function skyCube(): THREE.CubeTexture {
 /** as poças refletem as fachadas verdadeiras: uma fotografia à volta do jogador, repetida de longe a longe */
 function mirrorOnce(p: Place): void {
   let mesh: THREE.Mesh | null = null; p.root.traverse((o) => { if (o.userData.wet) mesh = o as THREE.Mesh; });
+  around.value = false;
   if (!mesh) return;
+  around.value = true;
   const m = mesh as THREE.Mesh, make = () => new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   // duas imagens: uma à vista, outra a ser captada, uma face por fotograma, para a rua não engasgar
   const rts = [make(), make()], cams = rts.map((rt) => new THREE.CubeCamera(0.4, 160, rt)), last = new THREE.Vector3(9e9, 0, 0), at = new THREE.Vector3();
@@ -142,7 +145,7 @@ function mirrorOnce(p: Place): void {
   m.onBeforeRender = (r, scene) => {
     if (busy || ++frames < 2) return;
     const first = last.x > 9e8;
-    if (face < 0) { if (last.distanceTo(at) < 34) return; last.copy(at); cams[back].position.set(at.x, at.y + 2.6, at.z - 5); cams[back].updateMatrixWorld(true); face = 0; }
+    if (face < 0) { if (last.distanceTo(at) < 34) return; last.copy(at); cams[back].position.set(at.x, at.y + 2.6, at.z - 5); cams[back].updateMatrixWorld(true); face = 0; if (!first) { around.value = true; return; } }
     busy = true;
     const cam = cams[back], rt = rts[back];
     const hid: THREE.Object3D[] = []; scene.traverse((o) => { if (o.visible && ((o as THREE.SkinnedMesh).isSkinnedMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Mesh).renderOrder >= 20)) { o.visible = false; hid.push(o); } });
@@ -153,7 +156,7 @@ function mirrorOnce(p: Place): void {
       rt.texture.generateMipmaps = face === 5; r.setRenderTarget(rt, face); r.render(scene as THREE.Scene, cam.children[face] as THREE.PerspectiveCamera); r.setRenderTarget(was, wf, wm); face++;
     }
     r.shadowMap.autoUpdate = shadows; r.toneMapping = tone; hid.forEach((o) => { o.visible = true; });
-    if (face >= 6) { const u = m.userData.wet as Record<string, { value: unknown }>; u.uCube.value = rt.texture; u.uFlip.value = 1; face = -1; back = 1 - back; }
+    if (face >= 6) { const u = m.userData.wet as Record<string, { value: unknown }>; u.uCube.value = rt.texture; u.uFlip.value = 1; around.value = false; face = -1; back = 1 - back; }
     busy = false;
   };
 }

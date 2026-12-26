@@ -44,8 +44,9 @@ import { WADE, clockHands, loadSave, wade, type Hero } from '../story/core';
 import { Place, isHeavy, type Host } from '../story/place';
 import { storyAudio } from '../story/audio';
 import { PostFx, type Air, type PostLevel } from './render/post';
-import { clock, softenShadows } from './render/shade';
-import { mirrorEvery } from './render/water';
+import { clock, softenShadows, skipDarkLights } from './render/shade';
+import { mirrorEvery, drawMirrors } from './render/water';
+import { cullFields } from '../baixa/field.js';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
 const MELEE_TIME = { axe: 0.52, knife: 0.26 } as const;
@@ -106,6 +107,9 @@ export class SurvivalHorrorSandbox {
   private inspectRimLight!: THREE.PointLight;
   private flashlightHead!: THREE.Object3D;
   private flashlightSpot!: THREE.SpotLight;
+  /** acesa ou apagada pela intensidade: tirar a luz da cena obrigava a recompilar todos os materiais */
+  private torch = true;
+  private beamPower = 15;
   private readonly bounce = new THREE.PointLight('#d8c6a6', 0, 9, 1.6);
   private flashlightTarget!: THREE.Object3D;
   private flashlightBeamMesh!: THREE.Mesh;
@@ -271,6 +275,7 @@ export class SurvivalHorrorSandbox {
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     softenShadows();
+    skipDarkLights();
     // os telemóveis começam sem oclusão nem nevoeiro volumétrico
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
     if (!this.contextLost) this.post = new PostFx(this.renderer, FORCED !== null ? (Number(FORCED) as PostLevel) : this.isSoftwareGl ? 0 : touch ? 1 : 2, touch ? 2 : 4);
@@ -970,7 +975,7 @@ export class SurvivalHorrorSandbox {
 
     const coneRad = THREE.MathUtils.degToRad(next.flashlightConeAngle);
     this.flashlightSpot.angle = this.flashlightSpot.map ? coneRad * 1.3 : coneRad;
-    this.flashlightSpot.visible = !this.inspectMode && next.flashlightEnabled;
+    this.torch = !this.inspectMode && next.flashlightEnabled;
     this.flashlightBeamMesh.visible = !this.inspectMode && next.flashlightEnabled;
     this.flashlightLensMat.emissiveIntensity = next.flashlightEnabled ? 5.5 : 0.0;
 
@@ -990,12 +995,12 @@ export class SurvivalHorrorSandbox {
       this.inspectPitch = -0.02;
       this.smoothedInspectYaw = initialYaw;
       this.smoothedInspectPitch = -0.02;
-      this.flashlightSpot.visible = false;
+      this.torch = false;
       this.flashlightBeamMesh.visible = false;
       this.inspectFillLight.intensity = 4.2;
       this.inspectRimLight.intensity = 2.8;
     } else {
-      this.flashlightSpot.visible = this.params.flashlightEnabled;
+      this.torch = this.params.flashlightEnabled;
       this.flashlightBeamMesh.visible = this.params.flashlightEnabled;
       this.inspectFillLight.intensity = 0;
       this.inspectRimLight.intensity = 0;
@@ -1450,12 +1455,14 @@ export class SurvivalHorrorSandbox {
       // junto a uma parede o feixe abre menos: evita queimar a imagem
       const fx = this.smoothedFlashlightDir.x, fz = this.smoothedFlashlightDir.z, fl = Math.hypot(fx, fz) || 1;
       const room = this.level.wallDistance(this._flashOrigin.x, this._flashOrigin.z, fx / fl, fz / fl, 9);
-      this.flashlightSpot.intensity += ((this.flashlightSpot.map ? 34 : 15) * Math.min(1, (this.stage ? this.stage.beam : 0.3) + room / 12) - this.flashlightSpot.intensity) * swayAlpha;
+      this.beamPower += ((this.flashlightSpot.map ? 34 : 15) * Math.min(1, (this.stage ? this.stage.beam : 0.3) + room / 12) - this.beamPower) * swayAlpha;
+      this.flashlightSpot.intensity = this.torch ? this.beamPower : 0;
+      this.flashlightSpot.shadow.autoUpdate = this.torch;
       this.flashlightBeamUniforms.uReach.value = Math.max(1.2, room);
       // a parede iluminada devolve um pouco de luz à sala
       const back = Math.min(room, 6) * 0.72;
       this.bounce.position.copy(this._flashOrigin).addScaledVector(this.smoothedFlashlightDir, back);
-      this.bounce.intensity = this.flashlightSpot.visible ? (this.flashlightSpot.intensity / 34) * (room < 8.9 ? 1.6 : 0.4) : 0;
+      this.bounce.intensity = this.torch ? (this.beamPower / 34) * (room < 8.9 ? 1.6 : 0.4) : 0;
       this._flashAim.copy(this._flashOrigin).addScaledVector(this.smoothedFlashlightDir, 12);
       this.flashlightTarget.position.copy(this._flashAim);
       this.flashlightTarget.updateMatrixWorld();
@@ -1626,6 +1633,8 @@ export class SurvivalHorrorSandbox {
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
+    cullFields(this.scene, this.camera);
+    drawMirrors(this.renderer, this.scene, this.camera);
     if (this.post) this.post.render(this.scene, this.camera, a); else this.renderer.render(this.scene, this.camera);
   }
 

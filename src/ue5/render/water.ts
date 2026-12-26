@@ -10,7 +10,7 @@ export interface MirrorOptions { colour?: string; size?: number; normal: THREE.T
 
 export function mirrorWater(g: THREE.BufferGeometry, o: MirrorOptions): Reflector {
   const size = o.size ?? 1024;
-  const r = new Reflector(g, { textureWidth: size, textureHeight: size, clipBias: 0.003, shader: {
+  const r = new Reflector(g, { textureWidth: size, textureHeight: size, clipBias: 0.003, multisample: 0, shader: {
     name: 'EspelhoDeAgua',
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
@@ -48,7 +48,32 @@ export function mirrorWater(g: THREE.BufferGeometry, o: MirrorOptions): Reflecto
   m.fog = true;
   m.uniforms.tN.value = o.normal;
   m.uniforms.uT = clock;
-  const redraw = r.onBeforeRender; let n = 0;
-  r.onBeforeRender = (...a) => { if (n++ % mirrorEvery.value === 0) redraw.apply(r, a); };
+  // o reflexo é captado antes do fotograma, não a meio: assim os materiais não mudam de programa duas vezes
+  const redraw = r.onBeforeRender, sphere = new THREE.Sphere(); let n = 0;
+  r.onBeforeRender = () => {};
+  g.computeBoundingSphere();
+  mirrors.set(r, (renderer, scene, camera, view) => {
+    if (!r.visible || !view.intersectsSphere(sphere.copy(g.boundingSphere!).applyMatrix4(r.matrixWorld)) || n++ % mirrorEvery.value !== 0) return;
+    // metade do ecrã chega: as ondas e a chuva desfazem o resto
+    const s = renderer.getDrawingBufferSize(SIZE), k = Math.min(0.5, size / s.x), w = Math.max(64, Math.round(s.x * k)), h = Math.max(64, Math.round(s.y * k)), t = r.getRenderTarget();
+    if (t.width !== w || t.height !== h) t.setSize(w, h);
+    redraw.call(r, renderer, scene, camera, g, m, null as never);
+  });
+  const free = r.dispose.bind(r);
+  r.dispose = () => { mirrors.delete(r); free(); };
   return r;
+}
+
+const SIZE = new THREE.Vector2(), PV = new THREE.Matrix4(), VIEW = new THREE.Frustum();
+const mirrors = new Map<Reflector, (r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.Camera, v: THREE.Frustum) => void>();
+/** capta os reflexos à vista; chamado uma vez por fotograma, antes de desenhar a cena */
+export function drawMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+  if (!mirrors.size) return;
+  let ready = false;
+  for (const [r, f] of mirrors) {
+    let top: THREE.Object3D = r, shown = r.visible; while (top.parent) { top = top.parent; shown &&= top.visible; }
+    if (top !== scene || !shown) continue;
+    if (!ready) { ready = true; scene.updateMatrixWorld(); camera.updateMatrixWorld(); VIEW.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    f(renderer, scene, camera, VIEW);
+  }
 }
