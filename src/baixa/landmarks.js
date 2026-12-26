@@ -1,9 +1,10 @@
 // Monumentos: modelos simplificados, implantados nas coordenadas do OpenStreetMap.
 import * as THREE from 'three';
-import { canvas, texture, merge, boxAt, Batch } from './util.js';
+import { merge, boxAt } from './util.js';
 import { ashlar, girdle } from './vaos.js';
 import { arco } from './arco.js';
-import { capital, limb, ball, cyl } from './cantaria.js';
+import { estacao, justa, rossio, teatro } from './monumentos.js';
+import { limb, ball, cyl } from './cantaria.js';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .82, ...o });
 
@@ -44,43 +45,10 @@ export function buildLandmarks(data, H, scene, colliders, art = () => null) {
       ...[[0, 3.02, 2.7, 0], [0, -3.02, 2.7, 0], [2.02, 0, 4.6, 1], [-2.02, 0, 4.6, 1]].flatMap(([x, z, w, s]) => [3.42, 6.18].map(y => s ? boxAt(x, y, z, .1, .14, w) : boxAt(x, y, z, w, .14, .1)).concat([-1, 1].map(e => s ? boxAt(x, 4.8, z + e * w / 2, .1, 2.9, .14) : boxAt(x + e * w / 2, 4.8, z, .14, 2.9, .1)))),
        ...(art('dama') ? [boxAt(4.1, 1.2, -.1, 4.2, 2.4, 5), boxAt(-4.1, 1.2, -.1, 4.2, 2.4, 5), ...[4.1, -4.1].flatMap(x => [girdle(x, -.1, 4.2, 5, [[2.12, 0], [2.16, .05], [2.26, .06], [2.32, .15], [2.4, .17], [2.44, .25], [2.56, .27], [2.61, .2], [2.61, -2]]), girdle(x, -.1, 4.2, 5, [[.9, .14], [1.3, .14], [1.36, .06], [1.44, .05], [1.48, 0]])]), carve('triunfo', 1.05, 3.5, 2.6, 0), carve('dama', 1.05, 3.5, 2.6, 0), carve('fama', 1.05, -3.6, 2.6, 0)] : [...figure(-3.4, 1.8, 1, 3.4), ...figure(3.4, 1.8, 1, 3.4), ball(3.6, 3, -1.2, 1.3, .7, 1, 1.4), ball(-3.6, 2.9, -1.2, 1.2, .7, 1, 1.4)])]], [bronze, medal(3.02)], [bronze, art('rei') ? [carve('rei', 1.22, 0, 7.5, 0)] : rider().map(g => g.scale(1.12, 1.12, 1.12).translate(0, 7.5, 0))]]); for (let i = 0; i < 16; i++) { const p = (k) => [47.8 + Math.cos(k * Math.PI / 8) * 7.65, 388 + Math.sin(k * Math.PI / 8) * 7.65]; colliders.push([...p(i), ...p(i + 1)]); } // o degrau de baixo
   }
-  { // Rossio: coluna de D. Pedro IV e as duas fontes
-    const fl = new THREE.CylinderGeometry(1.02, 1.2, 14.5, 40).translate(0, 13.3, 0), p = fl.attributes.position; for (let i = 0; i < p.count; i++) if (i % 2) { p.setX(i, p.getX(i) * .93); p.setZ(i, p.getZ(i) * .93); }
-    group(-207.5, -307, S, [[lioz, [boxAt(0, .3, 0, 9, .6, 9), boxAt(0, .9, 0, 7.4, .6, 7.4), boxAt(0, 3.2, 0, 3.6, 4, 3.6), boxAt(0, 5.4, 0, 4.2, .5, 4.2), fl, cyl(0, 20.5, 0, 1, 1.7, 1.4, 16), boxAt(0, 22.1, 0, 3.4, .5, 3.4), cyl(0, 22.3, 0, .9, .8, 1.3), ...[[-2.3, -2.3], [2.3, -2.3], [2.3, 2.3], [-2.3, 2.3]].flatMap(([x, z]) => figure(x, 1.2, z, 2.3))]], [bronze, figure(0, 23.6, 0, 4, .1)]]); block(-207.5, -307, S, 9, 9);
-    const water = std('#7fa9ac', { roughness: .1, transparent: true, opacity: .85 }), jet = new THREE.MeshBasicMaterial({ color: '#eaf3f4', transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false });
-    for (const [x, z] of [[-219.6, -355], [-190.3, -262]]) { const pr = [[0, 0], [5.4, 0], [5.4, .75], [5, .75], [5, .45], [0, .45]].map(a => new THREE.Vector2(...a)); group(x, z, 0, [[lioz, new THREE.LatheGeometry(pr, 40)], [water, new THREE.CircleGeometry(5, 32).rotateX(-Math.PI / 2).translate(0, .6, 0)], [bronze, [cyl(0, 0, 0, 1.3, .8, 1.7), new THREE.CylinderGeometry(2.3, .5, .6, 24).translate(0, 2.4, 0), cyl(0, 2.5, 0, .5, .35, 1.6), new THREE.CylinderGeometry(1.3, .3, .4, 20).translate(0, 4.2, 0), ...figure(0, 4.3, 0, 1.8, .5), ...[0, 1, 2, 3].flatMap(i => { const a = i * 1.571; return figure(Math.cos(a) * 1.35, .6, Math.sin(a) * 1.35, 1.7); })]], [jet, [new THREE.CylinderGeometry(2.25, 2.6, 1.8, 32, 1, true).translate(0, 1.5, 0), new THREE.CylinderGeometry(1.28, 1.5, 1.7, 24, 1, true).translate(0, 3.4, 0)]]]); block(x, z, .4, 8.6, 8.6); block(x, z, .4 + Math.PI / 4, 8.6, 8.6); }
-  }
+  const metal = std('#6a716a', { roughness: .5, metalness: .35 }), glass = std('#161b1e', { roughness: .12, metalness: .2 }), wood = std('#3a3029', { roughness: .6 }); for (const m of [metal, glass, wood]) m.userData.pedra = true;
+  const kit = { group, block, carve, S, H, scene, lioz, recesso, bronze, iron: metal, glass, wood, std }; rossio(kit); justa(kit); teatro(kit); estacao(kit);
   group(-55.9, -287.5, S, [[lioz, [boxAt(0, .3, 0, 8, .6, 9), boxAt(0, 2.6, 0, 3.4, 4.4, 5.6), boxAt(0, 5, 0, 3.9, .5, 6)]], [bronze, art('rei') ? [carve('rei', 1.05, 0, 5.2, 0)] : rider().map(g => g.scale(.95, .95, .95).translate(0, 5.2, 0))]]); block(-55.9, -287.5, S, 8, 9);
 
-  { // Elevador de Santa Justa
-    const x = -206.3, z = -124, ry = S, W = 8.5, D = 14.5, [c, g] = canvas(512); g.clearRect(0, 0, 512, 512); g.strokeStyle = '#59615c'; g.lineWidth = 13;
-    for (const X of [6, 128, 256, 384, 506]) { g.beginPath(); g.moveTo(X, 0); g.lineTo(X, 512); g.stroke(); } g.lineWidth = 9;
-    for (let i = 0; i < 4; i++) { const a = i * 128; g.beginPath(); g.moveTo(a, 512); g.lineTo(a, 200); g.quadraticCurveTo(a, 90, a + 64, 30); g.quadraticCurveTo(a + 128, 90, a + 128, 200); g.stroke(); g.beginPath(); g.arc(a + 64, 150, 32, 0, 7); g.stroke(); g.lineWidth = 6; g.beginPath(); g.moveTo(a, 500); g.lineTo(a + 128, 220); g.moveTo(a + 128, 500); g.lineTo(a, 220); g.stroke(); g.lineWidth = 9; }
-    g.fillStyle = '#59615c'; g.fillRect(0, 0, 512, 20); g.fillRect(0, 488, 512, 24);
-    const lat = texture(c), lm = new THREE.MeshStandardMaterial({ map: lat, alphaTest: .35, side: THREE.DoubleSide, roughness: .6, metalness: .3 }), iron = std('#5f6862', { roughness: .55, metalness: .3 });
-    const y = H(-190, -130), panels = [], solid = [], n = 6, fh = 5.4;
-    for (let i = 0; i < n; i++) { const m = (i + .5) * fh; for (const f of [-1, 1]) panels.push(new THREE.PlaneGeometry(W, fh).translate(0, m, f * D / 2), new THREE.PlaneGeometry(D, fh).rotateY(Math.PI / 2).translate(f * W / 2, m, 0)); solid.push(boxAt(0, (i + 1) * fh, 0, W + .7, .35, D + .7)); }
-    for (const a of [-1, 1]) for (const b of [-1, 0, 1]) solid.push(boxAt(a * W / 2, n * fh / 2, b * D / 2, .5, n * fh, .5));
-    const t = n * fh; solid.push(boxAt(0, t + .3, 0, W + 4.6, .5, D + 3.6), boxAt(0, t + 5.4, 0, W + 4.6, .45, D + 3.6), boxAt(0, t + 7.6, 0, W - 2, 4, D - 5), boxAt(0, t + 10.4, 0, W, .4, D - 3)); for (const f of [-1, 1]) panels.push(new THREE.PlaneGeometry(W + 4, 5).translate(0, t + 2.9, f * (D / 2 + 1.5)), new THREE.PlaneGeometry(D + 3, 5).rotateY(Math.PI / 2).translate(f * (W / 2 + 2), t + 2.9, 0), new THREE.PlaneGeometry(W + 4, 1.1).translate(0, t + 6.1, f * (D / 2 + 1.5)), new THREE.PlaneGeometry(D + 3, 1.1).rotateY(Math.PI / 2).translate(f * (W / 2 + 2), t + 6.1, 0));
-    const cab = std('#8a6a3d', { roughness: .4 }); for (const f of [-1, 1]) solid.push(boxAt(f * 2.1, t / 2, 0, .12, t, .12));
-    // passadiço para o Carmo
-    const G = group(x, z, ry - Math.PI / 2, [[lm, panels.map(p => p.rotateY(Math.PI / 2))], [iron, solid.map(p => p.rotateY(Math.PI / 2))], [cab, [boxAt(0, 2.4, -2.1, 3.6, 3, 2.8), boxAt(0, 14, 2.1, 3.6, 3, 2.8)]]], y);
-    const b = new Batch(), ic = new THREE.Color('#5f6862'), len = 26; b.box(x - Math.cos(ry) * (len / 2 + 5), y + t - .2, z + Math.sin(ry) * (len / 2 + 5), Math.cos(ry), -Math.sin(ry), len, .5, 3, ic); for (const o of [-1.45, 1.45]) b.box(x - Math.cos(ry) * (len / 2 + 5) + Math.sin(ry) * o, y + t + .9, z + Math.sin(ry) * (len / 2 + 5) + Math.cos(ry) * o, Math.cos(ry), -Math.sin(ry), len, .1, .08, ic); scene.add(b.mesh(std('#fff', { vertexColors: true })));
-    block(x, z, ry, D, W);
-  }
-  { // pórtico do Teatro Nacional D. Maria II
-    const P = []; for (let i = 0; i < 6; i++) { const x = -7.5 + i * 3; P.push(cyl(x, 1.6, 4.6, .62, .52, 9.6, 20), boxAt(x, 11.4, 4.6, 1.5, .5, 1.4), boxAt(x, 1.5, 4.6, 1.5, .4, 1.5)); }
-    const s = new THREE.Shape([[-9.4, 0], [9.4, 0], [0, 4.2]].map(p => new THREE.Vector2(...p))); P.push(boxAt(0, .7, 2.8, 19, 1.4, 6.4), boxAt(0, 12.4, 2.8, 18.4, 1.6, 6), new THREE.ExtrudeGeometry(s, { depth: 6.2, bevelEnabled: false }).translate(0, 13.2, -.2), ...figure(0, 17.2, 5, 3.2)); for (let i = 0; i < 4; i++) P.push(boxAt(0, .15 + i * .3, 6.6 - i * .35, 19.6, .3, 1.6));
-    group(-236.2, -405.4, Math.atan2(-6.8, 20.7) * -1, [[lioz, P]]); block(-236.2, -405.4, S, 19, 8, 0, 4);
-  }
-  { // fachada neomanuelina da Estação do Rossio
-    const [c, g] = canvas(2048, 900); g.fillStyle = '#dccfb6'; g.fillRect(0, 0, 2048, 900); g.lineWidth = 14;
-    const hs = (x, y, r) => { g.fillStyle = '#20262a'; g.beginPath(); g.moveTo(x - r * .82, 900); g.lineTo(x - r * .82, y + r * .57); g.arc(x, y, r, Math.PI - .6, .6 + Math.PI * 2); g.lineTo(x + r * .82, 900); g.fill(); g.strokeStyle = '#f0e6d0'; g.lineWidth = 26; g.stroke(); g.strokeStyle = '#a08f72'; g.lineWidth = 6; g.stroke(); };
-    hs(800, 660, 165); hs(1248, 660, 165); for (const x of [130, 330, 530, 1518, 1718, 1918]) { g.fillStyle = '#2a2f31'; g.beginPath(); g.moveTo(x - 62, 900); g.lineTo(x - 62, 610); g.quadraticCurveTo(x - 62, 530, x, 500); g.quadraticCurveTo(x + 62, 530, x + 62, 610); g.lineTo(x + 62, 900); g.fill(); g.strokeStyle = '#f0e6d0'; g.lineWidth = 16; g.stroke(); }
-    for (let i = 0; i < 11; i++) { const x = 130 + i * 178.8; g.fillStyle = '#343c40'; g.beginPath(); g.moveTo(x - 48, 390); g.lineTo(x - 48, 190); g.quadraticCurveTo(x - 40, 130, x, 130); g.quadraticCurveTo(x + 40, 130, x + 48, 190); g.lineTo(x + 48, 390); g.fill(); g.strokeStyle = '#f0e6d0'; g.lineWidth = 14; g.stroke(); g.fillStyle = '#b8a888'; g.fillRect(x - 70, 400, 140, 12); } g.fillStyle = '#c3b393'; g.fillRect(0, 440, 2048, 16); g.fillRect(0, 60, 2048, 22);
-    const a = [-338.5, -401.4], b = [-312.8, -364], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]) + Math.PI, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, P = [boxAt(0, 20.3, -.6, L, 1, 1.4), boxAt(0, 22.4, -1.6, 5, 4.6, 3), new THREE.ConeGeometry(2.2, 5, 4).rotateY(Math.PI / 4).translate(0, 27, -1.6)]; for (let i = -10; i <= 10; i++) P.push(new THREE.ConeGeometry(.35, 1.8, 6).translate(i * L / 21, 21.6, -.5));
-    group(x, z, ry, [[std('#fff', { map: texture(c) }), [boxAt(0, 10, -.3, L, 20, 1.2)]], [lioz, P]]);
-  }
   { // Cais das Colunas
     const P = []; for (const p of data.pillars) if (p[1] > 500 && p[1] < 520) P.push(cyl(p[0], -1.5, p[1], 1, 1, 2.2, 14), cyl(p[0], .5, p[1], .62, .54, 5.2, 16), cyl(p[0], 5.7, p[1], .75, .75, .4, 16), ball(p[0], 6.6, p[1], .62));
     group(0, 0, 0, [[lioz, P]], 0); const st = []; for (let i = 0; i < 14; i++) st.push(boxAt(0, -.2, i * 2.2, 26, .5, .5)); const g = group(80, 484, S, [[lioz, st.map((q, i) => q.translate(0, H(80 + .295 * i * 2.2, 484 + .955 * i * 2.2) - 0, 0))]], 0);

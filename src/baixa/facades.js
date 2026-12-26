@@ -155,7 +155,9 @@ const isArcade = (a, b, c, d) => {
 };
 const PLACE = (x, z) => (Math.abs(x + 28) < 4 && Math.abs(z - 285) < 4) || x > -110 && x < 270 && z > 250 && z < 500 && z - 300 > (x - 10) * -.31 - 22;
 
-/** `worn`: 0 a cidade cuidada, 1 a cidade abandonada da história */
+
+/** pisos medidos de edifícios que o OSM só dá por número de andares: Teatro D. Maria II e Estação do Rossio */
+const REAL = { 77473968: [5.6, 5.4, 3.2], 696491837: [5.6, 5.4], 96530649: [7, 6, 5.6] };
 export function buildCity(data, scene, { worn = 1 } = {}) {
   const art = wallTextures(), wallMat = wallMaterial(art, false), cutMat = wallMaterial(art, true), roofMat = new THREE.MeshStandardMaterial({ map: roofTexture(), vertexColors: true, roughness: .95, side: THREE.DoubleSide });
   const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
@@ -181,13 +183,13 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
   const rowV = r => [1 - (r + 1) / 8 + .003, 1 - r / 8 - .003];
 
   data.buildings.forEach((b, bi) => {
-    if (b.id === 1387011082) return; // a planta do Elevador de Santa Justa: a torre está em landmarks.js
+    if (b.id === 1387011082 || b.id === 696491839) return; // Elevador de Santa Justa e pórtico do Teatro: estão em monumentos.js
     const r0 = hash(b.id), r1 = hash(b.id + 11), r2 = hash(b.id + 23), P = b.p, ch = chunk(P[0], P[1]);
     let cx = 0, cz = 0; for (let i = 0; i < P.length; i += 2) { cx += P[i]; cz += P[i + 1]; } cx /= P.length / 2; cz /= P.length / 2;
     const royal = PLACE(cx, cz) && (b.f.length === 3 || b.f.length === 7 || b.w.some(w => w[4] === 0 && isArcade(w[0], w[1], w[2], w[3]))), tower = royal && b.f.length === 7;
-    const floors = tower ? [6, 5, 3.4, 5.2] : royal ? [6, 5, 3.2] : b.f.map((h, i) => b.core && !b.bare ? h * (.94 + .12 * hash(b.id * 7 + i)) : h), nf = floors.length, H = floors.reduce((a, v) => a + v, 0), y0 = b.y, top = y0 + H;
+    const floors = tower ? [6, 5, 3.4, 5.2] : royal ? [6, 5, 3.2] : REAL[b.id] ?? b.f.map((h, i) => b.core && !b.bare ? h * (.94 + .12 * hash(b.id * 7 + i)) : h), nf = floors.length, H = floors.reduce((a, v) => a + v, 0), y0 = b.y, top = y0 + H;
     const church = b.k === 'church' || b.k === 'cathedral', tiled = b.core && !royal && r2 < .12;
-    const col = royal ? YELLOW : b.k === 'theatre' ? new THREE.Color('#f3e3cf') : new THREE.Color(pick(PAINT, r0)).multiplyScalar(.94 + r1 * .1);
+    const col = royal ? YELLOW : b.k === 'theatre' ? new THREE.Color('#e9e0cd') : new THREE.Color(pick(PAINT, r0)).multiplyScalar(.94 + r1 * .1);
     const plinth = b.core ? STONE : col, pts = []; for (let i = 0; i < P.length; i += 2) pts.push(new THREE.Vector2(P[i], P[i + 1]));
     const hull = convexArea(pts), A = Math.abs(THREE.ShapeUtils.area(pts)), hip = !b.s && !b.h && A / hull > .9;
 
