@@ -55,6 +55,35 @@ function courses(g: G, h: G, n: number, R: () => number, rows: number, len: numb
     }
   }
 }
+/** silharia romana gasta: fiadas de altura variável, arestas comidas, marcas de cinzel e argamassa funda só onde caiu */
+function ashlar(g: G, h: G, n: number, R: () => number): void {
+  fill(g, '#5d4c33', n); fill(h, '#5a5a5a', n); grain(g, n, R, 5000, 0.16); grain(h, n, R, 5000, 0.2);
+  const rows = [0.19, 0.15, 0.17, 0.14, 0.19, 0.16], k = n / 512; let y = 0;
+  for (const f of rows) {
+    const rh = f * n, cuts: number[] = []; let x = R() * 0.2; while (x < 0.86) { cuts.push(x); x += 0.2 + R() * 0.2; }
+    cuts.forEach((c, i) => {
+      const x0 = c * n, w = ((cuts[i + 1] ?? cuts[0] + 1) - c) * n, gap = (1.6 + R() * 1.6) * k, X = x0 + gap, Y = y + gap, W = w - gap * 2, H = rh - gap * 2, r = Math.min(W, H) * (0.05 + R() * 0.07), pts: Array<[number, number]> = [];
+      const per = 2 * (W + H), m = Math.round(per / (9 * k)), ch = Array.from({ length: 4 }, () => (R() < 0.3 ? 2.4 : 1));
+      for (let q = 0; q < m; q++) { let d = (q / m) * per, px, py; if (d < W) { px = d; py = 0; } else if ((d -= W) < H) { px = W; py = d; } else if ((d -= H) < W) { px = W - d; py = H; } else { px = 0; py = H - (d - W); }
+        // cantos arredondados e aresta roída
+        for (const [e, [cx, cy]] of ([[0, 0], [W, 0], [W, H], [0, H]] as Array<[number, number]>).entries()) { const l = Math.hypot(px - cx, py - cy), rr = r * ch[e]; if (l < rr) { const t = (rr - l) / rr; px += (W / 2 - cx > 0 ? 1 : -1) * t * rr * 0.36; py += (H / 2 - cy > 0 ? 1 : -1) * t * rr * 0.36; } }
+        pts.push([X + px + (R() - 0.5) * 2.6 * k, Y + py + (R() - 0.5) * 2.6 * k]); }
+      const t = R(), warm = R(), tone = (v: number) => `rgb(${(118 + t * 44 + warm * 10) * v},${(100 + t * 40) * v},${(72 + t * 34 - warm * 8) * v})`, lvl = 150 + R() * 46;
+      for (const ox of [-n, 0]) {
+        const path = (c: G, inset: number) => { c.beginPath(); pts.forEach(([a, b], q) => { const ux = X + W / 2 - a, uy = Y + H / 2 - b, l = Math.hypot(ux, uy) || 1; c[q ? 'lineTo' : 'moveTo'](a + ox + (ux / l) * inset, b + (uy / l) * inset); }); c.closePath(); };
+        // almofadado: cinco degraus de altura fazem a aresta boleada
+        for (let q = 0; q < 6; q++) { const v = q / 5; path(h, q * 1.7 * k); h.fillStyle = grey(96 + (lvl - 96) * Math.sin((v * Math.PI) / 2)); h.fill(); path(g, q * 1.7 * k); g.fillStyle = tone(0.74 + 0.26 * v); g.fill(); }
+        for (const c of [g, h]) { c.save(); path(c, 3 * k); c.clip(); }
+        const a = -0.9 + R() * 0.5 + (R() < 0.5 ? 1.5 : 0), many = Math.round((W * H) / (170 * k * k));
+        for (let q = 0; q < many; q++) { const px = X + ox + R() * W, py = Y + R() * H, l = (4 + R() * 11) * k, b = a + (R() - 0.5) * 0.35, dark = R() < 0.6; for (const c of [g, h]) { c.strokeStyle = dark ? `rgba(20,14,8,${c === g ? 0.13 : 0.28})` : `rgba(255,244,214,${c === g ? 0.09 : 0.2})`; c.lineWidth = (0.7 + R() * 1.1) * k; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(b) * l, py + Math.sin(b) * l); c.stroke(); } }
+        for (let q = 0; q < 9; q++) { const px = X + ox + R() * W, py = Y + R() * H, z = (1 + R() * 4.5) * k; for (const c of [g, h]) { const o = c.createRadialGradient(px, py, 0, px, py, z); o.addColorStop(0, `rgba(14,10,6,${c === g ? 0.4 : 0.7})`); o.addColorStop(1, 'rgba(14,10,6,0)'); c.fillStyle = o; c.fillRect(px - z, py - z, z * 2, z * 2); } }
+        for (const c of [g, h]) c.restore();
+      }
+      R();
+    });
+    y += rh;
+  }
+}
 const planks = (g: G, h: G, n: number, R: () => number, k: number, base: [number, number, number], horizontal = false, joints = false) => {
   const w = n / k;
   g.save(); h.save();
@@ -88,7 +117,8 @@ const planks = (g: G, h: G, n: number, R: () => number, k: number, base: [number
 
 const DEFS: Record<Surface, Def> = {
   lioz: { m: 2.4, rough: 0.72, bump: 1.4, paint(g, h, n, R) { courses(g, h, n, R, 5, n / 2.4, (r) => `rgb(${196 + r * 26},${184 + r * 24},${162 + r * 22})`, '#94876f', 1.7, 0, '#7c7c7c'); stain(g, n, R, 60, 10, 90, (r) => `rgba(${70 + r * 60},${60 + r * 40},${40},${0.05 + r * 0.12})`); stain(h, n, R, 90, 2, 12, () => 'rgba(20,20,20,.35)'); grain(g, n, R, 5000); } },
-  romano: { m: 2.2, rough: 0.8, bump: 2.2, paint(g, h, n, R) { courses(g, h, n, R, 6, n / 3, (r) => `rgb(${128 + r * 46},${106 + r * 40},${72 + r * 32})`, '#2c2418', 8, 10); stain(g, n, R, 90, 8, 70, (r) => `rgba(${30 + r * 40},${34 + r * 40},${18},${0.1 + r * 0.25})`); stain(h, n, R, 160, 2, 16, () => 'rgba(10,10,10,.5)'); grain(g, n, R, 7000, 0.16); } },
+  romano: { m: 2.6, rough: 0.82, bump: 2.6, paint(g, h, n, R) { ashlar(g, h, n, R);
+    stain(g, n, R, 70, 14, 90, (r) => `rgba(${26 + r * 34},${30 + r * 34},${16},${0.08 + r * 0.16})`); stain(g, n, R, 26, 10, 60, (r) => `rgba(${196 + r * 30},${184 + r * 30},${156 + r * 30},${0.05 + r * 0.1})`); grain(g, n, R, 9000, 0.1); grain(h, n, R, 9000, 0.12); } },
   tijolo: { m: 1.5, rough: 0.9, bump: 2, paint(g, h, n, R) { courses(g, h, n, R, 16, n / 6, (r) => `rgb(${124 + r * 50},${62 + r * 26},${42 + r * 18})`, '#6d6354', 5, 3); stain(g, n, R, 60, 10, 60, (r) => `rgba(20,16,12,${r * 0.3})`); grain(g, n, R, 5000, 0.15); } },
   estuque: { m: 4.4, rough: 0.9, bump: 1.6, paint(g, h, n, R) {
     fill(g, '#b9ab8f', n); fill(h, '#a0a0a0', n);

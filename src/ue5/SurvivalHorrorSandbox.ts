@@ -45,6 +45,7 @@ import { Place, isHeavy, type Host } from '../story/place';
 import { storyAudio } from '../story/audio';
 import { PostFx, type Air, type PostLevel } from './render/post';
 import { clock, softenShadows } from './render/shade';
+import { mirrorEvery } from './render/water';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
 
 const MELEE_TIME = { axe: 0.52, knife: 0.26 } as const;
@@ -1612,6 +1613,7 @@ export class SurvivalHorrorSandbox {
   private draw(): void {
     clock.value = this.elapsedTime;
     const a = this.air, full = this.post?.level === 2;
+    mirrorEvery.value = full ? 1 : this.post?.level === 1 ? 2 : 3;
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;

@@ -59,11 +59,11 @@ function mat(k: 'casca' | 'concha' | 'alga'): THREE.MeshStandardMaterial {
 function barnacle(s: Shape, at: THREE.Vector3, r: number, h: number, seed: number): void {
   const base = C('#8b8878'), pale = C('#d9d4c2'), ridge = (a: number) => Math.abs(Math.sin(3 * (a + 0.16 * Math.sin(a * 2 + seed)) + seed)) ** 0.4;
   const mouth = (a: number) => 0.4 / (Math.abs(Math.cos(a - seed)) ** 1.1 + 1.45 * Math.abs(Math.sin(a - seed)) ** 1.1);
-  s.patch(4, 18, (u, t) => {
+  s.patch(3, 14, (u, t) => {
     const a = (1 - u) * TAU, p = ridge(a), q = t ** 0.8, d = r * ((1 - q) * (0.96 + 0.05 * Math.sin(5 * a + seed)) + q * mouth(a)) * (0.9 + 0.1 * p);
     return [V(at.x + Math.sin(a) * d, at.y + h * (q * (0.86 + 0.14 * p) - 0.12), at.z + Math.cos(a) * d), base.clone().lerp(pale, 0.35 + 0.6 * p).multiplyScalar(0.5 + 0.45 * t)];
   });
-  s.patch(1, 18, (u, t) => { const a = (1 - u) * TAU, d = r * mouth(a) * (0.94 - 0.9 * t); return [V(at.x + Math.sin(a) * d, at.y + h * (0.8 - 0.35 * t), at.z + Math.cos(a) * d), base.clone().multiplyScalar(0.18)]; });
+  s.patch(1, 14, (u, t) => { const a = (1 - u) * TAU, d = r * mouth(a) * (0.94 - 0.9 * t); return [V(at.x + Math.sin(a) * d, at.y + h * (0.8 - 0.35 * t), at.z + Math.cos(a) * d), base.clone().multiplyScalar(0.18)]; });
 }
 /** colónia de 24 cracas, em espiral dourada */
 const barnacles = (k: number) => once(`craca${k}`, () => {
@@ -77,7 +77,7 @@ const mussels = (k: number) => once(`mex${k}`, () => {
   for (let i = 0; i < 44; i++) {
     const a = i * 2.39996 + k, q = Math.sqrt((i + 0.3) / 44) * (0.82 + 0.36 * R()), tilt = 0.6 + 0.6 * R() + 0.3 * (1 - q), dir = a + (R() - 0.5) * 2, size = 0.045 + R() * 0.035;
     const ax = V(Math.sin(dir) * Math.cos(tilt), Math.sin(tilt), Math.cos(dir) * Math.cos(tilt)), flat = V(0, 1, 0).cross(ax).normalize(), sp = R() * Math.PI, wide = flat.clone().multiplyScalar(Math.cos(sp)).addScaledVector(ax.clone().cross(flat), Math.sin(sp)), thick = ax.clone().cross(wide), foot = V(Math.sin(a) * 0.17 * q, -0.012, Math.cos(a) * 0.17 * q);
-    s.patch(8, 12, (u, v) => {
+    s.patch(4, 10, (u, v) => {
       const w = u * TAU, t = 1 - (1 - v) ** 2.2, body = t ** 0.52 * Math.sqrt(Math.max(0, 1 - t ** 5)), x = Math.cos(w), y = Math.sign(Math.sin(w)) * Math.abs(Math.sin(w)) ** 0.8, g = 0.5 + 0.5 * Math.sin(40 * t);
       return [foot.clone().addScaledVector(ax, size * t).addScaledVector(wide, size * (0.235 + (x > 0 ? 0.06 : 0)) * body * x).addScaledVector(thick, size * 0.17 * body * y), base.clone().lerp(edge, 0.06 * g + 0.45 * (1 - t) ** 3 + 0.3 * (1 - Math.abs(y)) ** 10)];
     });
@@ -104,7 +104,7 @@ export function shore(p: Place, kind: keyof typeof KIND, list: Array<[number, nu
     const own = list.filter((_, i) => i % 3 === k); if (!own.length) continue;
     const mesh = new THREE.InstancedMesh(make(k), mat(m), own.length);
     own.forEach(([x, y, z, rx, ry, s], i) => { o.position.set(x, y, z); o.rotation.set(rx, ry, 0); o.scale.setScalar(s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
-    mesh.castShadow = kind !== 'craca' && !p.ctx.soft; mesh.receiveShadow = !p.ctx.soft; mesh.computeBoundingSphere(); parent.add(mesh);
+    mesh.castShadow = kind === 'sargaco' && !p.ctx.soft; mesh.receiveShadow = !p.ctx.soft; mesh.computeBoundingSphere(); parent.add(mesh);
   }
 }
 

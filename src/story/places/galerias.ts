@@ -1,6 +1,7 @@
 /** Galerias Romanas: abóbadas baixas de silhar com água pela cintura e uma única luz, a de Inês. */
 import * as THREE from 'three';
 import { cap, lobe, shelf } from './fungo';
+import { dot } from './fim';
 import { Place, seeded, type PlaceCtx, type Script } from '../place';
 import { storyAudio } from '../audio';
 import { candle } from './props';
@@ -61,7 +62,7 @@ export class Galerias extends Place {
     this.tick((_, t) => { const k = 1 + Math.sin(t * 1.6) * 0.045; this.nest.scale.set(k, 1, k); heart.intensity = 5 + Math.sin(t * 1.6) * 3; });
     // esporos: no reflexo caem para cima
     const n = 240, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) pos.set([(R() - 0.5) * 3.2, 0.9 + R() * 1.8, -9 + (R() - 0.5) * 9], i * 3);
-    const sp = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: '#ffb868', size: 0.022, transparent: true, opacity: 0.75, depthWrite: false })); this.world.add(sp);
+    const sp = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ map: dot(false), color: '#ffb868', size: 0.03, transparent: true, opacity: 0.75, depthWrite: false })); this.world.add(sp);
     this.tick((dt) => { const p = sp.geometry.attributes.position; for (let i = 0; i < n; i++) { let y = p.getY(i) - dt * 0.12; if (y < this.water) y = 2.7; p.setY(i, y); } p.needsUpdate = true; });
     // carga: três cilindros e um temporizador
     for (const a of [-0.1, 0, 0.1]) this.cyl(this.paint('#b83a22', 0.5), a, 0, 0, 0.05, 0.36, null, 12, 0.05, this.charge);

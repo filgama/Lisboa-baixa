@@ -8,7 +8,7 @@ import { drawn } from '../textures';
 import { storyAudio } from '../audio';
 
 /** bolha (aro e brilho) ou floco de cinza */
-const dot = (ring: boolean) => drawn(64, 64, (g) => {
+export const dot = (ring: boolean) => drawn(64, 64, (g) => {
   const q = g.createRadialGradient(32, 32, 0, 32, 32, 30);
   for (const [o, a] of ring ? [[0, 0.1], [0.62, 0.16], [0.85, 0.85], [1, 0]] : [[0, 0.95], [0.4, 0.6], [1, 0]]) q.addColorStop(o, `rgba(255,255,255,${a})`);
   g.fillStyle = q; g.fillRect(0, 0, 64, 64); if (ring) { g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(23, 22, 4.5, 0, 7); g.fill(); }

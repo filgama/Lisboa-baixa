@@ -342,7 +342,10 @@ export abstract class Place implements Level {
   }
   /** abóbada de berço ao longo de z (ou de x, com `ry`) */
   vault(s: Surface, x: number, y: number, z: number, r: number, len: number, ry = 0, tint: string | null = null, squash = 1): void {
-    this.add(s, new THREE.CylinderGeometry(r, r, len, 22, Math.max(1, Math.round(len / 3)), true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).rotateZ(Math.PI).scale(1, -squash, 1).rotateY(ry).translate(x, y, z), tint);
+    const g = new THREE.CylinderGeometry(r, r, len, 26, Math.max(1, Math.round(len / 3)), true, -Math.PI / 2, Math.PI), uv = g.attributes.uv, m = surfaceDef(s).m || 1, arc = Math.PI * r * (1 + squash) / 2;
+    // as fiadas seguem o comprimento e sobem com o arco, a partir do nascimento
+    for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), a = Math.min(u, 1 - u); uv.setXY(i, (uv.getY(i) * len) / m, (y + (u < 0.5 ? a : 1 - a) * arc) / m); }
+    this.add(s, g.rotateX(-Math.PI / 2).rotateZ(Math.PI).scale(1, -squash, 1).rotateY(ry).translate(x, y, z), tint, this.world, true, true);
   }
   /** arco de pedra num plano: vão `w`, arranque a `y0`, espessura `d` */
   arch(s: Surface, x: number, y: number, z: number, w: number, y0: number, h: number, outer: number, d: number, ry = 0, pointed = false, tint: string | null = null): void {
