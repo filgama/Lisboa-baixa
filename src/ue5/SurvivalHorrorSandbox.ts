@@ -49,6 +49,8 @@ import { clock, softenShadows, skipDarkLights, steadyPoints } from './render/sha
 import { mirrorEvery, mirrorScale, drawMirrors } from './render/water';
 import { refineClear, refineLater, refineStep, spreadCull } from './render/lod';
 import { Governor, ladder, pocket } from './render/governor';
+import { LightSlots } from './render/luzes';
+import { Pace } from './render/cadencia';
 import { cullFields, captures, view } from '../baixa/field.js';
 import { findModel, glint } from './sandbox/achados';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
@@ -389,6 +391,7 @@ export class SurvivalHorrorSandbox {
 
     if (!this.isSoftwareGl && !this.contextLost) {
       if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
+      this.scene.updateMatrixWorld(); this.lights.settle(this.scene, this.playerPos);
       if (!this.warming) this.renderer.compile(this.scene, this.camera);
       this.renderer.setRenderTarget(null);
     }
@@ -482,6 +485,7 @@ export class SurvivalHorrorSandbox {
       // só agora, um fotograma depois de entrar: o protagonista e quem o espera já estão em cena
       w.asked = true; this.stepSimulation(0.001); this.monsterSystem.rehearse(true, this.playerPos.x, this.playerPos.y, this.playerPos.z); steadyPoints(this.scene); refineLater(this.playerRoot); if (this.stage) refineLater(this.stage.root); this.choose(); this.emitHudSnapshot(true);
       if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
+      this.scene.updateMatrixWorld(); this.lights.settle(this.scene, this.playerPos);
       void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined).then(() => { w.ready = true; });
       this.renderer.setRenderTarget(null);
     }
@@ -1672,6 +1676,7 @@ export class SurvivalHorrorSandbox {
     const tick = () => {
       if (this.disposed) return;
       const now = performance.now();
+      if (this.cadence?.early((now - this.lastTickMs) / 1000)) { this.rafId = window.requestAnimationFrame(tick); return; }
       const rawDt = Math.max(0.001, (now - this.lastTickMs) / 1000);
       this.lastTickMs = now;
 
@@ -1693,7 +1698,10 @@ export class SurvivalHorrorSandbox {
         this.stepSimulation(rawDt);
         this.draw();
       }
-      if (!cold && !this.isSoftwareGl && FORCED === null) this.easeQuality(rawDt);
+      if (!cold && !this.isSoftwareGl && FORCED === null) {
+        if (this.cadence?.feed(rawDt) && this.governor) { this.governor.beat = this.cadence.half ? 1000 / 30 : 1000 / 60; this.governor.hold(); }
+        this.easeQuality(rawDt);
+      }
 
       if (this.isSoftwareGl) {
         this.afterDraw(tick);
@@ -1709,6 +1717,9 @@ export class SurvivalHorrorSandbox {
   /** escolhe as peças repetidas que o olhar apanha */
   private choose(): void { this.rig?.seenBy(this.camera); cullFields(this.scene, this.camera); spreadCull(this.scene, this.camera); }
   private expo = 1;
+  private drawn = false;
+  private readonly lights = new LightSlots(LEVE === 2 ? 6 : LEVE ? 8 : 14);
+  private readonly cadence = LEVE ? new Pace() : null;
   private draw(): void {
     // sem passo final (placas fracas) o brilho vai todo na exposição
     const lift = controls.bright; this.renderer.toneMappingExposure = this.expo * (this.post?.level ? Math.sqrt(lift) : lift * lift); if (this.post) this.post.lift = Math.sqrt(lift);
@@ -1720,9 +1731,12 @@ export class SurvivalHorrorSandbox {
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
     refineStep(3);
     this.post?.timer.begin();
+    this.lights.settle(this.scene, this.playerPos);
     this.choose();
     for (const f of captures) f(this.renderer, this.scene);
     drawMirrors(this.renderer, this.scene, this.camera);
+    // no telemóvel as sombras refazem-se imagem sim, imagem não
+    if (LEVE && !this.warming) { this.renderer.shadowMap.autoUpdate = false; if ((this.drawn = !this.drawn)) this.renderer.shadowMap.needsUpdate = true; }
     if (this.post) this.post.render(this.scene, this.camera, a); else this.renderer.render(this.scene, this.camera);
     this.post?.timer.end();
   }

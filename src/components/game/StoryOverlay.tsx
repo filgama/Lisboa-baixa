@@ -1,8 +1,11 @@
+import { Reticle } from './Reticle';
 import React from 'react';
 import { Pause } from 'lucide-react';
 import type { GameHudSnapshot } from '../../game/gameRules';
 import type { StoryHud } from '../../story/director';
 import { clockHands } from '../../story/core';
+
+const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 const lapide = { fontFamily: "'Marcellus', 'Times New Roman', serif" };
 const sombra = '0 1px 3px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.75)';
@@ -62,9 +65,7 @@ export const StoryOverlay: React.FC<Props> = ({ hud, story: s, onPause, onSkip, 
       )}
       {s.swim && <div className="absolute inset-x-0 bottom-0 h-1/3" style={{ background: 'linear-gradient(transparent, rgba(10,34,30,.75))' }} />}
 
-      {!s.film && !s.help && !s.clean && hud.aiming && (
-        <div className={`absolute left-1/2 top-1/2 w-[7px] h-[7px] -ml-[3px] -mt-[3px] rounded-full border border-black/70 ${hud.hitMarker !== 'none' ? 'bg-[#ff7a4a]' : 'bg-white/85'}`} />
-      )}
+      {!s.film && s.armed && (s.clean ? hud.aiming || touch : !s.help) && <Reticle aiming={hud.aiming} sprinting={hud.sprinting} hit={hud.hitMarker} />}
       {(s.watch || s.timer !== null) && !s.film && <Watch s={s} />}
       {s.mag && !s.help && <Magazine m={s.mag} />}
 

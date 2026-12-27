@@ -22,6 +22,8 @@ export interface StoryHud {
   dark: number;
   fade: 'none' | 'black' | 'white' | 'slow' | 'cut';
   clean: boolean;
+  /** arma na mão: há mira */
+  armed: boolean;
   plate: string | null;
   banner: string | null;
   hold: number;
@@ -119,7 +121,7 @@ export class Director {
     const p = this.place, c = CHAPTERS[this.save.chapter];
     return {
       ...x, chapter: this.save.chapter, line: p.line, card: this.cardT > 0 ? { hour: c.hour, line: LINE_NAMES[c.line], title: c.title } : null,
-      subtitle: p.subtitle, minute: p.minute, clock: clockText(p.minute), goal: p.goalText, broken: p.hero === 'ines', mask: p.mask, dark: p.dark, fade: this.fade !== 'none' ? this.fade : p.veil, clean: p.clean, plate: p.plate, banner: p.banner, hold: p.hold, timer: p.timer, choice: p.choice, film: !!p.cine, help: this.save.help,
+      subtitle: p.subtitle, minute: p.minute, clock: clockText(p.minute), goal: p.goalText, broken: p.hero === 'ines', mask: p.mask, armed: !p.barehands, dark: p.dark, fade: this.fade !== 'none' ? this.fade : p.veil, clean: p.clean, plate: p.plate, banner: p.banner, hold: p.hold, timer: p.timer, choice: p.choice, film: !!p.cine, help: this.save.help,
     };
   }
 }
