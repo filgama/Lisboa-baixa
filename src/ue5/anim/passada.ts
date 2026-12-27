@@ -288,7 +288,7 @@ export class Passada {
       const kv = clamp(-rec / T * Math.sin(al) * D * D / (l1 * l2 * Math.max(0.3, Math.sin(kn))), -5, 6) * T * 0.8;
       // o joelho vem a esticar do impulso: essa velocidade morre depressa e a canela dobra logo a seguir
       const v = p.v0.map((q) => q * T), bico = Math.max(0, lerp(0.75, g.joelho, w) - lerp(p.j0[2], kn, 0.38)), pico = (u * u * (1 - u) ** 3) / 0.03456;
-      const coxa = COXA * smoothstep(this.sp, 2.1, 4.6) * (1 - o.agachado) * (this.tras ? 0 : 1) * (u * u * u * (1 - u) ** 2) / 0.03456;
+      const coxa = COXA * smoothstep(this.sp, 1.9, 3.6) * (1 - o.agachado) * (this.tras ? 0 : 1) * (u * u * u * (1 - u) ** 2) / 0.03456;
       j = [hermite(u, p.j0[0], v[0], al, rec) + coxa, hermite(u, p.j0[1], v[1], be, 0), hermite(u, p.j0[2], Math.max(0, v[2]) * 0.85, kn, kv) + bico * pico + (v[2] < 0 && u < 0.28 ? v[2] * u * (1 - u / 0.28) ** 2 : 0), hermite(u, p.j0[3], v[3] * 0.6, an, 0) - 0.1 * w * Math.sin(Math.PI * u) ** 2];
     }
     j[2] = Math.min(2.45, 0.14 + 0.06 * Math.log1p(Math.exp((j[2] - 0.14) / 0.06)));

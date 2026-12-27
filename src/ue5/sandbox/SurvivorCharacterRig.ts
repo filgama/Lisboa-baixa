@@ -125,7 +125,6 @@ export class SurvivorRig {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0205, 0.0195, 0.1, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#131415', roughness: 0.92 }));
     this.torch.add(tube, grip, bezel, lens);
     this.torch.position.set(...this.hero.L);
-    this.torch.rotation.set(-0.45, Math.PI, 0); // empunhada por cima e em diagonal na palma: a luz sai pelo lado do mindinho, a direito
     bones[B.handL].add(this.torch);
     this.root.add(this.flashlightHead);
     this.dress(dark);
@@ -252,6 +251,8 @@ export class SurvivorRig {
     this.corpo.pose(p, dt, (SUPPORT[p.weapon] as V3 | undefined) ?? null);
     const m = shown ? this.held.get(shown) : null;
     if (m) this.muzzle.position.set(...MUZZLE[shown as WeaponId]).applyQuaternion(m.quaternion).add(m.position);
+    // em diagonal na palma: polegar para a frente ao andar, ao contrário ao apontar
+    const pega = this.corpo.pega; this.torch.rotation.set(0.32 - 0.77 * pega, Math.PI * pega, 0);
     this.flashlightHead.position.copy(this.corpo.feixe);
   }
 }

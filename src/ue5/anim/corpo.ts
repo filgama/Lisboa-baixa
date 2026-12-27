@@ -53,7 +53,7 @@ const segue = (p: THREE.Vector3, v: THREE.Vector3, alvo: THREE.Vector3, r: numbe
 const { smoothstep, clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
 /** quanto a mão da lanterna aceita fugir do ângulo reto com o feixe: a pega é oblíqua na palma */
 const PEGA = 0.78;
-/** quando o antebraço se alinha com o feixe, a mão fica virada para cima em vez de saltar de lado */
+/** quando o antebraço se alinha com o feixe, a mão tomba sempre para o mesmo lado em vez de saltar */
 const PEGA_CIMA = 0.6;
 /** tronco: rapidez da queda para a frente ao arrancar, inclinação a subir degraus, inclinação por m/s² nas curvas */
 const BAIXA = 0.25, POUSA = 0.25, ARRANCA = 22, SUBIDA = 0.14, CURVA = 0.028;
@@ -68,6 +68,8 @@ export class CorpoAnimado {
   /** origem do feixe da lanterna, no referencial do corpo */
   readonly feixe = V(0.2, 1.3, 0.3);
   crouch = 0; lean = 0;
+  /** pega da lanterna: 0 polegar para a frente, 1 ao contrário (a apontar) */
+  pega = 0;
   /** diagnóstico: cada vez que uma junta pediu mais do que o corpo dá */
   cortou: ((junta: string, rad: number) => void) | null = null;
   private nova = true; private prep = 0; private prepV = 0; private tired = 0; private ar = 0; private idle = 0; private jolt = 0; private fall = 0; private poseArma = 0; private livre = 0; private asa = 0; private arranque = 0; private ladeia = 0; private readonly q0 = V(); private readonly maoL = new THREE.Quaternion();
@@ -122,7 +124,7 @@ export class CorpoAnimado {
     const ladeia = clamp((P.acel.x * P.way.z - P.acel.z * P.way.x) * CURVA, -0.26, 0.26) * w; this.ladeia += (ladeia - this.ladeia) * k(Math.abs(ladeia) > Math.abs(this.ladeia) ? 14 : 5);
     const lateral = this.ladeia, afunda = this.segue(P.absorve, dt), ks = Math.exp(-30 * dt), pd = this.prep - (p.crouchJump ?? 0), pt = (this.prepV + 30 * pd) * dt;
     this.prepV = (this.prepV - 30 * pt) * ks; const prep = (this.prep = (p.crouchJump ?? 0) + (pd + pt) * ks);
-    const dobra = this.lean + low * 0.42 + curva * APANHAR.tronco + 1.1 * (1 - Math.exp(-Math.max(0, afunda) * 3)) + prep * 0.55;
+    const dobra = this.lean + low * 0.42 + curva * APANHAR.tronco + 1.1 * (1 - Math.exp(-Math.max(0, afunda) * 3)) + prep * 0.75;
 
     // --- a cair
     this.fall = p.dead ? this.fall + dt : 0;
@@ -225,11 +227,12 @@ export class CorpoAnimado {
       }
       return;
     }
+    this.pega += ((p.aiming ? 1 : 0) - this.pega) * k(14);
     const solta = p.inspect || (p.unarmed && !p.flashlight && !(p.wrist ?? 0));
     this.livre += ((solta ? 1 : 0) - this.livre) * k(12);
     const c = Math.cos(TAU * P.fase), corre = smoothstep(P.sp, 1.8, 4.2) * w, bombeia = g.braco * w * (long ? 0.12 : lerp(0.3, 0.36, corre)) * (P.way.z < -0.2 ? -0.4 : 1) * (p.aiming ? 0.12 : 1);
-    const sobe = -this.baixo * 0.96, fz = this.lean * 0.5 + low * 0.2 - Math.min(0.1, P.absorve * 0.2), asa = this.asa, atras = this.prep, peg0 = o.G;
-    this.asa += ((P.pairar ? 0.35 + 0.65 * smoothstep(p.air ?? 0, -2.5, 1) + 0.55 * smoothstep(-(p.air ?? 0), 2.4, 4) : 0) - this.asa) * k(P.pairar ? 13 : 7); const solo = asa * 0.24 - atras * 0.16 - P.absorve * 0.4;
+    const sobe = -this.baixo * 0.96, fz = (this.lean > 0 ? this.lean * 0.5 : -this.lean * 0.35) + low * 0.2 - Math.min(0.1, P.absorve * 0.2), asa = this.asa, atras = this.prep, peg0 = o.G;
+    this.asa += ((P.pairar ? 0.35 + 0.65 * smoothstep(p.air ?? 0, -2.5, 1) + 0.55 * smoothstep(-(p.air ?? 0), 2.4, 4) : 0) - this.asa) * k(P.pairar ? 13 : 7); const solo = asa * 0.3 - atras * 0.16 - P.absorve * 0.4;
     // --- mão da arma
     const rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0; let rx = -pit, ry = 0, rz = 0;
     if (p.melee) {
@@ -274,8 +277,8 @@ export class CorpoAnimado {
       segue(this.wL, this.mL, T, 60, dt); this.alcanca(true, this.wL, this.qL, V(0.5, -1, -0.2));
       this.feixe.lerp(T.set(0.12, 1.36 + sobe, 0.26 + fz), k(14));
     } else if (p.flashlight || peg > 0.01) {
-      // lanterna à frente do peito, afastada da cara; a correr desce e acompanha a passada
-      if (p.aiming) T.set(0.07, 1.4 + pit * 0.36 - rl * 0.2, 0.33); else T.set(0.27, 1.2 + pit * 0.2 - rl * 0.1 - corre * 0.02 - idle * 0.07, 0.31 - corre * 0.25 - idle * 0.05);
+      // lanterna baixa, à frente da anca, polegar para a frente; a apontar sobe e empunha-se ao contrário, junto à arma
+      if (p.aiming) T.set(0.07, 1.4 + pit * 0.36 - rl * 0.2, 0.33); else T.set(0.27, 1.02 + pit * 0.2 - rl * 0.1 + corre * 0.08 - idle * 0.06, 0.24 - corre * 0.2 - idle * 0.06);
       T.y += sobe * 1.0 + breath * 0.005 + shiver * 0.005 + solo; T.z += fz; T.x += shiver * 0.004;
       if (!p.aiming) { T.z += asa * (0.04 + 0.2 * corre) - atras * lerp(0.32, 0.05, corre); T.x += asa * 0.1; T.y -= asa * 0.14 * corre; const f = -c * bombeia * lerp(0.7, 1, corre); T.z += f * (f > 0 ? 0.8 : 1); T.y += Math.max(0, f) * 0.5 - Math.max(0, -f) * 0.15; T.x -= Math.max(0, f) * 0.3; }
       if (peg > 0) { T.lerp(this.t1.set(o.alvo.x, Math.max(o.alvo.y + 0.06, 0.07 + (1 - (p.grab?.leve ?? 1)) * 0.75), o.alvo.z - 0.05), peg); T.z += Math.sin(Math.PI * peg) * 0.16; }
@@ -287,10 +290,10 @@ export class CorpoAnimado {
         mao.quaternion.copy(this.maoL.slerp(this.q1.identity(), k(12)));
         this.qL.copy(this.q2).invert().multiply(this.bones[B.armL].quaternion).multiply(this.bones[B.foreL].quaternion).multiply(mao.quaternion);
       } else {
-        const fa = this.antebraco(this.t1), cai = pit - 0.5 * corre * (p.aiming ? 0 : 1), mira = T.set(0, Math.sin(cai), Math.cos(cai)), d = this.t3;
+        const fa = this.antebraco(this.t1), punhal = p.aiming ? 1 : -1, cai = pit + (p.aiming ? 0 : 0.55 * corre), mira = T.set(0, Math.sin(cai), Math.cos(cai)), d = this.t3;
         // a mão continua o antebraço, tombada o preciso para o feixe seguir em frente
-        const al = fa.dot(mira); d.copy(fa).addScaledVector(mira, -al).addScaledVector(this.q0.set(0, Math.cos(pit), -Math.sin(pit)), PEGA_CIMA).normalize().addScaledVector(mira, clamp(al, -PEGA, PEGA)).normalize();
-        const z = V().copy(mira).negate().addScaledVector(d, mira.dot(d)).normalize(), y = d.clone().negate(), x = V().crossVectors(y, z);
+        const al = fa.dot(mira); d.copy(fa).addScaledVector(mira, -al).addScaledVector(this.q0.set(0, Math.cos(pit), -Math.sin(pit)), PEGA_CIMA * punhal).normalize().addScaledVector(mira, clamp(al, -PEGA, PEGA)).normalize();
+        const z = V().copy(mira).addScaledVector(d, -mira.dot(d)).multiplyScalar(-punhal).normalize(), y = d.clone().negate(), x = V().crossVectors(y, z);
         const quer = new THREE.Quaternion().setFromRotationMatrix(this.m.makeBasis(x, y, z));
         this.qL.slerp(quer, k(p.aiming ? 18 : 13));
         this.alcanca(true, this.wL, this.qL, T.set(p.aiming ? 0.75 : 0.35, -1, p.aiming ? -0.15 : lerp(0.05, -0.7, corre)).clone());
