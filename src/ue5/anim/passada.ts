@@ -10,7 +10,7 @@ import { MARCHA, PARADO, SALTO, TRAVAR, marcha, passada, type Marcha } from './m
 
 /** aceleração angular máxima das juntas de uma perna no ar (rad/s²) */
 const FORCA = 540;
-const ESC = 0.4, SOBE = 40, VIR = 0.1, DEG = 0.7, COLA = 0.3, LADO = -0.24, DELADO = -0.45, ALTURA_DEDOS = 0.018, { smoothstep, clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
+const DESCE = 0.6, RECOLHE = 0.7, COXA = 0.3, ESC = 0.4, SOBE = 40, VIR = 0.1, DEG = 0.7, COLA = 0.3, LADO = -0.24, DELADO = -0.45, ALTURA_DEDOS = 0.018, { smoothstep, clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
 
 interface Pe {
   no: boolean;
@@ -142,7 +142,7 @@ export class Passada {
     // numa escada os passos encurtam: um ou dois degraus de cada vez
     this.sobeV += ((salto || this.noAr ? 0 : Math.abs(this.rampaV)) - this.sobeV) * k(6); g.cadencia *= 1 + ESC * smoothstep(this.sobeV, 0.2, 0.7);
     const recuo = sp > 0.5 ? clamp(-(this.acel.x * this.way.x + this.acel.z * this.way.z) / 26, 0, 1) : 0;
-    this.trava += (recuo - this.trava) * k(recuo > this.trava ? 14 : 5);
+    this.trava += (recuo - this.trava) * k(recuo > this.trava ? 14 : 3.6);
 
     if (o.morto) { this.cai(root, o); return; } this.mortoT = 0;
     this.salto(root, o, dt);
@@ -193,7 +193,7 @@ export class Passada {
     const crouched = (this.l[0][0] + this.l[0][1]) * (1 - Math.cos(low * 0.8)) * 0.98;
     const desce = crouched + lerp(MARCHA[0].descida, g.descida, w) * (1 - 0.5 * low) + this.trava * TRAVAR.descida + o.descida + o.preparar * SALTO.agacha + manco * w * 0.02 * (1 + Math.cos(meio));
     const hips = b[B.hips], lado = Math.cos(meio) * W * this.rot * (g.lado + this.acertoW * 0.02) + o.peso * PARADO.peso * (1 - W), alvoY = J[B.hips][1] - desce + osc + this.amort - this.degrau + clamp((this.rampa - Y) / sy, -0.12, 0.12);
-    const yawB = this.twist - Math.cos(T1) * g.bacia * w * back * this.rot + o.vira, roll = Math.cos(meio) * g.queda * w * this.rot + o.tomba + o.peso * 0.035 * (1 - W);
+    const yawB = this.twist - Math.cos(T1) * g.bacia * w * back * this.rot + o.vira, roll = Math.cos(meio) * g.queda * w * this.rot + o.tomba + o.peso * 0.045 * (1 - W);
     this.yawB = yawB; hips.rotation.set(o.inclina, yawB, roll, 'YXZ');
     const cx = Math.cos(this.twist), sxT = Math.sin(this.twist);
     hips.position.set(J[B.hips][0] + lado * cx + o.avanco * sxT, alvoY, J[B.hips][2] - low * 0.05 + o.avanco * cx - lado * sxT);
@@ -213,6 +213,8 @@ export class Passada {
       const fy = p.yaw - yaw, cai = p.th0 * (1 - smoothstep(f, 0, 0.2)) * (p.th0 < 0 ? 1 : 1 - this.acertoW), arr = i && manco ? 1 - manco * 0.5 : 1;
       p.th0 *= Math.exp(-6 * dt);
       let th = cai; if (th < 0) { /* ainda a rolar sobre o calcanhar */ } else if (back > 0) th = Math.max(th, g.ponta * arr * w * smoothstep(f, lerp(0.5, 0.32, smoothstep(sp, 1.8, 3)) - 0.14 * smoothstep(sp, 3, 5), 1.12) * 1.18 * (1 - 0.6 * across)); else if (th <= 0.02) th = -0.45 * w * smoothstep(f, 0.55, 1.05);
+      // a travar, o calcanhar de trás não volta ao chão enquanto o corpo ainda avança: isso esticava o joelho de repente
+      if (back > 0 && f > 0.45 && this.trava > 0.08 && !salto) th = Math.max(th, p.th - DESCE * dt);
       if (p.roda > 0.02 && th >= 0) th = Math.max(th, 0.2 * p.roda);
       if (low > 0 && i) th = Math.max(th, low * 0.5 * (1 - w));
       if (o.descida > 0.1) th = Math.max(th, (i ? 1 : 0.35) * smoothstep(o.descida, 0.1, 0.42) * 0.8);
@@ -286,7 +288,8 @@ export class Passada {
       const kv = clamp(-rec / T * Math.sin(al) * D * D / (l1 * l2 * Math.max(0.3, Math.sin(kn))), -5, 6) * T * 0.8;
       // o joelho vem a esticar do impulso: essa velocidade morre depressa e a canela dobra logo a seguir
       const v = p.v0.map((q) => q * T), bico = Math.max(0, lerp(0.75, g.joelho, w) - lerp(p.j0[2], kn, 0.38)), pico = (u * u * (1 - u) ** 3) / 0.03456;
-      j = [hermite(u, p.j0[0], v[0], al, rec), hermite(u, p.j0[1], v[1], be, 0), hermite(u, p.j0[2], Math.max(0, v[2]) * 0.85, kn, kv) + bico * pico + (v[2] < 0 && u < 0.28 ? v[2] * u * (1 - u / 0.28) ** 2 : 0), hermite(u, p.j0[3], v[3] * 0.6, an, 0) - 0.1 * w * Math.sin(Math.PI * u) ** 2];
+      const coxa = COXA * smoothstep(this.sp, 2.1, 4.6) * (1 - o.agachado) * (this.tras ? 0 : 1) * (u * u * u * (1 - u) ** 2) / 0.03456;
+      j = [hermite(u, p.j0[0], v[0], al, rec) + coxa, hermite(u, p.j0[1], v[1], be, 0), hermite(u, p.j0[2], Math.max(0, v[2]) * 0.85, kn, kv) + bico * pico + (v[2] < 0 && u < 0.28 ? v[2] * u * (1 - u / 0.28) ** 2 : 0), hermite(u, p.j0[3], v[3] * 0.6, an, 0) - 0.1 * w * Math.sin(Math.PI * u) ** 2];
     }
     j[2] = Math.min(2.45, 0.14 + 0.06 * Math.log1p(Math.exp((j[2] - 0.14) / 0.06)));
     // a coxa não recua nem abre mais do que a anca deixa
@@ -365,11 +368,11 @@ const yaw = this.twist + (i ? -1 : 1) * lerp(0.12, 0.06, w), chao = this.pes[i].
     if (o.ar !== null) {
       if (!this.noAr) { this.noAr = true; for (const p of this.pes) { p.no = false; p.j0 = [...p.j]; p.v0 = p.v.map((x) => clamp(x, -8, 8)); p.u = 0.5; } }
       this.vy = o.ar;
-      const sobe = smoothstep(o.ar, -2.2, 1.6), larga = smoothstep(o.ar, 1.7, 2.6), corre = smoothstep(this.sp, 1.5, 4), queda = smoothstep(-o.ar, 1.5, 4), W2 = 13 + (13 - 5 * corre) * larga;
+      const sobe = smoothstep(o.ar, -2.2, 1.6), larga = smoothstep(o.ar, 1.2, 2.2), corre = smoothstep(this.sp, 1, 3.4), queda = smoothstep(-o.ar, 1.5, 4), W2 = 13 + (13 - 5 * corre) * larga;
       // o chão já vem perto: as pernas começam a ceder antes do toque, para o choque não cair todo num fotograma
       const perto = dt > 0 && o.ground && o.ar < -1 ? clamp((root.position.y - o.ground(root.position.x, root.position.z)) / root.scale.y / -o.ar, 0, 1) : 1, cede = perto < 0.075 ? Math.min(1, -o.ar / 4) : 0;
       for (const i of [0, 1]) {
-        const p = this.pes[i], s = i ? -1 : 1, alvo = [lerp(0.1, SALTO.anca * 0.6, sobe) + s * corre * lerp(0.16, 0.42, sobe), s * 0.04, lerp(0.2, SALTO.joelho, sobe) + (i ? corre * 0.45 : 0) + 0.2 * queda, lerp(-0.05, 0.35, sobe) + 0.45 * queda * (1 - corre)];
+        const p = this.pes[i], s = i ? -1 : 1, alvo = [lerp(0.1, SALTO.anca * 0.6, sobe) + s * corre * lerp(0.16, 0.42, sobe), s * 0.04, lerp(0.2, SALTO.joelho, sobe) + (i ? corre * RECOLHE : 0) + 0.2 * queda, lerp(-0.05, 0.35, sobe) + 0.45 * queda * (1 - corre)];
         // ao descolar, a perna estica-se toda e empurra pela ponta do pé; só depois recolhe
         if (larga > 0) [(-0.12 + s * corre * 0.3), alvo[1], 0.16, 0.55].forEach((x, n) => { alvo[n] = lerp(alvo[n], x, larga); });
         for (let n = 0; n < 4; n++) { const ac = W2 * W2 * (alvo[n] - p.j0[n]) - 2 * W2 * p.v0[n]; p.v0[n] += (cede && n !== 1 && n !== 3 ? (n ? 230 : 120) * cede : ac) * Math.min(dt, 0.03); p.j0[n] += p.v0[n] * dt; }
@@ -390,7 +393,7 @@ const yaw = this.twist + (i ? -1 : 1) * lerp(0.12, 0.06, w), chao = this.pes[i].
       if (so && i) { p.larga = 0.505; p.u = 0; p.solto = 1; p.j0 = [...p.j]; p.v0 = p.v.map((x) => clamp(x, -6, 6)); p.y = p.chao = root.position.y; continue; }
       this.pousa(i, root, o); gap = Math.min(gap, (this.t.y - p.y) / root.scale.y - this.t2.y);
     }
-    this.noAr = false; this.rampa = root.position.y; this.rampaV = 0; this.amort -= clamp(gap, -0.12, 0.25); this.amortV = clamp(this.vy, -7, 0) * 0.75;
+    this.noAr = false; this.rampa = root.position.y; this.rampaV = 0; this.amort -= clamp(gap, -0.12, 0.25); this.amortV = clamp(this.vy, -7, 0) * (so ? 0.75 : 0.95);
   }
 
   /** a cair: a bacia segue o caminho dado e as pernas dobram pelos joelhos com as pontas dos pés presas */
@@ -401,7 +404,8 @@ const yaw = this.twist + (i ? -1 : 1) * lerp(0.12, 0.06, w), chao = this.pes[i].
     for (const i of [0, 1]) if (!this.pes[i].no) { this.pousa(i, root, o); this.pes[i].sobe = Math.max(0, (this.t.y - this.pes[i].y) / root.scale.y - this.t2.y); } else if (!this.mortoT) this.pes[i].sobe = 0;
     if (!this.mortoT) { this.h0.copy(hips.position); this.hq.copy(hips.quaternion); }
     this.mortoT += o.dt; const e = smoothstep(this.mortoT, 0, 0.3);
-    hips.rotation.set(m.x, this.twist * (1 - q), 0, 'YXZ'); hips.position.set(0, m.y, m.z);
+    // um joelho cede primeiro: a bacia tomba para esse lado e o corpo cai de ombro
+    const cede = Math.sin(Math.PI * clamp(this.mortoT / 0.85, 0, 1)); hips.rotation.set(m.x, this.twist * (1 - q) - 0.34 * cede, -0.2 * cede, 'YXZ'); hips.position.set(0, m.y, m.z);
     hips.quaternion.copy(this.q.copy(this.hq).slerp(hips.quaternion, e)); hips.position.lerpVectors(this.t.copy(this.h0), this.t2.copy(hips.position), e); hips.updateMatrix();
     this.m.copy(hips.matrix).invert(); this.qi.copy(hips.quaternion).invert();
     for (const i of [0, 1]) {

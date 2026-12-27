@@ -125,7 +125,7 @@ export class SurvivorRig {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0205, 0.0195, 0.1, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#131415', roughness: 0.92 }));
     this.torch.add(tube, grip, bezel, lens);
     this.torch.position.set(...this.hero.L);
-    this.torch.rotation.y = Math.PI; // empunhada por cima: a luz sai pelo lado do mindinho
+    this.torch.rotation.set(-0.45, Math.PI, 0); // empunhada por cima e em diagonal na palma: a luz sai pelo lado do mindinho, a direito
     bones[B.handL].add(this.torch);
     this.root.add(this.flashlightHead);
     this.dress(dark);

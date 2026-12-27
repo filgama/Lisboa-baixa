@@ -84,14 +84,14 @@ export function roda(c: { yaw: number; giro: number }, alvo: number, dt: number,
 /** movimentos que não são ciclos */
 export const PARADO = {
   /** o ciclo de repouso fecha ao fim deste tempo; tudo o que oscila cabe nele um número inteiro de vezes */
-  ciclo: 24, respiracoes: 6, peso: 0.022,
+  ciclo: 24, respiracoes: 6, peso: 0.034,
   /** erro de posição e de rotação de um pé que faz dar um passo de acerto */
   erro: 0.11, erroYaw: 0.5, cadencia: 170,
 } as const;
-export const TRAVAR = { recuo: 0.012, recuoMax: 0.2, descida: 0.075, passo: 0.16, avanco: 0.006, avancoMax: 0.12 } as const;
+export const TRAVAR = { recuo: 0.032, recuoMax: 0.46, descida: 0.1, passo: 0.18, avanco: 0.006, avancoMax: 0.12 } as const;
 export const SALTO = {
   /** agachar antes de sair do chão (curto, para o comando responder), impulso vertical, gravidade */
-  preparar: 0.12, impulso: 2.75, gravidade: 9.81, agacha: 0.13,
+  preparar: 0.15, impulso: 2.75, gravidade: 9.81, agacha: 0.17,
   /** perna no ar: anca, joelho; e o amortecimento da queda */
   anca: 0.42, joelho: 0.95, rigidez: 11, folego: 9,
 } as const;
