@@ -4,6 +4,7 @@ import type { EnemyArchetype, WeaponId } from '../../game/gameRules';
 import type { BodyMaps } from '../creatures/material';
 import type { V3 } from '../creatures/sculpt';
 import type { ModelFile } from './format';
+import { LEVE } from '../render/leve';
 
 export type BodyId = EnemyArchetype | 'survivor' | 'ines';
 export interface BodyMeta {
@@ -38,7 +39,8 @@ function texture(url: string, colour: boolean): Promise<THREE.Texture> {
 let loading: Promise<void> | null = null;
 export function loadLibrary(): Promise<void> {
   return (loading ??= (async () => {
-    const { BODIES, GUNS, PROPS } = await import('./data');
+    const [{ BODIES, GUNS, PROPS, setSurvivor }, tomas] = await Promise.all([import('./data'), LEVE ? import('./tomasLeve') : import('./tomas')]);
+    setSurvivor(tomas.default);
     const scenery = Object.entries(PROPS).map(async ([id, d]) => {
       const [map, normalMap] = await Promise.all([d.albedo ? texture(d.albedo, true) : null, d.normal ? texture(d.normal, false) : null]), q = LOOK[id as PropId];
       const m = new THREE.MeshStandardMaterial({ map, normalMap, roughness: q[0], metalness: q[1], ...(id === 'hera' ? { alphaTest: 0.4, side: THREE.DoubleSide } : {}) });

@@ -5,20 +5,25 @@
  */
 import * as THREE from 'three';
 
-const KEY = 'preia-mar-arranque', TTL = 10 * 60e3;
+const FAST = 'preia-mar-rapido', KEY = 'preia-mar-arranque', TTL = 10 * 60e3;
 const browser = typeof window !== 'undefined' && typeof document !== 'undefined';
 const read = (): { fails: number; at: number; open: boolean } => {
   try { const q = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { fails: +q.fails || 0, at: +q.at || 0, open: q.open === true }; } catch { return { fails: 0, at: 0, open: false }; }
 };
 const write = (q: object): void => { try { localStorage.setItem(KEY, JSON.stringify(q)); } catch { /* sem armazenamento */ } };
 
+/** pedido pelo jogador nas opções: vale até o desligar */
+function fast(): boolean { try { return localStorage.getItem(FAST) === '1'; } catch { return false; } }
+export function setFast(on: boolean): void {
+  try { if (on) localStorage.setItem(FAST, '1'); else { localStorage.removeItem(FAST); write({ fails: 0, at: 0, open: false }); } } catch { return; }
+  location.reload();
+}
 function choose(): 0 | 1 | 2 {
   if (!browser) return 0;
   const ask = new URLSearchParams(location.search).get('leve');
   if (ask === '0' || ask === '1' || ask === '2') return Number(ask) as 0 | 1 | 2;
   if (!window.matchMedia?.('(pointer: coarse)').matches) return 0;
-  const q = read();
-  return q.fails > 0 ? 2 : 1;
+  return fast() || read().fails > 0 ? 2 : 1;
 }
 export const LEVE: 0 | 1 | 2 = choose();
 

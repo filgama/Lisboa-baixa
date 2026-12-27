@@ -2,6 +2,7 @@
  * O que a maré e a Convergência deixam: cracas, mexilhões, sargaço e raízes com casca.
  * Formas adaptadas do TreeGen (https://github.com/SamG-Coder/treegen-native), MIT, © 2026 SamG-Coder e colaboradores.
  */
+import { LEVE } from '../../ue5/render/leve';
 import * as THREE from 'three';
 import { BUMP_GLSL } from '../../ue5/render/shade';
 import type { Place } from '../place';
@@ -15,6 +16,7 @@ type Dot = [THREE.Vector3, THREE.Color];
 class Shape {
   private readonly P: number[] = []; private readonly K: number[] = []; private readonly I: number[] = [];
   patch(rows: number, cols: number, f: (u: number, t: number) => Dot): void {
+    if (LEVE) { rows = Math.max(Math.min(rows, 2), Math.ceil(rows * 0.6)); cols = Math.max(2, Math.ceil(cols * 0.6)); }
     const o = this.P.length / 3;
     for (let i = 0; i <= rows; i++) for (let k = 0; k <= cols; k++) { const [p, c] = f(k / cols, i / rows); this.P.push(p.x, p.y, p.z); this.K.push(c.r, c.g, c.b); }
     for (let i = 0; i < rows; i++) for (let k = 0; k < cols; k++) { const a = o + i * (cols + 1) + k, b = a + cols + 1; this.I.push(a, b, b + 1, a, b + 1, a + 1); }

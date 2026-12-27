@@ -48,7 +48,7 @@ import { PostFx, type Air, type PostLevel } from './render/post';
 import { clock, softenShadows, skipDarkLights, steadyPoints } from './render/shade';
 import { mirrorEvery, mirrorScale, drawMirrors } from './render/water';
 import { refineClear, refineLater, refineStep, spreadCull } from './render/lod';
-import { Governor, ladder } from './render/governor';
+import { Governor, ladder, pocket } from './render/governor';
 import { cullFields, captures, view } from '../baixa/field.js';
 import { findModel, glint } from './sandbox/achados';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
@@ -290,12 +290,13 @@ export class SurvivalHorrorSandbox {
       this.params.ev100Locked
     );
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && LEVE !== 2;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    if (LEVE) this.renderer.capabilities.getMaxAnisotropy = () => 2;
     softenShadows();
     skipDarkLights();
     if (!this.contextLost) this.post = new PostFx(this.renderer, FORCED !== null ? (Number(FORCED) as PostLevel) : this.isSoftwareGl ? 0 : this.touch ? 1 : 2, this.samples(initW, initH));
-    if (!this.contextLost && !this.isSoftwareGl) { const l = this.rungs(initW, initH); this.governor = new Governor(l.steps, l.start); if (FORCED === null && this.post) this.post.scale = this.governor.now.scale; }
+    if (!this.contextLost && !this.isSoftwareGl) { const l = this.rungs(initW, initH); this.governor = new Governor(l.steps, l.start, 1000 / 60, this.touch); if ((FORCED === null || LEVE) && this.post) { this.post.scale = this.governor.now.scale; this.post.misty = this.governor.now.air; } }
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -1687,8 +1688,8 @@ export class SurvivalHorrorSandbox {
       const cold = this.warm();
       if (!cold) {
         this.readPad(rawDt);
-        // ecrã a negro e planos filmados andam pelo relógio de parede: num computador lento não se arrastam
-        for (let n = this.stage && (this.stage.veil !== 'none' || this.stage.cine) ? Math.min(10, Math.floor(rawDt / 0.05) - 1) : 0; n > 0; n--) this.stepSimulation(0.05);
+        // ecrã a negro e planos filmados andam pelo relógio de parede; a jogar repetem-se até três passos, para uma placa lenta não pôr tudo em câmara lenta
+        for (let n = this.stage && (this.stage.veil !== 'none' || this.stage.cine) ? Math.min(10, Math.floor(rawDt / 0.05) - 1) : Math.min(2, Math.ceil(rawDt / 0.05 - 0.2) - 1); n > 0; n--) this.stepSimulation(0.05);
         this.stepSimulation(rawDt);
         this.draw();
       }
@@ -1713,7 +1714,7 @@ export class SurvivalHorrorSandbox {
     const lift = controls.bright; this.renderer.toneMappingExposure = this.expo * (this.post?.level ? Math.sqrt(lift) : lift * lift); if (this.post) this.post.lift = Math.sqrt(lift);
     clock.value = this.elapsedTime;
     const a = this.air, full = !!this.post?.level;
-    mirrorEvery.value = !full ? 3 : this.post!.misty ? 1 : 2; view.height = this.renderer.domElement.height * (this.post?.scale ?? 1); mirrorScale.value = full ? this.post!.scale * (this.post!.level === 2 ? 1 : 0.75) : 1;
+    mirrorEvery.value = !full ? 3 : LEVE || !this.post!.misty ? 2 : 1; view.height = this.renderer.domElement.height * (this.post?.scale ?? 1); mirrorScale.value = full ? this.post!.scale * (this.post!.level === 2 ? 1 : LEVE ? 0.6 : 0.75) : 1;
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
@@ -1739,9 +1740,9 @@ export class SurvivalHorrorSandbox {
   }
   private governor: Governor | null = null;
   /** a tela tem os píxeis do ecrã; a cena pode ter menos, e o passo final amplia-a */
-  private pixelRatio(): number { return this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, LEVE === 2 ? 1 : LEVE ? 1.5 : 2); }
+  private pixelRatio(): number { return this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, LEVE === 2 ? 1 : LEVE ? 1.25 : 2); }
   /** num ecrã Retina ou 4K começa-se por 3,7 milhões de píxeis (2,1 num telemóvel) e sobe-se se a placa puder */
-  private rungs(w: number, h: number): ReturnType<typeof ladder> { return ladder(!this.touch, Math.min(1, Math.sqrt((this.touch ? 2.1e6 : 3.7e6) / (w * h * this.pixelRatio() ** 2)))); }
+  private rungs(w: number, h: number): ReturnType<typeof ladder> { if (LEVE) return pocket(LEVE === 2); return ladder(!this.touch, Math.min(1, Math.sqrt((this.touch ? 2.1e6 : 3.7e6) / (w * h * this.pixelRatio() ** 2)))); }
   private samples(w: number, h: number): number { return this.touch || w * h * this.pixelRatio() ** 2 > 3.2e6 ? 2 : 4; }
   private touch = false;
 
