@@ -1,7 +1,7 @@
 /** Os sobreviventes: Tomás vem inteiro de `tools/models/hero.py`; Inês recebe aqui máscara, correias, coldre e botija. */
 import * as THREE from 'three';
 import { bodyFile, type BodyId } from '../models/library';
-import { B, type Joints } from './biped';
+import { B, bendToes, type Joints } from './biped';
 import { refine } from './refine';
 import { LEVE } from '../render/leve';
 import { Sculpture, lerp3, rgb, type V3 } from './sculpt';
@@ -24,7 +24,7 @@ export function survivorGeometry(soft: boolean, who: HeroId = 'tomas'): THREE.Bu
   let g = made.get(who);
   if (!g) made.set(who, (g = who === 'tomas' ? build(soft) : buildInes(soft)));
   g.userData.leve = true;
-  return g;
+  return bendToes(g, HEROES[who].J);
 }
 export function clearSurvivorCache(): void {
   made.forEach((g) => g.dispose());

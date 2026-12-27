@@ -7,8 +7,11 @@ export const B = {
   armL: 6, foreL: 7, handL: 8, armR: 9, foreR: 10, handR: 11,
   legL: 12, shinL: 13, footL: 14, legR: 15, shinR: 16, footR: 17,
   arm2L: 18, fore2L: 19, arm2R: 20, fore2R: 21,
+  toeL: 22, toeR: 23,
 } as const;
-const PARENT = [-1, 0, 1, 2, 3, 4, 2, 6, 7, 2, 9, 10, 0, 12, 13, 0, 15, 16, 2, 18, 2, 20];
+const PARENT = [-1, 0, 1, 2, 3, 4, 2, 6, 7, 2, 9, 10, 0, 12, 13, 0, 15, 16, 2, 18, 2, 20, 14, 17];
+/** da projeção do tornozelo na sola até à dobra dos dedos e ao calcanhar */
+export const SOLA = { bola: 0.14, calcanhar: -0.05 } as const;
 
 export type Joints = V3[];
 export const mir = (p: V3): V3 => [-p[0], p[1], p[2]];
@@ -44,7 +47,9 @@ export interface Skeleton {
   bones: THREE.Bone[];
   skeleton: THREE.Skeleton;
 }
-export function makeSkeleton(J: Joints): Skeleton {
+export function makeSkeleton(rest: Joints): Skeleton {
+  // os dedos dos pés não vêm no modelo: saem do tornozelo
+  const J: Joints = [...rest.slice(0, B.toeL), ...[B.footL, B.footR].map((i): V3 => [rest[i][0], 0.018, rest[i][2] + SOLA.bola])];
   const bones = J.map(() => new THREE.Bone());
   J.forEach((p, i) => {
     const q = PARENT[i];
@@ -56,6 +61,24 @@ export function makeSkeleton(J: Joints): Skeleton {
   });
   bones[0].updateMatrixWorld(true);
   return { bones, skeleton: new THREE.Skeleton(bones) };
+}
+
+/** passa o que está à frente da dobra para o osso dos dedos, para a sola dobrar em vez de se enterrar */
+export function bendToes(g: THREE.BufferGeometry, J: Joints): THREE.BufferGeometry {
+  const P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight;
+  if (!I || g.userData.dedos) return g;
+  g.userData.dedos = true;
+  for (let i = 0; i < P.count; i++) for (const [foot, toe] of [[B.footL, B.toeL], [B.footR, B.toeR]]) {
+    let at = -1, free = 0;
+    for (let c = 0; c < 4; c++) { if (W.getComponent(i, c) > 0 && I.getComponent(i, c) === foot) at = c; if (W.getComponent(i, c) < W.getComponent(i, free)) free = c; }
+    if (at < 0) continue;
+    const k = THREE.MathUtils.smoothstep(P.getZ(i) - J[foot][2], SOLA.bola - 0.035, SOLA.bola + 0.03), w = W.getComponent(i, at);
+    if (k <= 0) continue;
+    if (k >= 1 || free === at) { I.setComponent(i, at, toe); continue; }
+    const lost = W.getComponent(i, free);
+    I.setComponent(i, free, toe); W.setComponent(i, free, w * k + lost); W.setComponent(i, at, w * (1 - k));
+  }
+  return g;
 }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
