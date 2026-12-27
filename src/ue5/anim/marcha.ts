@@ -40,8 +40,8 @@ export const MARCHA: readonly Marcha[] = [
   M(0.8,  96, 0.64, 0.03, 0.022, 0.010, 0.05, 0.03, 0.022, 0.05, 1.0, 0.03, -0.2, 0.75, 0.4, 0.22, 0.3, 0.8),
   M(1.4, 118, 0.60, 0.05, 0.038, 0.017, 0.08, 0.05, 0.02, 0.08, 1.1, 0.034, -0.3, 0.95, 0.38, 0.36, 0.38, 0.7),
   M(2.1, 144, 0.51, 0.08, 0.05, 0.008, 0.1, 0.05, 0.014, 0.12, 1.2, 0.04, -0.24, 1.0, 0.35, 0.45, 0.65, 0.6),
-  M(2.9, 166, 0.41, 0.17, 0.062, -0.018, 0.1, 0.05, 0.009, 0.14, 1.7, 0.05, -0.12, 0.95, 0.27, 0.6, 1.15, 0.5),
-  M(3.6, 174, 0.35, 0.185, 0.066, -0.024, 0.11, 0.05, 0.007, 0.16, 1.95, 0.06, -0.08, 1.0, 0.25, 0.6, 1.35, 0.44),
+  M(2.9, 166, 0.41, 0.2, 0.062, -0.018, 0.1, 0.05, 0.009, 0.14, 1.7, 0.05, -0.12, 0.95, 0.27, 0.6, 1.15, 0.5),
+  M(3.6, 174, 0.35, 0.21, 0.066, -0.024, 0.11, 0.05, 0.007, 0.16, 1.95, 0.06, -0.08, 1.0, 0.25, 0.6, 1.35, 0.44),
   M(5.0, 188, 0.28, 0.2, 0.072, -0.028, 0.13, 0.05, 0.005, 0.2, 2.35, 0.07, -0.04, 1.05, 0.22, 0.8, 1.5, 0.36),
   M(5.8, 200, 0.255, 0.23, 0.076, -0.028, 0.14, 0.05, 0.004, 0.22, 2.45, 0.08, -0.03, 1.05, 0.21, 0.9, 1.55, 0.34),
 ];
@@ -88,12 +88,12 @@ export const PARADO = {
   /** erro de posição e de rotação de um pé que faz dar um passo de acerto */
   erro: 0.11, erroYaw: 0.5, cadencia: 170,
 } as const;
-export const TRAVAR = { recuo: 0.032, recuoMax: 0.46, descida: 0.1, passo: 0.18, avanco: 0.009, avancoMax: 0.17 } as const;
+export const TRAVAR = { recuo: 0.032, recuoMax: 0.46, descida: 0.1, passo: 0.18, avanco: 0.048, avancoMax: 0.26 } as const;
 export const SALTO = {
   /** agachar antes de sair do chão (curto, para o comando responder), impulso vertical, gravidade */
   preparar: 0.15, impulso: 2.75, gravidade: 9.81, agacha: 0.24,
   /** perna no ar: anca, joelho; e o amortecimento da queda */
-  anca: 0.42, joelho: 0.95, rigidez: 11, folego: 9,
+  anca: 0.42, joelho: 1.15, rigidez: 11, folego: 9,
 } as const;
 export const APANHAR = { duracao: 0.85, toque: 0.42, fica: 0.12, tronco: 1.6, descida: 0.22, recuo: 0.12 } as const;
 export const CAIR = {

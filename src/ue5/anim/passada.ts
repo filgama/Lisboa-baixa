@@ -10,7 +10,7 @@ import { MARCHA, PARADO, SALTO, TRAVAR, marcha, passada, type Marcha } from './m
 
 /** aceleração angular máxima das juntas de uma perna no ar (rad/s²) */
 const FORCA = 540;
-const DESCE = 0.6, RECOLHE = 0.7, COXA = 0.3, ESC = 0.4, SOBE = 40, VIR = 0.1, DEG = 0.7, COLA = 0.3, LADO = -0.24, DELADO = -0.45, ALTURA_DEDOS = 0.018, { smoothstep, clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
+const DESCAI = 0.045, DESCE = 0.6, ANTES = 1.3, TIRA = 0.9, RECOLHE = 0.7, COXA = 0.3, ESC = 0.4, SOBE = 40, VIR = 0.1, DEG = 0.7, COLA = 0.3, LADO = -0.24, DELADO = -0.45, ALTURA_DEDOS = 0.018, { smoothstep, clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
 
 interface Pe {
   no: boolean;
@@ -193,7 +193,7 @@ export class Passada {
     const crouched = (this.l[0][0] + this.l[0][1]) * (1 - Math.cos(low * 0.8)) * 0.98;
     const desce = crouched + lerp(MARCHA[0].descida, g.descida, w) * (1 - 0.5 * low) + this.trava * TRAVAR.descida + o.descida + o.preparar * SALTO.agacha + manco * w * 0.02 * (1 + Math.cos(meio));
     const hips = b[B.hips], lado = Math.cos(meio) * W * this.rot * (g.lado + this.acertoW * 0.02) + o.peso * PARADO.peso * (1 - W), alvoY = J[B.hips][1] - desce + osc + this.amort - this.degrau + clamp((this.rampa - Y) / sy, -0.12, 0.12);
-    const yawB = this.twist - Math.cos(T1) * g.bacia * w * back * this.rot + o.vira, roll = Math.cos(meio) * g.queda * w * this.rot + o.tomba + o.peso * 0.045 * (1 - W);
+    const yawB = this.twist - Math.cos(T1) * g.bacia * w * back * this.rot + o.vira, roll = Math.cos(meio) * g.queda * w * this.rot + o.tomba + o.peso * DESCAI * (1 - W);
     this.yawB = yawB; hips.rotation.set(o.inclina, yawB, roll, 'YXZ');
     const cx = Math.cos(this.twist), sxT = Math.sin(this.twist);
     hips.position.set(J[B.hips][0] + lado * cx + o.avanco * sxT, alvoY, J[B.hips][2] - low * 0.05 + o.avanco * cx - lado * sxT);
@@ -256,7 +256,7 @@ export class Passada {
       const cx0 = T.x - hip.x, cy = T.y - hip.y, cz = T.z - hip.z, al = Math.atan2(cz, -cy), nj = [al, Math.asin(clamp(cx0 / Math.max(1e-3, D), -1, 1)), dobraDe(l1, l2, D), 0];
       nj[3] = th - this.passo(i, nj[0], nj[2]) - o.inclina;
       if (dt > 0 && !salto) for (let n = 0; n < 4; n++) p.v[n] = (nj[n] - p.j[n]) / dt; else p.v.fill(0);
-      p.j = nj; { const f = (this.fase + i * 0.5) % 1; p.estica = p.no && (f > S * 0.4 && f < 0.93 && nj[0] + p.v[0] * dt * 1.2 < -0.5 || D + (f < S * 0.4 ? 0 : Math.max(0, D - p.d)) > alcance(l1, l2, f < S * 0.4 ? 0.04 : f > S * 0.55 && f < 0.93 ? lerp(0.2, 0.5, smoothstep(sp, 1.6, 4)) : 0.1) || nj[0] > 1.35 || p.th > 0.8 && this.degrau > 0.03 || nj[1] * side > 0.62 || nj[1] * side < (across > 0.5 ? DELADO : LADO)); p.d = D; }
+      p.j = nj; { const f = (this.fase + i * 0.5) % 1; p.estica = p.no && (f > S * 0.4 && f < 0.93 && nj[0] + p.v[0] * dt * 1.2 < -0.5 || D + (f < S * 0.4 ? 0 : Math.max(0, D - p.d) * ANTES) > alcance(l1, l2, f < S * 0.4 ? 0.04 : f > S * 0.55 && f < 0.93 ? lerp(0.2, 0.5, smoothstep(sp, 1.6, 4)) : 0.1) || nj[0] > 1.35 || p.th > 0.8 && this.degrau > 0.03 || nj[1] * side > 0.62 || nj[1] * side < (across > 0.5 ? DELADO : LADO)); p.d = D; }
     }
   }
   /** levanta o calcanhar o preciso para a perna chegar ao chão; `F` é o ponto da sola e `H` a anca */
@@ -372,7 +372,7 @@ const yaw = this.twist + (i ? -1 : 1) * lerp(0.12, 0.06, w), chao = this.pes[i].
       // o chão já vem perto: as pernas começam a ceder antes do toque, para o choque não cair todo num fotograma
       const perto = dt > 0 && o.ground && o.ar < -1 ? clamp((root.position.y - o.ground(root.position.x, root.position.z)) / root.scale.y / -o.ar, 0, 1) : 1, cede = perto < 0.075 ? Math.min(1, -o.ar / 4) : 0;
       for (const i of [0, 1]) {
-        const p = this.pes[i], s = i ? -1 : 1, alvo = [lerp(0.1, SALTO.anca * 0.6, sobe) + s * lerp(0.09, lerp(0.3, 0.6, sobe), corre), s * 0.04, lerp(0.2, SALTO.joelho, sobe) + (i ? corre * RECOLHE : -0.12 * (1 - corre)) + 0.2 * queda, lerp(-0.05, 0.35, sobe) + 0.45 * queda * (1 - corre)];
+        const p = this.pes[i], s = i ? -1 : 1, alvo = [lerp(0.1, SALTO.anca * 0.6, sobe) + s * lerp(0.18, lerp(0.3, 0.6, sobe), corre), s * 0.04, lerp(0.2, SALTO.joelho, sobe) + (i ? corre * RECOLHE : -0.12 * (1 - corre)) + (0.2 + (i ? TIRA * corre : 0)) * queda, lerp(-0.05, 0.35, sobe) + 0.45 * queda * (1 - corre)];
         // ao descolar, a perna estica-se toda e empurra pela ponta do pé; só depois recolhe
         if (larga > 0) [(-0.12 + s * corre * 0.45), alvo[1], 0.16 + (i ? 0 : corre * 0.7), 0.55].forEach((x, n) => { alvo[n] = lerp(alvo[n], x, larga); });
         for (let n = 0; n < 4; n++) { const ac = W2 * W2 * (alvo[n] - p.j0[n]) - 2 * W2 * p.v0[n]; p.v0[n] += (cede && n !== 1 && n !== 3 ? (n ? 230 : 120) * cede : ac) * Math.min(dt, 0.03); p.j0[n] += p.v0[n] * dt; }
@@ -382,6 +382,8 @@ const yaw = this.twist + (i ? -1 : 1) * lerp(0.12, 0.06, w), chao = this.pes[i].
   }
   /** quanto falta absorver da aterragem (m) */
   get absorve(): number { return -this.amort; }
+  /** m/s de subida, quando vai por degraus acima */
+  get subida(): number { return Math.max(0, this.rampaV); }
   get pairar(): boolean { return this.noAr; }
 
   /** o chão chegou: a correr assenta um pé e o outro segue em passada; senão assentam os dois. O corpo afunda-se com a força da queda */
