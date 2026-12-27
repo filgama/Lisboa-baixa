@@ -372,9 +372,9 @@ const yaw = this.twist + (i ? -1 : 1) * lerp(0.12, 0.06, w), chao = this.pes[i].
       // o chão já vem perto: as pernas começam a ceder antes do toque, para o choque não cair todo num fotograma
       const perto = dt > 0 && o.ground && o.ar < -1 ? clamp((root.position.y - o.ground(root.position.x, root.position.z)) / root.scale.y / -o.ar, 0, 1) : 1, cede = perto < 0.075 ? Math.min(1, -o.ar / 4) : 0;
       for (const i of [0, 1]) {
-        const p = this.pes[i], s = i ? -1 : 1, alvo = [lerp(0.1, SALTO.anca * 0.6, sobe) + s * corre * lerp(0.16, 0.42, sobe), s * 0.04, lerp(0.2, SALTO.joelho, sobe) + (i ? corre * RECOLHE : 0) + 0.2 * queda, lerp(-0.05, 0.35, sobe) + 0.45 * queda * (1 - corre)];
+        const p = this.pes[i], s = i ? -1 : 1, alvo = [lerp(0.1, SALTO.anca * 0.6, sobe) + s * lerp(0.09, lerp(0.3, 0.6, sobe), corre), s * 0.04, lerp(0.2, SALTO.joelho, sobe) + (i ? corre * RECOLHE : -0.12 * (1 - corre)) + 0.2 * queda, lerp(-0.05, 0.35, sobe) + 0.45 * queda * (1 - corre)];
         // ao descolar, a perna estica-se toda e empurra pela ponta do pé; só depois recolhe
-        if (larga > 0) [(-0.12 + s * corre * 0.3), alvo[1], 0.16, 0.55].forEach((x, n) => { alvo[n] = lerp(alvo[n], x, larga); });
+        if (larga > 0) [(-0.12 + s * corre * 0.45), alvo[1], 0.16 + (i ? 0 : corre * 0.7), 0.55].forEach((x, n) => { alvo[n] = lerp(alvo[n], x, larga); });
         for (let n = 0; n < 4; n++) { const ac = W2 * W2 * (alvo[n] - p.j0[n]) - 2 * W2 * p.v0[n]; p.v0[n] += (cede && n !== 1 && n !== 3 ? (n ? 230 : 120) * cede : ac) * Math.min(dt, 0.03); p.j0[n] += p.v0[n] * dt; }
       }
     } else if (this.noAr) this.chega(root, o);

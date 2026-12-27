@@ -53,6 +53,8 @@ const segue = (p: THREE.Vector3, v: THREE.Vector3, alvo: THREE.Vector3, r: numbe
 const { smoothstep, clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
 /** quanto a mão da lanterna aceita fugir do ângulo reto com o feixe: a pega é oblíqua na palma */
 const PEGA = 0.78;
+/** quando o antebraço se alinha com o feixe, a mão fica virada para cima em vez de saltar de lado */
+const PEGA_CIMA = 0.6;
 const BRACOS = [B.armL, B.foreL, B.handL, B.armR, B.foreR, B.handR], JUNTAS = [...BRACOS, B.legL, B.shinL, B.footL, B.legR, B.shinR, B.footR];
 /** aceleração angular máxima de uma junta do braço (rad/s²) */
 const FORCA = 480;
@@ -66,7 +68,7 @@ export class CorpoAnimado {
   crouch = 0; lean = 0;
   /** diagnóstico: cada vez que uma junta pediu mais do que o corpo dá */
   cortou: ((junta: string, rad: number) => void) | null = null;
-  private nova = true; private prep = 0; private prepV = 0; private tired = 0; private ar = 0; private idle = 0; private jolt = 0; private fall = 0; private poseArma = 0; private livre = 0; private asa = 0; private readonly maoL = new THREE.Quaternion();
+  private nova = true; private prep = 0; private prepV = 0; private tired = 0; private ar = 0; private idle = 0; private jolt = 0; private fall = 0; private poseArma = 0; private livre = 0; private asa = 0; private readonly q0 = V(); private readonly maoL = new THREE.Quaternion();
   private readonly vR = V(); private readonly mR = V(); private readonly mL = V(); private readonly antR = V();
   /** braços soltos: ombro, cotovelo e pulso, cada um atrasado em relação ao anterior */
   private readonly solto = [[0, -0.1, 0.2, 0, 0], [0, -0.1, 0.2, 0, 0]];
@@ -114,7 +116,7 @@ export class CorpoAnimado {
     this.lean += (leanTo - this.lean) * k(9 + 7 * P.trava);
     const lateral = clamp((P.acel.x * P.way.z - P.acel.z * P.way.x) * 0.013, -0.2, 0.2) * w, afunda = this.segue(P.absorve, dt), ks = Math.exp(-30 * dt), pd = this.prep - (p.crouchJump ?? 0), pt = (this.prepV + 30 * pd) * dt;
     this.prepV = (this.prepV - 30 * pt) * ks; const prep = (this.prep = (p.crouchJump ?? 0) + (pd + pt) * ks);
-    const dobra = this.lean + low * 0.42 + curva * APANHAR.tronco + 0.75 * (1 - Math.exp(-Math.max(0, afunda) * 3)) + prep * 0.3;
+    const dobra = this.lean + low * 0.42 + curva * APANHAR.tronco + 0.75 * (1 - Math.exp(-Math.max(0, afunda) * 3)) + prep * 0.55;
 
     // --- a cair
     this.fall = p.dead ? this.fall + dt : 0;
@@ -126,7 +128,7 @@ export class CorpoAnimado {
     } else o.morto = null;
 
     o.dt = dt; o.ground = p.ground; o.agachado = low * (1 - 0.6 * G); o.aponta = p.aiming; o.ar = p.dead ? null : p.air ?? null; o.preparar = prep;
-    o.descida = curva * APANHAR.descida; o.avanco = -curva * APANHAR.recuo - dobra * 0.05; o.inclina = this.lean * 0.3 + w * 0.1 * smoothstep(P.sp, 0.8, 3) * forward + low * 0.1 + curva * 1.1 + prep * 0.12 + 0.2 * (1 - Math.exp(-Math.max(0, afunda) * 3));
+    o.descida = curva * APANHAR.descida; o.avanco = -curva * APANHAR.recuo - dobra * 0.05; o.inclina = this.lean * 0.3 + w * 0.1 * smoothstep(P.sp, 0.8, 3) * forward + low * 0.1 + curva * 1.1 + prep * 0.25 + 0.2 * (1 - Math.exp(-Math.max(0, afunda) * 3));
     o.tomba = -lateral * 0.4; o.vira = 0; o.peso = peso;
     P.avanca(this.root, o);
 
@@ -210,7 +212,7 @@ export class CorpoAnimado {
       for (const i of [0, 1]) {
         const s = i ? -1 : 1, t = o.tomba, ids = i ? [B.armR, B.foreR, B.handR] : [B.armL, B.foreL, B.handL];
         // o esquerdo vai à frente amparar; o direito, com a arma, abre-se para o lado e chega tarde
-        const cedo = smoothstep(o.F, i ? 0.22 : 0.04, i ? 0.6 : 0.4), alvo = [[lerp(lerp(0.15, i ? -0.35 : -1.35, cedo), i ? -2.0 : -2.5, t), s * 0.1 * t, s * lerp(i ? 0.2 + 0.55 * cedo : 0.16, i ? 0.62 : 0.4, t)], [lerp(i ? -0.5 : lerp(-0.9, -0.35, cedo), i ? -1.25 : -0.7, t), 0, 0], [lerp(i ? -0.1 : 0.35 * cedo, -0.25, t), 0, 0]];
+        const cedo = smoothstep(o.F, i ? 0.22 : 0.04, i ? 0.6 : 0.4), alvo = [[lerp(lerp(0.15, i ? -0.35 : -1.35, cedo), i ? -0.7 : -2.05, t), s * 0.1 * t, s * lerp(i ? 0.2 + 0.55 * cedo : 0.16, i ? 0.95 : 0.6, t)], [lerp(i ? -0.5 : lerp(-0.9, -0.35, cedo), i ? -0.45 : -0.9, t), 0, 0], [lerp(i ? -0.1 : 0.35 * cedo, -0.25, t), 0, 0]];
         ids.forEach((n, x) => this.bones[n].quaternion.slerp(this.q1.setFromEuler(this.e.set(alvo[x][0], alvo[x][1], alvo[x][2], 'YXZ')), lento));
       }
       return;
@@ -218,7 +220,7 @@ export class CorpoAnimado {
     const solta = p.inspect || (p.unarmed && !p.flashlight && !(p.wrist ?? 0));
     this.livre += ((solta ? 1 : 0) - this.livre) * k(12);
     const c = Math.cos(TAU * P.fase), corre = smoothstep(P.sp, 1.8, 4.2) * w, bombeia = g.braco * w * (long ? 0.12 : 0.3) * (P.way.z < -0.2 ? -0.4 : 1) * (p.aiming ? 0.12 : 1);
-    const sobe = -this.baixo * 0.96, fz = this.lean * 0.5 + low * 0.2 - Math.min(0.1, P.absorve * 0.2), asa = this.asa, atras = this.prep;
+    const sobe = -this.baixo * 0.96, fz = this.lean * 0.5 + low * 0.2 - Math.min(0.1, P.absorve * 0.2), asa = this.asa, atras = this.prep, peg0 = o.G;
     this.asa += ((P.pairar ? 0.35 + 0.65 * smoothstep(p.air ?? 0, -2.5, 1) + 0.55 * smoothstep(-(p.air ?? 0), 2.4, 4) : 0) - this.asa) * k(P.pairar ? 13 : 7); const solo = asa * 0.24 - atras * 0.16 - P.absorve * 0.4;
     // --- mão da arma
     const rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0; let rx = -pit, ry = 0, rz = 0;
@@ -227,16 +229,18 @@ export class CorpoAnimado {
       if (p.melee === 'axe') { T.set(-0.2 + 0.16 * (s + 1), 1.42 - 0.2 * s, 0.32 + 0.12 * (1 - s * s)); rx = -pit + 0.45 + s * 1.15; ry = s * 0.45; rz = -s * 0.35; }
       else { T.set(-0.26 + 0.2 * (s + 1), 1.3, 0.4 + 0.1 * (1 - s * s)); rx = 1.35; ry = -0.75 + (s + 1) * 0.75; }
     } else if (p.weapon === 'pistol' || p.unarmed) {
-      if (p.aiming) T.set(-0.09, 1.455 + pit * 0.42, 0.45); else { T.set(-0.27, 1.02 + corre * 0.07, 0.22 + corre * 0.02); rx = 0.95 - pit * 0.3 - corre * 0.35; ry = 0.12; }
+      if (p.aiming) T.set(-0.09, 1.455 + pit * 0.42, 0.45); else { T.set(-0.27, 1.02 + corre * 0.07, 0.22 - corre * 0.13); rx = 0.95 - pit * 0.3 - corre * 0.35; ry = 0.12; }
     } else if (p.weapon === 'axe') { T.set(-0.27, 1.06, 0.26); rx = 0.32; ry = 0.1; rz = 0.18; }
     else if (p.weapon === 'flamethrower') { T.set(-0.2, 1.05, 0.1); rx = -pit * 0.9; }
     else if (p.aiming) T.set(-0.11, 1.36 + pit * 0.24, 0.24);
     else { T.set(-0.18, 1.14, 0.14); rx = 0.42 - pit * 0.4; ry = 0.42; }
     T.y += sobe + rl * -0.05 + solo + breath * 0.003; T.z += fz - p.recoil * 0.45;
     // saltar: os braços recuam ao agachar, sobem com o corpo e abrem para o equilíbrio
-    if (!p.aiming && !p.melee) { T.z += asa * 0.08 - atras * 0.3; T.x -= asa * 0.1; }
+    if (!p.aiming && !p.melee) { T.z += asa * 0.08 - atras * lerp(0.3, 0.12, corre); T.x -= asa * 0.1; }
+    // a apanhar, a arma fica de lado e atrás, longe da cara
+    if (peg0 > 0 && !p.melee && !long) { T.y -= peg0 * 0.42 * (p.grab?.leve ?? 1); T.z -= peg0 * 0.12; T.x -= peg0 * 0.1; rx += peg0 * 0.45; }
     // o braço direito vai à frente com a perna esquerda, em arco: sobe quando avança e fecha para o centro
-    if (!p.melee) { const f = c * bombeia; T.z += f; T.y += (Math.max(0, f) * 0.75 + Math.max(0, -f) * 0.25) * (long ? 0.4 : 1); T.x += Math.max(0, f) * 0.3; }
+    if (!p.melee) { const f = c * bombeia; T.z += f * (f > 0 ? 0.8 : 1); T.y += (Math.max(0, f) * 0.75 + Math.max(0, -f) * 0.25) * (long ? 0.4 : 1); T.x += Math.max(0, f) * 0.3; }
     rx -= p.recoil * 1.5; rz += rl * 0.5; rx -= rl * 0.25;
     // a mão chega primeiro, a rotação do pulso depois; a apontar é tudo imediato
     const pressa = p.melee ? 60 : p.aiming ? 22 : 17, f2 = p.melee ? 60 : p.aiming ? 20 : 11;
@@ -263,12 +267,12 @@ export class CorpoAnimado {
       this.feixe.lerp(T.set(0.12, 1.36 + sobe, 0.26 + fz), k(14));
     } else if (p.flashlight || peg > 0.01) {
       // lanterna à frente do peito, afastada da cara; a correr desce e acompanha a passada
-      if (p.aiming) T.set(0.07, 1.4 + pit * 0.36 - rl * 0.2, 0.33); else T.set(0.27, 1.36 + pit * 0.1 - rl * 0.1 - corre * 0.07, 0.36 - corre * 0.03);
+      if (p.aiming) T.set(0.07, 1.4 + pit * 0.36 - rl * 0.2, 0.33); else T.set(0.27, 1.2 + pit * 0.2 - rl * 0.1 - corre * 0.02, 0.31 - corre * 0.16);
       T.y += sobe * 1.0 + breath * 0.005 + shiver * 0.005 + solo; T.z += fz; T.x += shiver * 0.004;
-      if (!p.aiming) { T.z += asa * 0.04 - atras * 0.22; T.x += asa * 0.1; const f = -c * bombeia * lerp(0.5, 0.85, corre); T.z += f; T.y += Math.max(0, f) * 0.5 - Math.max(0, -f) * 0.15; T.x -= Math.max(0, f) * 0.3; }
+      if (!p.aiming) { T.z += asa * (0.04 + 0.2 * corre) - atras * lerp(0.22, 0.05, corre); T.x += asa * 0.1; T.y -= asa * 0.14 * corre; const f = -c * bombeia * lerp(0.95, 1, corre); T.z += f * (f > 0 ? 0.8 : 1); T.y += Math.max(0, f) * 0.5 - Math.max(0, -f) * 0.15; T.x -= Math.max(0, f) * 0.3; }
       if (peg > 0) { T.lerp(this.t1.set(o.alvo.x, Math.max(o.alvo.y + 0.06, 0.07 + (1 - (p.grab?.leve ?? 1)) * 0.75), o.alvo.z - 0.05), peg); T.z += Math.sin(Math.PI * peg) * 0.16; }
       segue(this.wL, this.mL, T, peg > 0 ? 34 : p.aiming ? 40 : 30, dt);
-      this.alcanca(true, this.wL, null, T.set(p.aiming ? 0.75 : 0.35, -1, p.aiming ? -0.15 : 0.3).clone());
+      this.alcanca(true, this.wL, null, T.set(p.aiming ? 0.75 : 0.35, -1, p.aiming ? -0.15 : lerp(0.05, -0.7, corre)).clone());
       const mao = this.bones[B.handL];
       if (peg > 0) {
         // a apanhar, a mão continua o antebraço: nada de torcer o pulso até ao chão
@@ -277,11 +281,11 @@ export class CorpoAnimado {
       } else {
         const fa = this.antebraco(this.t1), mira = T.set(0, Math.sin(pit), Math.cos(pit)), d = this.t3;
         // a mão continua o antebraço, tombada o preciso para o feixe seguir em frente
-        const al = fa.dot(mira); d.copy(fa).addScaledVector(mira, -al).normalize().addScaledVector(mira, clamp(al, -PEGA, PEGA)).normalize();
+        const al = fa.dot(mira); d.copy(fa).addScaledVector(mira, -al).addScaledVector(this.q0.set(0, Math.cos(pit), -Math.sin(pit)), PEGA_CIMA).normalize().addScaledVector(mira, clamp(al, -PEGA, PEGA)).normalize();
         const z = V().copy(mira).negate().addScaledVector(d, mira.dot(d)).normalize(), y = d.clone().negate(), x = V().crossVectors(y, z);
         const quer = new THREE.Quaternion().setFromRotationMatrix(this.m.makeBasis(x, y, z));
         this.qL.slerp(quer, k(p.aiming ? 18 : 13));
-        this.alcanca(true, this.wL, this.qL, T.set(p.aiming ? 0.75 : 0.35, -1, p.aiming ? -0.15 : 0.3).clone());
+        this.alcanca(true, this.wL, this.qL, T.set(p.aiming ? 0.75 : 0.35, -1, p.aiming ? -0.15 : lerp(0.05, -0.7, corre)).clone());
         this.maoL.copy(mao.quaternion);
       }
       this.feixe.lerp(T.copy(this.wL).lerp(this.t1.set(0.2, 1.3 + sobe, 0.24 + fz), peg).addScaledVector(this.t3.set(0, Math.sin(pit), Math.cos(pit)), 0.17), k(40));
