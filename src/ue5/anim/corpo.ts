@@ -136,7 +136,7 @@ export class CorpoAnimado {
     o.dt = dt; o.ground = p.ground; o.agachado = low * (1 - 0.6 * G); o.aponta = p.aiming; o.ar = p.dead ? null : p.air ?? null; o.preparar = prep;
     // o que o arranque e a subida pedem dobra só a coluna: a bacia e as pernas seguem a passada
     const so = this.arranque * forward + SUBIDA * smoothstep(P.subida, 0.15, 0.7);
-    o.descida = curva * APANHAR.descida + Math.abs(this.ladeia) * BAIXA; o.avanco = -curva * APANHAR.recuo - (dobra - so) * 0.05 + POUSA * Math.max(0, afunda); o.inclina = (this.lean - so) * 0.3 + w * 0.1 * smoothstep(P.sp, 0.8, 3) * forward + low * 0.1 + curva * 1.1 + prep * 0.25 + 0.2 * (1 - Math.exp(-Math.max(0, afunda) * 3));
+    o.descida = curva * APANHAR.descida + Math.abs(this.ladeia) * BAIXA; o.avanco = -curva * APANHAR.recuo - (dobra - so) * 0.05 + POUSA * Math.max(0, afunda); o.inclina = (this.lean - so) * 0.3 + w * 0.1 * smoothstep(P.sp, 0.8, 3) * forward + low * 0.1 + curva * 0.55 + prep * 0.25 + 0.2 * (1 - Math.exp(-Math.max(0, afunda) * 3));
     o.tomba = -lateral * 0.6; o.vira = 0; o.peso = peso;
     P.avanca(this.root, o);
 
@@ -227,7 +227,7 @@ export class CorpoAnimado {
     }
     const solta = p.inspect || (p.unarmed && !p.flashlight && !(p.wrist ?? 0));
     this.livre += ((solta ? 1 : 0) - this.livre) * k(12);
-    const c = Math.cos(TAU * P.fase), corre = smoothstep(P.sp, 1.8, 4.2) * w, bombeia = g.braco * w * (long ? 0.12 : 0.3) * (P.way.z < -0.2 ? -0.4 : 1) * (p.aiming ? 0.12 : 1);
+    const c = Math.cos(TAU * P.fase), corre = smoothstep(P.sp, 1.8, 4.2) * w, bombeia = g.braco * w * (long ? 0.12 : lerp(0.3, 0.36, corre)) * (P.way.z < -0.2 ? -0.4 : 1) * (p.aiming ? 0.12 : 1);
     const sobe = -this.baixo * 0.96, fz = this.lean * 0.5 + low * 0.2 - Math.min(0.1, P.absorve * 0.2), asa = this.asa, atras = this.prep, peg0 = o.G;
     this.asa += ((P.pairar ? 0.35 + 0.65 * smoothstep(p.air ?? 0, -2.5, 1) + 0.55 * smoothstep(-(p.air ?? 0), 2.4, 4) : 0) - this.asa) * k(P.pairar ? 13 : 7); const solo = asa * 0.24 - atras * 0.16 - P.absorve * 0.4;
     // --- mão da arma
@@ -237,16 +237,16 @@ export class CorpoAnimado {
       if (p.melee === 'axe') { T.set(-0.2 + 0.16 * (s + 1), 1.42 - 0.2 * s, 0.32 + 0.12 * (1 - s * s)); rx = -pit + 0.45 + s * 1.15; ry = s * 0.45; rz = -s * 0.35; }
       else { T.set(-0.26 + 0.2 * (s + 1), 1.3, 0.4 + 0.1 * (1 - s * s)); rx = 1.35; ry = -0.75 + (s + 1) * 0.75; }
     } else if (p.weapon === 'pistol' || p.unarmed) {
-      if (p.aiming) T.set(-0.09, 1.455 + pit * 0.42, 0.45); else { T.set(-0.27, 1.02 + corre * 0.07, 0.22 - corre * 0.13); T.y -= idle * 0.1; T.z -= idle * 0.08; rx = 0.95 - pit * 0.3 - corre * 0.1 + idle * 0.35; ry = 0.12; }
+      if (p.aiming) T.set(-0.09, 1.455 + pit * 0.42, 0.45); else { T.set(-0.27, 1.02 + corre * 0.07, 0.22 - corre * 0.2); const pende = Math.max(idle, w * (1 - corre) * (1 - low) * (1 - smoothstep(P.subida, 0.1, 0.5))); T.y -= pende * 0.1; T.z -= pende * 0.1; rx = 0.95 - pit * 0.3 - corre * 0.1 + pende * 0.35; ry = 0.12; }
     } else if (p.weapon === 'axe') { T.set(-0.27, 1.06, 0.26); rx = 0.32; ry = 0.1; rz = 0.18; }
     else if (p.weapon === 'flamethrower') { T.set(-0.2, 1.05, 0.1); rx = -pit * 0.9; }
     else if (p.aiming) T.set(-0.11, 1.36 + pit * 0.24, 0.24);
     else { T.set(-0.18, 1.14, 0.14); rx = 0.42 - pit * 0.4; ry = 0.42; }
     T.y += sobe + rl * -0.05 + solo + breath * 0.003; T.z += fz - p.recoil * 0.45;
     // saltar: os braços recuam ao agachar, sobem com o corpo e abrem para o equilíbrio
-    if (!p.aiming && !p.melee) { T.z += asa * 0.08 - atras * lerp(0.3, 0.12, corre); T.x -= asa * 0.1; }
+    if (!p.aiming && !p.melee) { T.z += asa * 0.08 - atras * lerp(0.42, 0.12, corre); T.x -= asa * 0.1; }
     // a apanhar, a arma fica de lado e atrás, longe da cara
-    if (peg0 > 0 && !p.melee && !long) { T.y -= peg0 * 0.42 * (p.grab?.leve ?? 1); T.z -= peg0 * 0.12; T.x -= peg0 * 0.1; rx += peg0 * 0.45; }
+    if (peg0 > 0 && !p.melee && !long) { T.y -= peg0 * 0.42 * (p.grab?.leve ?? 1); T.z -= peg0 * 0.3; T.x -= peg0 * 0.16; rx += peg0 * 0.45; }
     // o braço direito vai à frente com a perna esquerda, em arco: sobe quando avança e fecha para o centro
     if (!p.melee) { const f = c * bombeia; T.z += f * (f > 0 ? 0.8 : 1); T.y += (Math.max(0, f) * lerp(0.75, 0.3, corre) - Math.max(0, -f) * 0.1) * (long ? 0.4 : 1); T.x += Math.max(0, f) * 0.3; }
     rx -= p.recoil * 1.5; rz += rl * 0.5; rx -= rl * 0.25;
@@ -275,9 +275,9 @@ export class CorpoAnimado {
       this.feixe.lerp(T.set(0.12, 1.36 + sobe, 0.26 + fz), k(14));
     } else if (p.flashlight || peg > 0.01) {
       // lanterna à frente do peito, afastada da cara; a correr desce e acompanha a passada
-      if (p.aiming) T.set(0.07, 1.4 + pit * 0.36 - rl * 0.2, 0.33); else T.set(0.27, 1.2 + pit * 0.2 - rl * 0.1 - corre * 0.02 - idle * 0.07, 0.31 - corre * 0.16 - idle * 0.05);
+      if (p.aiming) T.set(0.07, 1.4 + pit * 0.36 - rl * 0.2, 0.33); else T.set(0.27, 1.2 + pit * 0.2 - rl * 0.1 - corre * 0.02 - idle * 0.07, 0.31 - corre * 0.25 - idle * 0.05);
       T.y += sobe * 1.0 + breath * 0.005 + shiver * 0.005 + solo; T.z += fz; T.x += shiver * 0.004;
-      if (!p.aiming) { T.z += asa * (0.04 + 0.2 * corre) - atras * lerp(0.22, 0.05, corre); T.x += asa * 0.1; T.y -= asa * 0.14 * corre; const f = -c * bombeia * lerp(0.95, 1, corre); T.z += f * (f > 0 ? 0.8 : 1); T.y += Math.max(0, f) * 0.5 - Math.max(0, -f) * 0.15; T.x -= Math.max(0, f) * 0.3; }
+      if (!p.aiming) { T.z += asa * (0.04 + 0.2 * corre) - atras * lerp(0.32, 0.05, corre); T.x += asa * 0.1; T.y -= asa * 0.14 * corre; const f = -c * bombeia * lerp(0.7, 1, corre); T.z += f * (f > 0 ? 0.8 : 1); T.y += Math.max(0, f) * 0.5 - Math.max(0, -f) * 0.15; T.x -= Math.max(0, f) * 0.3; }
       if (peg > 0) { T.lerp(this.t1.set(o.alvo.x, Math.max(o.alvo.y + 0.06, 0.07 + (1 - (p.grab?.leve ?? 1)) * 0.75), o.alvo.z - 0.05), peg); T.z += Math.sin(Math.PI * peg) * 0.16; }
       segue(this.wL, this.mL, T, peg > 0 ? 34 : p.aiming ? 40 : 30, dt);
       this.alcanca(true, this.wL, null, T.set(p.aiming ? 0.75 : 0.35, -1, p.aiming ? -0.15 : lerp(0.05, -0.7, corre)).clone());
