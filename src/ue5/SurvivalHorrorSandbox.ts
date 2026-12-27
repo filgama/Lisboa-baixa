@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LEVE } from './render/leve';
 import { controls, PAD, shape } from '../game/controls';
-import { APANHAR, RESPOSTA, roda, SALTO } from './anim/marcha';
+import { acelera, APANHAR, roda, SALTO } from './anim/marcha';
 import type { SandboxLiveState, Ue5SceneParams } from './types';
 import { DEFAULT_UE5_PARAMS, LUT_PRESET_META, ev100ToExposure } from './ue5Calculations';
 import { createSandboxTextures, type SandboxTextureBundle } from './sandboxTextures';
@@ -206,7 +206,7 @@ export class SurvivalHorrorSandbox {
   private crouchJump = 0;
   private airV: number | null = null;
   private readonly wasAt = new THREE.Vector2(1e9, 0);
-  private grab: { t: number; x: number; y: number; z: number; leve: number; mesh: THREE.Object3D | null } | null = null;
+  private grab: { t: number; x: number; y: number; z: number; leve: number; mesh: THREE.Object3D | null; de: THREE.Vector3 } | null = null;
   private autoExposureDrift = 0;
 
   // 360° Character Inspect Mode
@@ -759,7 +759,16 @@ export class SurvivalHorrorSandbox {
     return this.missionFlags.generatorPowered && this.missionFlags.hasKeycard;
   }
 
-  private dropGrab(): void { if (this.grab?.mesh) this.grab.mesh.visible = false; this.grab = null; }
+  private dropGrab(): void { this.guardaCoisa(); this.grab = null; }
+  /** a coisa apanhada desaparece e volta ao sítio de onde saiu, para uma nova partida */
+  private guardaCoisa(): void { const g = this.grab; if (g?.mesh) { g.mesh.visible = false; g.mesh.position.copy(g.de); g.mesh = null; } }
+  /** nos últimos instantes antes do toque, a coisa vem ter com os dedos: os dois encontram-se a meio */
+  private puxaCoisa(): void {
+    const g = this.grab; if (!g?.mesh) return;
+    const e = THREE.MathUtils.smoothstep(g.t, APANHAR.toque * 0.55, APANHAR.toque * 0.97); g.mesh.position.copy(g.de); if (e <= 0) return;
+    g.mesh.updateWorldMatrix(true, true); (g.mesh.getObjectByName('pickupFloat') ?? g.mesh).getWorldPosition(this._v1);
+    g.mesh.position.addScaledVector(this.rig.maoEsquerda(this._v2).sub(this._v1), e);
+  }
 
   public triggerJump(): void {
     if (this.phase !== 'playing' || this.inspectMode || this.stage?.locked || this.story?.cutting || this.airV !== null || this.crouchJump || this.grab || this.depth > 0.6 || this.defeatDelayTimer > 0) return;
@@ -775,7 +784,7 @@ export class SurvivalHorrorSandbox {
     // a mão vai lá primeiro: a coisa só desaparece quando os dedos lhe tocam. A andar, o gesto é mais raso
     if (!this.sprinting && !this.aiming && this.airV === null && this.depth < 1.32 && this.meleeSwingTimer <= 0) {
       (p.mesh.getObjectByName('pickupFloat') ?? p.mesh).getWorldPosition(this._v1);
-      this.grab = { t: 0, x: p.x, y: Math.max(this._v1.y, this.playerPos.y + 0.04), z: p.z, leve: this.pace.length() > 1.2 ? 0.3 : 1, mesh: p.mesh };
+      this.grab = { t: 0, x: p.x, y: Math.max(this._v1.y, this.playerPos.y + 0.04), z: p.z, leve: this.pace.length() > 1.2 ? 0.3 : 1, mesh: p.mesh, de: p.mesh.position.clone() };
       p.mesh.visible = true;
     } else p.mesh.visible = false;
 
@@ -1357,10 +1366,10 @@ export class SurvivalHorrorSandbox {
         }
       }
       // o corpo tem peso: ganha e perde velocidade em dois ou três passos
-      const want = this._v1.length(), rate = 1 - Math.exp(-(want > 0.01 ? RESPOSTA.arranque : RESPOSTA.paragem) * simDt);
-      if (this.grab) { this._v1.multiplyScalar(this.grab.leve < 1 ? 0.8 : 0.3); if ((this.grab.t += simDt / APANHAR.duracao) >= APANHAR.toque && this.grab.mesh) { this.grab.mesh.visible = false; this.grab.mesh = null; } if (this.grab.t >= 1) this.grab = null; }
+      const want = this._v1.length();
+      if (this.grab) { this._v1.multiplyScalar(this.grab.leve < 1 ? 0.8 : 0.3); if ((this.grab.t += simDt / APANHAR.duracao) >= APANHAR.toque && this.grab.mesh) this.guardaCoisa(); if (this.grab.t >= 1) this.grab = null; }
       // no ar mal se muda de rumo
-      if (stage?.locked || this.inspectMode) this.pace.set(0, 0, 0); else this.pace.lerp(this._v1, this.airV === null ? rate : 1 - Math.exp(-1.2 * simDt));
+      if (stage?.locked || this.inspectMode) this.pace.set(0, 0, 0); else if (this.airV !== null) this.pace.lerp(this._v1, 1 - Math.exp(-1.2 * simDt)); else acelera(this.pace, this._v1.x, this._v1.z, simDt);
       if (this.crouchJump && (this.crouchJump += simDt) >= SALTO.preparar) { this.crouchJump = 0; this.airV = SALTO.impulso; }
       if (want < 0.01 && this.pace.lengthSq() < 0.02) this.pace.set(0, 0, 0);
       this.isMoving = false;
@@ -1501,6 +1510,7 @@ export class SurvivalHorrorSandbox {
       pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime, wrist: stage?.wrist, hurt: this.damageFlash, cold: Math.min(1, Math.max(0, this.depth - 0.25) * 1.6),
       air: this.airV, crouchJump: Math.min(1, this.crouchJump / SALTO.preparar), grab: this.grab,
     }, dt);
+    this.puxaCoisa();
     if (this.muzzleFlashTimer > 0) {
       this.rig.muzzle.getWorldPosition(this.muzzleFlashMesh.position);
       this.muzzleLight.position.copy(this.muzzleFlashMesh.position);

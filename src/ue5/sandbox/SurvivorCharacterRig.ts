@@ -240,6 +240,8 @@ export class SurvivorRig {
     const a = this.bones[B.footL].getWorldPosition(out), ax = a.x, ay = a.y, az = a.z, b = this.bones[B.footR].getWorldPosition(out);
     return b.y <= ay ? b : out.set(ax, ay, az);
   }
+  /** ponta dos dedos da mão esquerda, no mundo */
+  maoEsquerda(out: THREE.Vector3): THREE.Vector3 { const m = this.bones[B.handL]; m.updateWorldMatrix(true, false); return out.set(this.hero.L[0], this.hero.L[1] - 0.05, this.hero.L[2]).applyMatrix4(m.matrixWorld); }
   pose(p: SurvivorPose, dt: number): void {
     const melee = p.melee, shown = p.inspect || p.unarmed ? null : melee ?? p.weapon, long = !!shown && !melee && longa(p.weapon), relogio = (p.wrist ?? 0) > 0.01;
     for (const [id, m] of this.held) m.visible = id === shown;
