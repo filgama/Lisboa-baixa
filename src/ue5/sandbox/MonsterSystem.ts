@@ -5,6 +5,9 @@ import type { EnemyArchetype } from '../../game/gameRules';
 import type { Level } from '../../game/levels/types';
 import { gameAudio } from '../../game/gameAudio';
 import { cling, pounce, type Hold, B, makeSkeleton } from '../creatures/biped';
+import { PORTE } from '../anim/infetado';
+import { Passada, type Passo } from '../anim/passada';
+import { Ritmo } from '../anim/ritmo';
 import { bodyMaps } from '../models/library';
 import { creatureModel, VARIANTS, type CreatureModel } from '../creatures/infected';
 import { organicMaterial, organicU, type OrganicUniforms } from '../creatures/material';
@@ -59,7 +62,9 @@ export interface MonsterEntity {
   /** mistura das poses: ataque e grito, -1 a preparar, +1 a bater */
   attackPose: number;
   screamPose: number;
-  moveBlend: number;
+  /** pernas presas ao chão, e a pose de onde o corpo começou a cair */
+  passada: Passada; passo: Passo; ritmo: Ritmo;
+  koFrom?: { q: THREE.Quaternion[]; y: number };
   seed: number;
   /** quando existe, o guião da história move o infetado e devolve quanto anda */
   script?: ((m: MonsterEntity, dt: number) => number) | null;
@@ -222,6 +227,7 @@ export class MonsterSystem {
   }
 
   private cast: THREE.Group | null = null;
+  private readonly chao = (x: number, z: number): number => this.level.height(x, z);
   /**
    * Ensaio com o ecrã escuro: põe em cena um de cada infetado, para que as malhas, as texturas e os programas já
    * estejam na placa quando um deles surgir a meio do jogo. Os materiais guardam-se: são eles que mantêm vivos os programas.
@@ -273,7 +279,8 @@ export class MonsterSystem {
       patrolAnchorX: x, patrolAnchorZ: z, patrolAngle: Math.random() * 6.28, clickSoundTimer: 1.5 + Math.random() * 2.5,
       steerTimer: 0, dirX: 0, dirZ: 0, sees: false, burstTimer: 4, burst: 0, burning: 0, burnTick: 0, screamed: false,
       alerted: startAlerted, dead: false, hasAttackToken: false, strafeSign: Math.random() > 0.5 ? 1 : -1,
-      flinch: 0, flinchSide: 1, flinchHead: false, fall: 0, attackPose: 0, screamPose: 0, moveBlend: 0, seed: Math.random() * 100,
+      flinch: 0, flinchSide: 1, flinchHead: false, fall: 0, attackPose: 0, screamPose: 0, passada: new Passada(bones, model.J, PORTE[archetype]), ritmo: new Ritmo(root, bones),
+      passo: { dt: 0, ground: this.chao, agachado: 0, aponta: false, ar: null, preparar: 0, descida: 0, avanco: 0, inclina: 0, tomba: 0, vira: 0, peso: 0, morto: null }, seed: Math.random() * 100,
     };
     m.u.uTeleColor.value.set(archetype === 'spitter' ? '#b6ff3a' : '#ff5a1f');
     const size = archetype === 'chimera' ? 1.12 : archetype === 'runner' ? 0.92 + ((look * 7) % 5) * 0.035 : 0.97 + Math.random() * 0.07;
@@ -355,7 +362,7 @@ export class MonsterSystem {
 
   private kill(m: MonsterEntity, color: string): void {
     m.state = 'ko';
-    m.koTimer = 0;
+    m.koTimer = 0; m.koFrom = undefined;
     m.hasAttackToken = false;
     this.hitboxes = this.hitboxes.filter((h) => h !== m.bodyHitbox && h !== m.headHitbox);
     this.spawnBurstParticles(m.x, m.y + 1.15, m.z, 22, color, 4.6);
@@ -461,7 +468,7 @@ export class MonsterSystem {
         // larga a grade e cai
         if (m.hold) { m.fall += realDt * 9.8; if (m.koTimer > 0.16) m.y -= m.fall * realDt; }
         if (m.koTimer > CORPSE_TIME) { m.dead = true; this.remove(m); continue; }
-        this.pose(m, realDt, 0);
+        m.ritmo.avanca(realDt, (d) => this.pose(m, d));
         m.root.position.set(m.x, (m.script ? m.y : this.level.height(m.x, m.z)) - Math.max(0, m.koTimer - CORPSE_TIME + 2) * 0.3, m.z);
         continue;
       }
@@ -478,7 +485,7 @@ export class MonsterSystem {
         m.walkPhase += simDt * 9 * moving;
         m.root.position.set(m.x, m.y, m.z);
         m.root.rotation.y = m.yaw;
-        this.pose(m, simDt, moving);
+        m.ritmo.avanca(simDt, (d) => this.pose(m, d));
         continue;
       }
       if (m.archetype === 'clicker' && dist < 14 && (m.clickSoundTimer -= simDt) <= 0) {
@@ -499,7 +506,6 @@ export class MonsterSystem {
         m.dirZ = s ? s[1] : 0;
       }
 
-      let moving = 0;
       if (m.state === 'patrol') {
         if ((dist < m.detectRange * stealth && m.sees) || dist < 2.2) {
           m.alerted = true;
@@ -513,7 +519,6 @@ export class MonsterSystem {
             this.walk(m, (tx / d) * v, (tz / d) * v, simDt);
             this.turn(m, tx, tz, simDt * 3);
             m.walkPhase += simDt * 3.1;
-            moving = 0.45;
           }
         }
       } else if (m.state === 'chase') {
@@ -550,7 +555,6 @@ export class MonsterSystem {
           if (l > 0.05 && !(dist < 0.95 && mx * ux + mz * uz > 0)) {
             this.walk(m, (mx / l) * m.speed * k, (mz / l) * m.speed * k, simDt);
             m.walkPhase += simDt * (m.archetype === 'runner' ? 9.4 : m.archetype === 'chimera' ? 7.6 : 6.4) * k;
-            moving = 1;
           }
           this.turn(m, m.sees ? dx : mx, m.sees ? dz : mz, simDt * 8);
         }
@@ -579,7 +583,7 @@ export class MonsterSystem {
       m.y = this.level.height(m.x, m.z);
       m.root.position.set(m.x, m.y, m.z);
       m.root.rotation.y = m.yaw;
-      if (m.root.visible) this.pose(m, simDt, moving);
+      if (m.root.visible) m.ritmo.avanca(simDt, (d) => this.pose(m, d));
     }
     if (this.monsters.some((m) => m.dead)) this.monsters = this.monsters.filter((m) => !m.dead);
   }
@@ -594,34 +598,31 @@ export class MonsterSystem {
     m.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, k);
   }
 
-  private pose(m: MonsterEntity, dt: number, moving: number): void {
+  private readonly koQ = new THREE.Quaternion();
+  private pose(m: MonsterEntity, dt: number): void {
     const b = m.bones, J = m.model.J, a = m.archetype, big = a === 'brute' || a === 'chimera', e = (r: number) => 1 - Math.exp(-r * dt), T = performance.now() / 1000 + m.seed;
     const wind = m.state === 'windup' ? -1 : 0, scr = m.state === 'scream' ? 1 : 0;
     m.attackPose += (wind - m.attackPose) * e(wind ? 13 : 5);
     m.screamPose += (scr - m.screamPose) * e(9);
-    m.moveBlend += (moving - m.moveBlend) * e(8);
     m.u.uTele.value = m.state === 'windup' ? 0.16 : m.screamPose * 0.12;
-    const s = m.moveBlend * (a === 'runner' ? 0.78 : big ? 0.42 : 0.5), ph = m.walkPhase, up = Math.max(0, -m.attackPose), hit = Math.max(0, m.attackPose), twitch = (Math.sin(T * 7.3) * Math.sin(T * 2.1)) ** 3;
-    const crouch = a === 'runner' ? 0.42 : a === 'chimera' ? 0.3 : 0.16, L = J[B.legL][1] - J[B.footL][1];
-    for (const [leg, shin, foot, sg] of [[B.legL, B.shinL, B.footL, 1], [B.legR, B.shinR, B.footR, -1]]) {
-      const sw = Math.sin(ph) * sg, lift = Math.max(0, Math.cos(ph) * sg), th = -crouch - up * 0.2 - sw * s - lift * s * 0.3, kn = crouch * 1.75 + up * 0.35 + lift * s * 1.4;
-      b[leg].rotation.set(th, 0, sg * (big ? 0.09 : 0.03));
-      b[shin].rotation.x = kn;
-      b[foot].rotation.x = -(th + kn) * 0.8;
-    }
-    const lean = a === 'runner' ? 0.52 : a === 'chimera' ? 0.3 : a === 'clicker' ? 0.24 : 0.14, sway = Math.sin(ph) * s * (big ? 0.3 : 0.18) + Math.sin(T * 0.9) * 0.03;
-    b[B.hips].position.set(0, J[B.hips][1] - L * (1 - Math.cos(crouch + up * 0.2)) * 0.95 - s * 0.03 + Math.abs(Math.sin(ph)) * s * 0.06, 0);
-    b[B.hips].rotation.set(0, sway * 0.6, Math.cos(ph) * s * (big ? 0.14 : 0.06));
-    b[B.spine].rotation.set(lean * 0.55 - up * 0.22 + hit * 0.35 - m.screamPose * 0.3, -sway * 0.7, 0);
-    b[B.chest].rotation.set(lean * 0.45 - up * 0.2 + hit * 0.3 - m.screamPose * 0.3 + Math.sin(T * 1.8) * 0.02, -sway * 0.7 + hit * 0.25, twitch * 0.08);
+    const P = m.passada, porte = PORTE[a], up = Math.max(0, -m.attackPose), hit = Math.max(0, m.attackPose), twitch = (Math.sin(T * 7.3) * Math.sin(T * 2.1)) ** 3;
+    const lean = a === 'runner' ? 0.52 : a === 'chimera' ? 0.3 : a === 'clicker' ? 0.24 : 0.14;
+    // pernas e bacia: o pé de apoio fica preso ao chão; o balanço lateral é o peso a passar de perna
+    m.passo.ground = m.script ? undefined : this.chao; // a história põe-nos à altura que quer
+    if (!m.hold && m.state !== 'ko') P.avanca(m.root, Object.assign(m.passo, { dt, agachado: Math.min(1, porte.agachado + up * 0.25), avanco: hit * 0.05 - lean * 0.06, inclina: lean * 0.2, tomba: Math.cos(P.fase * Math.PI * 2) * porte.tomba * P.w + Math.sin(T * 0.9) * 0.015, peso: Math.sin(T * 0.7) * 0.7 }));
+    const ph = P.fase * Math.PI * 2 + Math.PI / 2, s = P.w * P.g.braco, yaw = b[B.hips].rotation.y, roll = b[B.hips].rotation.z;
+    // o tronco roda ao contrário da bacia e chega um pouco depois
+    const torax = Math.sin(ph - 0.25) * P.g.torax * P.w - yaw;
+    b[B.spine].rotation.set(lean * 0.45 - up * 0.22 + hit * 0.35 - m.screamPose * 0.3, torax * 0.45, -roll * 0.45);
+    b[B.chest].rotation.set(lean * 0.35 - up * 0.2 + hit * 0.3 - m.screamPose * 0.3 + Math.sin(T * 1.8) * 0.02, torax * 0.55 + hit * 0.25, -roll * 0.35 + twitch * 0.08);
     b[B.neck].rotation.set(-lean * 0.45 - m.screamPose * 0.15, 0, twitch * 0.15);
     b[B.head].rotation.set(-lean * 0.4 - m.screamPose * 0.35 + up * 0.15, twitch * 0.25, twitch * 0.3);
     b[B.jaw].rotation.x = m.screamPose * 0.55 + up * 0.3 + Math.max(0, Math.sin(T * 3.1)) * 0.06;
     const chase = m.state === 'patrol' ? 0 : 1, reach = a === 'runner' ? 0.95 : a === 'clicker' ? 0.65 : a === 'chimera' ? 0.55 : a === 'brute' ? 0.5 : 0.35;
     for (const [arm, fore, sg] of [[B.armL, B.foreL, 1], [B.armR, B.foreR, -1]]) {
       const lead = sg < 0 ? 1 : big ? 0.55 : 0.85;
-      b[arm].rotation.set(-reach * chase * 0.75 - 0.1 + Math.sin(ph) * sg * s * 0.55 - up * 1.75 * lead - hit * 0.75 * lead, 0, sg * (up * 0.35 + m.screamPose * 0.55 + (a === 'brute' ? 0.12 : 0)) - sg * hit * 0.35);
-      b[fore].rotation.set(-reach * (0.35 + chase * 0.5) - up * 0.55 + hit * 0.25 - m.screamPose * 0.5 + twitch * 0.2, 0, 0);
+      b[arm].rotation.set(-reach * chase * 0.75 - 0.1 + Math.sin(ph - 0.2) * sg * s * 0.6 - up * 1.75 * lead - hit * 0.75 * lead, 0, sg * (up * 0.35 + m.screamPose * 0.55 + (a === 'brute' ? 0.12 : 0)) - sg * hit * 0.35);
+      b[fore].rotation.set(-reach * (0.35 + chase * 0.5) - (0.5 - 0.5 * Math.sin(ph - 0.75) * sg) * s * 0.35 - up * 0.55 + hit * 0.25 - m.screamPose * 0.5 + twitch * 0.2, 0, 0);
     }
     for (const [arm, fore, sg] of [[B.arm2L, B.fore2L, 1], [B.arm2R, B.fore2R, -1]]) { b[arm].rotation.set(-0.7 - Math.sin(T * 2.6 + sg) * 0.25 - up * 0.7, 0, sg * 0.25); b[fore].rotation.x = -0.6 + Math.sin(T * 3.7 + sg * 2) * 0.35; }
     // o tiro sente-se: a cabeça salta para trás, ou o ombro atingido roda e o tronco dobra
@@ -631,19 +632,18 @@ export class MonsterSystem {
     if (F > 0.01) {
       b[B.chest].rotation.x -= F * (m.flinchHead ? 0.25 : 0.42); b[B.chest].rotation.y -= m.flinchSide * F * (m.flinchHead ? 0.1 : 0.55); b[B.spine].rotation.y -= m.flinchSide * F * 0.25;
       b[B.head].rotation.x -= F * (m.flinchHead ? 0.95 : -0.35); b[B.head].rotation.z += m.flinchSide * F * 0.3; b[B.jaw].rotation.x += F * 0.4;
-      if (!m.hold) { b[B.hips].position.z -= F * 0.1; b[m.flinchSide > 0 ? B.armL : B.armR].rotation.x += F * 0.9; }
+      if (!m.hold && m.state !== 'ko') { b[B.hips].position.z -= F * 0.1; b[m.flinchSide > 0 ? B.armL : B.armR].rotation.x += F * 0.9; }
     }
     if (m.state === 'ko') {
-      const t = Math.min(1, m.koTimer / KO_TIME), f = t * t * (3 - 2 * t), side = m.strafeSign;
+      const t = Math.min(1, m.koTimer / KO_TIME), side = m.strafeSign, B0 = [B.hips, B.spine, B.chest, B.neck, B.head, B.legL, B.shinL, B.footL, B.legR, B.shinR, B.footR, B.armL, B.foreL, B.armR, B.foreR];
       m.u.uTele.value = 0;
-      // os joelhos cedem e o corpo cai para trás ou para a frente
-      b[B.hips].rotation.set(side * f * 1.45, 0, f * 0.18);
-      b[B.hips].position.y = THREE.MathUtils.lerp(b[B.hips].position.y, big ? 0.3 : 0.17, f * f);
-      b[B.spine].rotation.set(side * -0.1 * f, 0.2 * f, 0);
-      b[B.chest].rotation.set(0, 0.15 * f, 0);
-      b[B.head].rotation.set(-side * 0.25 * f, 0.5 * f, 0);
-      for (const [leg, shin, sg] of [[B.legL, B.shinL, 1], [B.legR, B.shinR, -1]]) { b[leg].rotation.set(-0.15 * f + (1 - f) * -0.4, 0, sg * 0.2 * f); b[shin].rotation.x = (1 - f) * 0.8 + (sg > 0 ? 0.35 : 0.08) * f; }
-      for (const [arm, fore, sg] of [[B.armL, B.foreL, 1], [B.armR, B.foreR, -1]]) { b[arm].rotation.set(-side * 0.25 * f, 0, sg * (0.5 + 0.35 * f)); b[fore].rotation.set(-0.3, 0, 0); }
+      // parte da pose em que estava: os joelhos cedem primeiro, depois o corpo tomba e assenta
+      const de = (m.koFrom ??= { q: B0.map((n) => b[n].quaternion.clone()), y: b[B.hips].position.y }), f = t * t * (3 - 2 * t), cede = Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.9;
+      b[B.hips].rotation.set(side * 1.45, 0, 0.18); b[B.hips].position.y = THREE.MathUtils.lerp(de.y, big ? 0.3 : 0.17, t ** 1.7);
+      b[B.spine].rotation.set(side * -0.1, 0.2, 0); b[B.chest].rotation.set(0, 0.15, 0); b[B.neck].rotation.set(0, 0, 0); b[B.head].rotation.set(-side * 0.25, 0.5, 0);
+      for (const [leg, shin, foot, sg] of [[B.legL, B.shinL, B.footL, 1], [B.legR, B.shinR, B.footR, -1]]) { b[leg].rotation.set(-0.15 - cede * (side > 0 ? 0.35 : 0.8), 0, sg * 0.2); b[shin].rotation.set((sg > 0 ? 0.35 : 0.08) + cede * 1.3, 0, 0); b[foot].rotation.set(0.45 - cede * 0.5, 0, 0); }
+      for (const [arm, fore, sg] of [[B.armL, B.foreL, 1], [B.armR, B.foreR, -1]]) { b[arm].rotation.set(-side * 0.25, 0, sg * 0.85); b[fore].rotation.set(-0.3, 0, 0); }
+      B0.forEach((n, i) => { const e = n === B.hips ? t ** 1.7 : f; b[n].quaternion.slerpQuaternions(de.q[i], this.koQ.copy(b[n].quaternion), Math.min(1, e * (n >= B.legL && n <= B.footR ? 1.6 : 1))); });
     }
   }
 }

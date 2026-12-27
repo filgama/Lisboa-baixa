@@ -47,6 +47,7 @@ export const TouchControls: React.FC<{ engine: React.RefObject<SurvivalHorrorSan
         {armed && <button type="button" className={`${btn} w-15 h-15`} onPointerDown={() => engine.current?.triggerReload()}>Carregar</button>}
         <button type="button" className={`${btn} w-15 h-15`} onPointerDown={() => engine.current?.triggerInteract()}>Ação</button>
         <button type="button" className={`${btn} w-15 h-15`} onPointerDown={() => engine.current?.toggleCrouch()}>Agachar</button>
+        <button type="button" className={`${btn} w-15 h-15`} onPointerDown={() => engine.current?.triggerJump()}>Saltar</button>
         {armed && <button type="button" className={`${btn} w-15 h-15`} onPointerDown={() => engine.current?.equipWeapon(next)}>Arma</button>}
       </div>
     </div>

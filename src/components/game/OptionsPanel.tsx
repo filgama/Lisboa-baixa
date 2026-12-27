@@ -41,7 +41,8 @@ const KEYS: Array<[string, string, string]> = [
   ['Recarregar ou ver as balas', 'R', 'X'],
   ['Usar', 'E', 'A'],
   ['Lanterna e horas', 'F, T', 'LB, para baixo'],
-  ['Trocar de arma', '1 a 5, roda', 'Y'],
+  ['Trocar de arma', '1 a 5, roda', 'Esquerda, direita'],
+  ['Saltar', 'X', 'Y'],
   ['Agachar', 'C', 'B'],
   ['Curar', 'H', 'Para cima'],
 ];

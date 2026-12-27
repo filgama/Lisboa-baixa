@@ -3,7 +3,7 @@ import { LEVE } from '../render/leve';
 import * as THREE from 'three';
 import type { EnemyArchetype } from '../../game/gameRules';
 import { bodyFile, type BodyFile } from '../models/library';
-import { B, mir, type Joints } from './biped';
+import { B, bendToes, mir, type Joints } from './biped';
 import { Sculpture, lerp3, noise, norm, rand, rgb, type V3 } from './sculpt';
 
 export interface CreatureModel {
@@ -293,6 +293,7 @@ export function creatureModel(a: EnemyArchetype, soft: boolean, variant = 0): Cr
     const f = bodyFile(a), s = SPEC[a], J = f.meta.J, make = (part: 'hi' | 'lo', fine: number) => { const S = new Sculpture([], f.parts[part]); s.grow(S, f, J, fine, variant); return S.geometry(); };
     const lo = make('lo', 0.5), { top, z } = f.meta.face;
     m = { lo, hi: soft || LEVE ? lo : make('hi', 1), J, head: { at: [0, top - 0.12, z + s.front], r: s.r }, body: s.body };
+    bendToes(m.lo, J); bendToes(m.hi, J);
     m.lo.userData.leve = m.hi.userData.leve = true;
     cache.set(a + variant, m);
   }

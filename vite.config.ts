@@ -9,7 +9,7 @@ export default defineConfig(() => {
     // caminhos relativos: o jogo funciona em qualquer pasta
     base: './',
     assetsInclude: ['**/*.bin'],
-    build: { rollupOptions: { input: ['index.html', 'passeio.html'] }, chunkSizeWarningLimit: 1500 },
+    build: { rollupOptions: { input: ['index.html', 'passeio.html', 'laboratorio.html'] }, chunkSizeWarningLimit: 1500 },
     plugins: [
       react(),
       tailwindcss(),

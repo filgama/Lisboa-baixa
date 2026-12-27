@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LEVE } from './render/leve';
 import { controls, PAD, shape } from '../game/controls';
+import { APANHAR, RESPOSTA, roda, SALTO } from './anim/marcha';
 import type { SandboxLiveState, Ue5SceneParams } from './types';
 import { DEFAULT_UE5_PARAMS, LUT_PRESET_META, ev100ToExposure } from './ue5Calculations';
 import { createSandboxTextures, type SandboxTextureBundle } from './sandboxTextures';
@@ -200,6 +201,12 @@ export class SurvivalHorrorSandbox {
   private readonly footing = (x: number, z: number): number => this.level.height(x, z);
   private lastFootstepCycle = 0;
   private isMoving = false;
+  /** a agachar para saltar (s), velocidade vertical no ar, onde estava, e o que a mão vai buscar */
+  private readonly corpoRoda = { yaw: 0, giro: 0 };
+  private crouchJump = 0;
+  private airV: number | null = null;
+  private readonly wasAt = new THREE.Vector2(1e9, 0);
+  private grab: { t: number; x: number; y: number; z: number; leve: number; mesh: THREE.Object3D | null } | null = null;
   private autoExposureDrift = 0;
 
   // 360° Character Inspect Mode
@@ -571,6 +578,7 @@ export class SurvivalHorrorSandbox {
     this.meleeSwingTimer = 0;
     this.muzzleFlashTimer = 0;
     this.recoilKick = 0;
+    this.crouchJump = 0; this.airV = null; this.wasAt.x = 1e9; this.dropGrab();
     this.hitstopTimer = 0;
     this.cameraTrauma = 0;
     this.damageFlash = 0;
@@ -751,9 +759,25 @@ export class SurvivalHorrorSandbox {
     return this.missionFlags.generatorPowered && this.missionFlags.hasKeycard;
   }
 
+  private dropGrab(): void { if (this.grab?.mesh) this.grab.mesh.visible = false; this.grab = null; }
+
+  public triggerJump(): void {
+    if (this.phase !== 'playing' || this.inspectMode || this.stage?.locked || this.story?.cutting || this.airV !== null || this.crouchJump || this.grab || this.depth > 0.6 || this.defeatDelayTimer > 0) return;
+    if (this.crouching) { this.toggleCrouch(); return; }
+    if (this.stamina < 8) return;
+    this.stamina -= 8;
+    this.crouchJump = 1e-6;
+  }
+
   private collectPickup(p: WorldPickupItem): void {
     p.collected = true;
-    p.mesh.visible = false;
+    this.dropGrab();
+    // a mão vai lá primeiro: a coisa só desaparece quando os dedos lhe tocam. A andar, o gesto é mais raso
+    if (!this.sprinting && !this.aiming && this.airV === null && this.depth < 1.32 && this.meleeSwingTimer <= 0) {
+      (p.mesh.getObjectByName('pickupFloat') ?? p.mesh).getWorldPosition(this._v1);
+      this.grab = { t: 0, x: p.x, y: Math.max(this._v1.y, this.playerPos.y + 0.04), z: p.z, leve: this.pace.length() > 1.2 ? 0.3 : 1, mesh: p.mesh };
+      p.mesh.visible = true;
+    } else p.mesh.visible = false;
 
     if (p.kind === 'fuse') {
       this.missionFlags.hasFuse = true;
@@ -1333,8 +1357,11 @@ export class SurvivalHorrorSandbox {
         }
       }
       // o corpo tem peso: ganha e perde velocidade em dois ou três passos
-      const want = this._v1.length(), rate = 1 - Math.exp(-(want > 0.01 ? 9 : 13) * simDt);
-      if (stage?.locked || this.inspectMode) this.pace.set(0, 0, 0); else this.pace.lerp(this._v1, rate);
+      const want = this._v1.length(), rate = 1 - Math.exp(-(want > 0.01 ? RESPOSTA.arranque : RESPOSTA.paragem) * simDt);
+      if (this.grab) { this._v1.multiplyScalar(this.grab.leve < 1 ? 0.8 : 0.3); if ((this.grab.t += simDt / APANHAR.duracao) >= APANHAR.toque && this.grab.mesh) { this.grab.mesh.visible = false; this.grab.mesh = null; } if (this.grab.t >= 1) this.grab = null; }
+      // no ar mal se muda de rumo
+      if (stage?.locked || this.inspectMode) this.pace.set(0, 0, 0); else this.pace.lerp(this._v1, this.airV === null ? rate : 1 - Math.exp(-1.2 * simDt));
+      if (this.crouchJump && (this.crouchJump += simDt) >= SALTO.preparar) { this.crouchJump = 0; this.airV = SALTO.impulso; }
       if (want < 0.01 && this.pace.lengthSq() < 0.02) this.pace.set(0, 0, 0);
       this.isMoving = false;
       if (this.pace.lengthSq() > 0) {
@@ -1380,7 +1407,14 @@ export class SurvivalHorrorSandbox {
     }
 
     const gy = Math.max(this.level.height(this.playerPos.x, this.playerPos.z), stage && this.depth >= 1.32 ? stage.waterAt(this.playerPos.x, this.playerPos.z) - 1.32 : -1e9);
-    this.playerPos.y = THREE.MathUtils.damp(this.playerPos.y, gy, 16, dt);
+    // um desnível a sério cai-se com a gravidade; degraus e rampas seguem-se
+    if (Math.hypot(this.playerPos.x - this.wasAt.x, this.playerPos.z - this.wasAt.y) > 1) this.airV = null;
+    else if (this.airV === null && isPlaying && this.playerPos.y - gy > 0.4 && this.playerPos.y - gy < 3 && this.depth < 0.6) this.airV = 0;
+    this.wasAt.set(this.playerPos.x, this.playerPos.z);
+    if (this.airV !== null) {
+      this.airV -= SALTO.gravidade * simDt; this.playerPos.y += this.airV * simDt;
+      if (this.airV < 0 && this.playerPos.y <= gy) { if (isPlaying) gameAudio.play('footstep_wet'); this.playerPos.y = gy; this.airV = null; }
+    } else this.playerPos.y = THREE.MathUtils.damp(this.playerPos.y, gy, 16, dt);
     this.level.update(stage && this.phase !== 'playing' && this.phase !== 'title' ? 0 : dt, this.elapsedTime, { camera: this.camera, player: this.playerPos, yaw: this.desiredCamYaw, root: this.playerRoot, flags: this.missionFlags, unlocked: this.isPharmacyUnlocked() });
     if (this.story && (isPlaying || this.phase === 'title')) {
       if (isPlaying && this.defeatDelayTimer <= 0) this.story.update(dt);
@@ -1440,17 +1474,13 @@ export class SurvivalHorrorSandbox {
 
     // Player character rig posture, walk cycle & weapon recoil/melee swing
     if (!this.inspectMode) {
-      const yawDiff = Math.atan2(
-        Math.sin(this.desiredCamYaw - this.playerYaw),
-        Math.cos(this.desiredCamYaw - this.playerYaw)
-      );
-      this.playerYaw += yawDiff * Math.min(1, dt * 10.5);
+      this.corpoRoda.yaw = this.playerYaw; roda(this.corpoRoda, this.desiredCamYaw, dt, this.aiming || this.fireCooldownTimer > 0 || this.meleeSwingTimer > 0); this.playerYaw = this.corpoRoda.yaw;
     }
     this.playerRoot.position.copy(this.playerPos);
     this.playerRoot.rotation.y = this.playerYaw;
 
     if (this.isMoving) {
-      const stepCycle = Math.floor(this.rig.phase * 2);
+      const stepCycle = this.rig.corpo.pernas.passos;
       if (stepCycle !== this.lastFootstepCycle) {
         this.lastFootstepCycle = stepCycle;
         if (!this.crouching) gameAudio.play('footstep_wet');
@@ -1469,6 +1499,7 @@ export class SurvivalHorrorSandbox {
       weapon: this.activeWeapon, melee: this.meleeSwingTimer > 0 ? this.meleeWeapon : null, meleeT: 1 - this.meleeSwingTimer / MELEE_TIME[this.meleeWeapon],
       recoil: this.recoilKick, reload: this.reloadDuration > 0 ? 1 - this.reloadTimer / this.reloadDuration : 0,
       pitch: this.desiredCamPitch, flashlight: this.params.flashlightEnabled, inspect: this.inspectMode, unarmed: this.depth >= 1.32 || !!stage?.barehands, dead: this.phase === 'gameover' || this.defeatDelayTimer > 0, time: this.elapsedTime, wrist: stage?.wrist, hurt: this.damageFlash, cold: Math.min(1, Math.max(0, this.depth - 0.25) * 1.6),
+      air: this.airV, crouchJump: Math.min(1, this.crouchJump / SALTO.preparar), grab: this.grab,
     }, dt);
     if (this.muzzleFlashTimer > 0) {
       this.rig.muzzle.getWorldPosition(this.muzzleFlashMesh.position);
@@ -1953,6 +1984,8 @@ export class SurvivalHorrorSandbox {
     } else if (e.code === 'Space') {
       this.triggerPrimaryAttack(false);
       this.fireHeld = true;
+    } else if (e.code === 'KeyX') {
+      this.triggerJump();
     } else if (e.code === 'KeyV') {
       this.triggerPrimaryAttack(true);
     } else if (e.code === 'KeyR') {
@@ -2028,7 +2061,8 @@ export class SurvivalHorrorSandbox {
     if (hit(PAD.A)) key('KeyE');
     if (hit(PAD.B)) key('KeyC');
     if (hit(PAD.X)) key('KeyR');
-    if (hit(PAD.Y) || hit(PAD.RIGHT)) this.equipWeapon(cycleWeapon(this.activeWeapon, this.owned, 1));
+    if (hit(PAD.Y)) this.triggerJump();
+    if (hit(PAD.RIGHT)) this.equipWeapon(cycleWeapon(this.activeWeapon, this.owned, 1));
     if (hit(PAD.LEFT)) this.equipWeapon(cycleWeapon(this.activeWeapon, this.owned, -1));
     if (hit(PAD.LB)) key('KeyF');
     if (hit(PAD.RB)) key('KeyV');

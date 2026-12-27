@@ -3,12 +3,14 @@ import { LEVE } from '../render/leve';
 import * as THREE from 'three';
 import type { SandboxTextureBundle } from '../sandboxTextures';
 import type { WeaponId } from '../../game/gameRules';
-import { B, makeSkeleton, solveArm } from '../creatures/biped';
+import { CorpoAnimado, longa, type PoseCorpo } from '../anim/corpo';
+import { B, makeSkeleton } from '../creatures/biped';
 import { depthOnly, organicMaterial, organicU } from '../creatures/material';
 import { gloveMaterial } from '../creatures/glove';
 import { HEROES, survivorGeometry, type Hero, type HeroId } from '../creatures/survivor';
 import { DIAL, watchDial } from '../../story/dial';
 import { bodyMaps, gunMaps, prop, propMesh } from '../models/library';
+import type { V3 } from '../creatures/sculpt';
 import { MUZZLE, SUPPORT, weaponGeometry } from '../creatures/weapons';
 
 export interface FlashlightBeamUniforms {
@@ -19,34 +21,7 @@ export interface FlashlightBeamUniforms {
   uColor: { value: THREE.Color };
 }
 
-export interface SurvivorPose {
-  /** altura do chão num ponto do mundo, para assentar cada pé */
-  ground?: (x: number, z: number) => number;
-  moving: boolean;
-  sprinting: boolean;
-  crouching: boolean;
-  aiming: boolean;
-  weapon: WeaponId;
-  /** arma do golpe em curso e progresso 0..1 */
-  melee: 'axe' | 'knife' | null;
-  meleeT: number;
-  recoil: number;
-  /** 0..1, ou 0 se não estiver a recarregar */
-  reload: number;
-  pitch: number;
-  flashlight: boolean;
-  inspect: boolean;
-  /** mãos livres: a nadar ou a segurar outra coisa */
-  unarmed?: boolean;
-  dead: boolean;
-  time: number;
-  /** 0..1: ergue o pulso esquerdo para ver as horas */
-  wrist?: number;
-  /** 0..1: acabou de levar uma pancada */
-  hurt?: number;
-  /** 0..1: água fria pelas pernas acima */
-  cold?: number;
-}
+export type SurvivorPose = PoseCorpo;
 
 let tape: THREE.CanvasTexture | null = null;
 export function tapeTexture(): THREE.Texture {
@@ -70,13 +45,6 @@ const PACK: Partial<Record<WeaponId, { at: [number, number, number]; r: [number,
   shotgun: { at: [0.215, 0.04, -0.23], r: [1.5, 0, -0.05] },
 };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const LONG: Partial<Record<WeaponId, true>> = { shotgun: true, rifle: true, flamethrower: true };
-const RX = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2);
-const RZ_TORCH = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI);
-const RZ_SUPPORT = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -Math.PI / 2);
-
-/** mão quando se veem as horas: palma para a cara, dedos para a direita, polegar para cima */
-const WRIST = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0.09, -0.6, 0.795).normalize(), new THREE.Vector3(0.989, -0.09, -0.18).normalize(), new THREE.Vector3(0.18, 0.8, 0.58).normalize()));
 const SLIDE = 0.034;
 /** a pistola vazia: a corrediça fica atrás e o cano à vista */
 function slideBack(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -94,21 +62,8 @@ export class SurvivorRig {
   private readonly mesh: THREE.SkinnedMesh;
   private readonly held = new Map<WeaponId, THREE.Mesh>();
   private readonly torch = new THREE.Group();
-  private readonly wR = V(-0.3, 1, 0.16);
-  private readonly wL = V(0, 1.5, 0.3);
-  private readonly qR = new THREE.Quaternion();
-  private readonly qL = new THREE.Quaternion();
-  private crouch = 0;
-  private lean = 0;
-  private tired = 0; private air = 0; private idle = 0; private jolt = 0;
-  private stride = 0;
-  private fall = 0;
-  private readonly t1 = V(0, 0, 0);
-  private readonly t2 = V(0, 0, 0);
-  private readonly look = new THREE.Quaternion();
-  private readonly q1 = new THREE.Quaternion();
-  private readonly q2 = new THREE.Quaternion();
-  private readonly e = new THREE.Euler();
+  /** movimento: pernas, tronco e braços */
+  readonly corpo: CorpoAnimado;
 
   /** horas, minutos, segundos */
   readonly watchHands: THREE.Object3D[] = [];
@@ -134,6 +89,7 @@ export class SurvivorRig {
     this.material = organicMaterial(0.35, bodyMaps(hero.body));
     if (who === 'tomas') this.glove = gloveMaterial(this.material, hero.J[B.handL], hero.J[B.handR]);
     this.bones = bones;
+    this.corpo = new CorpoAnimado(this.root, bones, hero.J, hero.L, hero.R);
     organicU(this.material).uHero.value = 0.13;
     this.mesh = new THREE.SkinnedMesh(body, this.material);
     this.mesh.add(bones[0]);
@@ -169,6 +125,7 @@ export class SurvivorRig {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0205, 0.0195, 0.1, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#131415', roughness: 0.92 }));
     this.torch.add(tube, grip, bezel, lens);
     this.torch.position.set(...this.hero.L);
+    this.torch.rotation.y = Math.PI; // empunhada por cima: a luz sai pelo lado do mindinho
     bones[B.handL].add(this.torch);
     this.root.add(this.flashlightHead);
     this.dress(dark);
@@ -189,7 +146,6 @@ export class SurvivorRig {
     this.scratch = new THREE.Group();
     for (const [z, y, l, a] of [[0.05, 0.062, 0.05, 0.16], [0.083, 0.058, 0.034, 0.24], [0.02, 0.066, 0.028, 0.1], [0.11, 0.063, 0.03, 0.2]]) for (const x of [-0.0142, 0.0142]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.0006, 0.0011, l), steel); m.position.set(x, y, z); m.rotation.x = a; this.scratch.add(m); }
     p.add(this.scratch);
-    this.qR.copy(RX);
   }
 
   /** queimadura na palma esquerda: decalque recortado da própria mão, para assentar em cada prega */
@@ -273,199 +229,30 @@ export class SurvivorRig {
     organicU(this.material).uFlash.value = v;
   }
 
-  /** leva um pulso a um ponto do referencial do corpo */
-  private reach(left: boolean, target: THREE.Vector3, q: THREE.Quaternion, pole: THREE.Vector3): void {
-    const b = this.bones, chest = b[B.chest];
-    chest.updateWorldMatrix(true, false);
-    this.root.localToWorld(this.t1.copy(target));
-    chest.worldToLocal(this.t1);
-    this.root.getWorldQuaternion(this.q1).multiply(q);
-    chest.getWorldQuaternion(this.q2).invert().multiply(this.q1);
-    if (left) solveArm(b[B.armL], b[B.foreL], b[B.handL], this.t1, pole, this.q2);
-    else solveArm(b[B.armR], b[B.foreR], b[B.handR], this.t1, pole, this.q2);
-  }
-
-  /** voltas da passada: um pé assenta em 0, o outro em 0,5. O som dos passos lê daqui */
-  phase = 0;
-  private readonly was = V(0, 0, 0);
-  private readonly vel = V(0, 0, 0);
-  private readonly way = V(0, 0, 1);
-  private twist = 0;
-  private readonly rise = [0, 0];
-  private sink = 0;
+  /** voltas da passada: um pé assenta em 0, o outro em 0,5 */
+  get phase(): number { return this.corpo.fase; }
   /** só existe no plano do relógio */
   private sleeve: THREE.Mesh | null = null;
   private glove = { value: 0 };
   private close = 0;
-  private readonly hipM = new THREE.Matrix4();
-  private readonly hipQ = new THREE.Quaternion();
-  /**
-   * Passada presa ao chão: a fase avança com a distância andada, e o pé de apoio recua à velocidade do corpo,
-   * por isso fica parado no mundo. O calcanhar levanta sobre a ponta do pé. Devolve quanto a bacia desceu.
-   */
-  private legs(p: SurvivorPose, dt: number, L: number): number {
-    const b = this.bones, J = this.hero.J, k = (r: number) => 1 - Math.exp(-r * dt), root = this.root, yaw = root.rotation.y, t = this.t1;
-    // velocidade no referencial do corpo
-    let dx = root.position.x - this.was.x, dz = root.position.z - this.was.z;
-    this.was.copy(root.position);
-    if (dt <= 0 || Math.hypot(dx, dz) > 9 * dt + 0.02) dx = dz = 0;
-    const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw), lz = dx * Math.sin(yaw) + dz * Math.cos(yaw), step = Math.hypot(lx, lz);
-    if (dt > 0) this.vel.lerp(t.set(lx / dt, 0, lz / dt), k(16));
-    const sp = Math.hypot(this.vel.x, this.vel.z), w = THREE.MathUtils.smoothstep(sp, 0.08, 0.7);
-    if (sp > 0.12) this.way.set(this.vel.x / sp, 0, this.vel.z / sp);
-    // a bacia vira-se para onde se anda; o tronco fica com a mira
-    let a = Math.atan2(this.way.x, this.way.z);
-    if (Math.abs(a) > 1.75) a -= Math.sign(a) * Math.PI;
-    const lim = p.aiming ? 0.55 : 0.95;
-    this.twist += (THREE.MathUtils.clamp(a, -lim, lim) * w - this.twist) * k(9);
-    const low = this.crouch, D = (0.55 + 0.56 * sp) * (1 - 0.2 * low), S = THREE.MathUtils.clamp(0.66 - 0.1 * sp, 0.25, 0.64), A = S * D, run = THREE.MathUtils.smoothstep(sp, 2.2, 4.2);
-    this.phase = (this.phase + step / D) % 1;
-    if (p.dead) {
-      for (const [leg, shin, foot] of [[B.legL, B.shinL, B.footL], [B.legR, B.shinR, B.footR]]) { b[leg].rotation.set(-0.15, 0, leg === B.legL ? 0.12 : -0.05); b[shin].rotation.x = leg === B.legL ? 0.5 : 0.22; b[foot].rotation.set(0.3, 0, 0); }
-      b[B.hips].position.y = J[B.hips][1] - this.fall * 0.62; b[B.hips].rotation.set(this.fall * 1.25, 0, 0);
-      return 0;
-    }
-    const crouched = L * (1 - Math.cos(low * 0.82)) * 0.98, bob = w * (0.014 - 0.046 * run) * Math.cos(4 * Math.PI * (this.phase - S / 2));
-    const drop = crouched + 0.012 + w * (0.022 + 0.06 * run), sway = Math.sin(2 * Math.PI * (this.phase + 0.5 - S / 2) + Math.PI / 2) * w * (1 - run) * 0.018;
-    // pés: apoio, rolar sobre a ponta, balanço
-    const feet: Array<{ x: number; y: number; z: number; th: number; yaw: number }> = [], fx = Math.sin(this.twist), fz = Math.cos(this.twist);
-    for (const i of [0, 1]) {
-      const f = J[i ? B.footR : B.footL], s = i ? -1 : 1, u0 = (this.phase + i * 0.5) % 1, end = 0.95 * Math.min(1, 0.45 + sp * 0.2), hit = -0.24 * (1 - 0.6 * run);
-      let along: number, up = 0, th: number;
-      if (u0 < S) {
-        const u = u0 / S; along = A * (0.46 - u);
-        th = u < 0.16 ? hit * (1 - u / 0.16) : u > 0.52 ? end * ((u - 0.52) / 0.48) ** 1.7 : 0;
-      } else {
-        const u = (u0 - S) / (1 - S), m = (-A * (1 - S)) / S * 0.55, u2 = u * u, u3 = u2 * u;
-        along = (2 * u3 - 3 * u2 + 1) * -0.54 * A + (u3 - 2 * u2 + u) * m + (3 * u2 - 2 * u3) * 0.46 * A + (u3 - u2) * m;
-        up = (0.045 + 0.045 * sp) * Math.sin(Math.PI * u ** 0.85);
-        th = end + (hit - end) * THREE.MathUtils.smoothstep(u, 0, 0.95) + Math.sin(Math.PI * Math.min(1, u * 1.4)) * (0.25 + 0.55 * run);
-      }
-      const back = Math.sign(this.way.x * fx + this.way.z * fz) || 1;
-      if (back < 0) th *= 0.45;
-      // de lado, o pé passa rente ao chão e o joelho não sobe
-      const across = Math.abs(this.way.x); up *= 1 - 0.5 * across; if (u0 >= S) th *= 1 - 0.4 * across;
-      th *= w; up *= w; along *= w;
-      // parado: um pé um pouco à frente; agachado: joelho de trás em baixo
-      const still = (i ? -1 : 1) * (0.045 + 0.12 * low) * (1 - w * 0.75); if (i) th += low * 0.6 * (1 - w * 0.6);
-      const wide = f[0] * (1 + 0.12 * low - 0.35 * w * (1 - Math.abs(this.way.x) * 0.6)), F = 0.125, h = f[1], roll = Math.max(0, th);
-      const fwd = f[2] + still + F * (1 - Math.cos(roll)) + h * Math.sin(roll);
-      const x = wide * fz + fwd * fx + this.way.x * along, z = -wide * fx + fwd * fz + this.way.z * along;
-      let g = 0;
-      if (p.ground) { const c = Math.cos(yaw), n = Math.sin(yaw); g = THREE.MathUtils.clamp(p.ground(root.position.x + x * c + z * n, root.position.z - x * n + z * c) - root.position.y, -0.36, 0.36); }
-      this.rise[i] += (g - this.rise[i]) * k(20);
-      feet.push({ x, y: h * Math.cos(roll) + F * Math.sin(roll) + up + this.rise[i], z, th, yaw: this.twist + s * 0.1 * (1 - w) });
-    }
-    this.sink += (Math.min(0, this.rise[0], this.rise[1]) * 0.9 - this.sink) * k(9);
-    const hips = b[B.hips];
-    hips.position.set(sway, J[B.hips][1] - drop + bob + this.sink, J[B.hips][2] - low * 0.05);
-    hips.rotation.set(0, this.twist + Math.cos(2 * Math.PI * (this.phase - 0.02)) * -0.13 * w, -Math.cos(2 * Math.PI * (this.phase - S / 2)) * 0.035 * w);
-    hips.updateMatrix();
-    this.hipM.copy(hips.matrix).invert(); this.hipQ.copy(hips.quaternion).invert();
-    for (const i of [0, 1]) {
-      const f = feet[i], q = this.q1.setFromEuler(this.e.set(f.th, f.yaw, 0, 'YXZ')).premultiply(this.hipQ), pole = V(fx + (i ? -0.12 : 0.12) * fz, 0, fz - (i ? -0.12 : 0.12) * fx).applyQuaternion(this.hipQ);
-      const ids = i ? [B.legR, B.shinR, B.footR] : [B.legL, B.shinL, B.footL];
-      solveArm(b[ids[0]], b[ids[1]], b[ids[2]], t.set(f.x, f.y, f.z).applyMatrix4(this.hipM), pole, q);
-    }
-    this.e.order = 'XYZ';
-    return drop - this.sink * 0.8;
-  }
 
   /** o pé que está mais em baixo, no mundo */
   public lowFoot(out: THREE.Vector3): THREE.Vector3 {
-    const a = this.bones[14].getWorldPosition(out), ax = a.x, ay = a.y, az = a.z, b = this.bones[17].getWorldPosition(out);
+    const a = this.bones[B.footL].getWorldPosition(out), ax = a.x, ay = a.y, az = a.z, b = this.bones[B.footR].getWorldPosition(out);
     return b.y <= ay ? b : out.set(ax, ay, az);
   }
   pose(p: SurvivorPose, dt: number): void {
-    const b = this.bones, k = (r: number) => 1 - Math.exp(-r * dt);
-    // fôlego: quem corre fica a arfar uns segundos; quem está parado olha em volta e muda o peso de perna
-    this.tired += ((p.sprinting ? 1 : 0) - this.tired) * (1 - Math.exp(-dt / (p.sprinting ? 2.4 : 5)));
-    this.air += dt * (1.6 + this.tired * 3.4); this.idle += ((p.moving || p.aiming || p.crouching || p.inspect || p.melee || (p.wrist ?? 0) > 0 ? 0 : 1) - this.idle) * k(1.6);
-    this.jolt = Math.max(this.jolt * Math.exp(-7 * dt), p.hurt ?? 0);
-    const breath = Math.sin(this.air) * (1 + this.tired * 1.6), t9 = p.time, cold = (p.cold ?? 0) * (0.6 + 0.4 * Math.sin(t9 * 0.8)), shiver = Math.sin(t9 * 47) * Math.sin(t9 * 5.3) * cold;
-    const gaze = (Math.sin(t9 * 0.31) * 0.6 + Math.sin(t9 * 0.83 + 1) * 0.4) ** 3 * this.idle;
-    this.crouch += ((p.crouching ? 1 : 0) - this.crouch) * k(10);
-    this.lean += ((p.sprinting ? 0.4 : p.moving ? 0.07 : 0.02) - this.lean) * k(8);
-    this.stride += ((p.moving ? (p.sprinting ? 1 : p.crouching ? 0.34 : 0.5) : 0) - this.stride) * k(10);
-    this.fall += ((p.dead ? 1 : 0) - this.fall) * k(5);
-
-    // pernas
-    const L = this.hero.J[B.legL][1] - this.hero.J[B.footL][1], drop = this.legs(p, dt, L), ph = this.phase * Math.PI * 2 + Math.PI / 2, twist = this.twist;
-    const pit = THREE.MathUtils.clamp(p.pitch, -0.55, 0.5), up = p.inspect ? 0 : pit;
-    b[B.spine].rotation.set(this.lean * 0.6 + this.crouch * 0.3 - up * 0.18, -Math.sin(ph) * this.stride * 0.1 - twist * 0.45 + this.jolt * 0.2, -b[B.hips].rotation.z * 0.6 + Math.sin(t9 * 0.42) * 0.022 * this.idle);
-    b[B.chest].rotation.set(this.lean * 0.4 + this.crouch * 0.14 - up * 0.18 + breath * 0.016 - this.jolt * 0.32 + shiver * 0.012, gaze * 0.12 + this.jolt * 0.3 - Math.sin(ph) * this.stride * 0.13 - twist * 0.55, -b[B.hips].rotation.z * 0.4);
-    b[B.neck].rotation.set(-this.lean * 0.45 - this.crouch * 0.22 - up * 0.2 - breath * 0.006, gaze * 0.35, 0);
-    b[B.head].rotation.set(-this.lean * 0.4 - this.crouch * 0.2 - up * 0.4 + this.jolt * 0.35 + shiver * 0.01 + Math.sin(t9 * 0.57) * 0.05 * this.idle, p.inspect ? 0 : -0.06 + gaze * 0.75, Math.sin(t9 * 0.37) * 0.04 * this.idle);
-
-    const melee = p.melee, shown = p.inspect || p.unarmed ? null : melee ?? p.weapon, long = !p.inspect && !p.unarmed && !melee && LONG[p.weapon];
+    const melee = p.melee, shown = p.inspect || p.unarmed ? null : melee ?? p.weapon, long = !!shown && !melee && longa(p.weapon), relogio = (p.wrist ?? 0) > 0.01;
     for (const [id, m] of this.held) m.visible = id === shown;
     this.torch.visible = !p.inspect && !long && p.flashlight;
-    if (p.inspect || p.dead) {
-      for (const [i, s] of [[B.armL, 1], [B.armR, -1]]) { b[i].quaternion.setFromEuler(this.e.set(0, 0, -s * 0.12 + breath * 0.004)); b[i + 1].quaternion.setFromEuler(this.e.set(-0.18, 0, 0)); b[i + 2].quaternion.identity(); }
-      return;
-    }
-
-    // mão da arma
-    const pump = Math.sin(ph) * THREE.MathUtils.smoothstep(this.lean, 0.12, 0.36), bobY = (0.5 + 0.5 * Math.cos(2 * ph)) * this.stride * 0.03 - drop - this.lean * 0.12, bobX = Math.sin(ph) * this.stride * 0.03, fz = this.lean * 0.45 + this.crouch * 0.12;
-    const T = this.t2, rl = p.reload > 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0;
-    let rx = -pit, ry = 0, rz = 0;
-    if (melee) {
-      const t = p.meleeT, s = t < 0.32 ? -(t / 0.32) : -1 + 2 * Math.min(1, (t - 0.32) / 0.34);
-      if (melee === 'axe') { T.set(-0.2 + 0.16 * (s + 1), 1.42 - 0.2 * s, 0.32 + 0.12 * (1 - s * s)); rx = -pit + 0.45 + s * 1.15; ry = s * 0.45; rz = -s * 0.35; }
-      else { T.set(-0.26 + 0.2 * (s + 1), 1.3, 0.4 + 0.1 * (1 - s * s)); rx = 1.35; ry = -0.75 + (s + 1) * 0.75; }
-    } else if (p.weapon === 'pistol') {
-      if (p.aiming) T.set(-0.09, 1.455 + pit * 0.42, 0.45); else { T.set(-0.27, 1.02, 0.24); rx = 0.95 - pit * 0.3; ry = 0.12; }
-    } else if (p.weapon === 'axe') { T.set(-0.27, 1.06, 0.26); rx = 0.32; ry = 0.1; rz = 0.18; }
-    else if (p.weapon === 'flamethrower') { T.set(-0.2, 1.05, 0.1); rx = -pit * 0.9; }
-    else if (p.aiming) T.set(-0.1, 1.38 + pit * 0.24, 0.17);
-    else { T.set(-0.18, 1.14, 0.14); rx = 0.42 - pit * 0.4; ry = 0.42; }
-    T.y += bobY + rl * -0.05; T.x += bobX; T.z += fz - p.recoil * 0.45;
-    // a correr, os braços bombeiam ao contrário das pernas
-    if (!melee) { T.z -= pump * (long ? 0.05 : 0.15); T.y += Math.max(0, -pump) ** 2 * 0.12; T.x += Math.max(0, -pump) ** 2 * 0.05; }
-    rx -= p.recoil * 1.5; rz += rl * 0.5; rx -= rl * 0.25;
-    const f = melee ? 60 : 15;
-    this.wR.lerp(T, k(f));
-    this.look.setFromEuler(this.e.set(rx, ry, rz, 'YXZ'));
-    this.qR.slerp(this.q1.copy(this.look).multiply(RX), k(f));
-    this.reach(false, this.wR, this.qR, this.t1.set(-0.55, -1, -0.45).clone());
+    // o braço demora a baixar: a manga e a luva de perto ficam até sair do plano
+    this.close = relogio ? 2.2 : Math.max(0, this.close - dt);
+    if (this.sleeve) this.sleeve.visible = this.close > 1;
+    this.glove.value = this.close > 0 ? 1 : 0;
+    this.corpo.pose(p, dt, (SUPPORT[p.weapon] as V3 | undefined) ?? null);
     const m = shown ? this.held.get(shown) : null;
     if (m) this.muzzle.position.set(...MUZZLE[shown as WeaponId]).applyQuaternion(m.quaternion).add(m.position);
-
-    // mão esquerda: horas, apoio, lanterna ou caída
-    // o braço demora a baixar: a manga e a luva de perto ficam até sair do plano
-    this.close = (p.wrist ?? 0) > 0.01 ? 2.2 : Math.max(0, this.close - dt);
-    if (this.sleeve) this.sleeve.visible = this.close > 1; this.glove.value = this.close > 0 ? 1 : 0;
-    if ((p.wrist ?? 0) > 0.01) {
-      // a lanterna fica na mão: um punho fechado à volta de nada parecia partido
-      this.wL.lerp(T.set(0.02, 1.3 + bobY + breath * 0.004, 0.34), k(9));
-      this.qL.slerp(WRIST, k(9));
-      this.reach(true, this.wL, this.qL, V(0.5, -1, -0.2));
-      this.flashlightHead.position.set(-0.123, 1.38 - drop, 0.24 + fz);
-    } else if (long) {
-      const s = SUPPORT[p.weapon] as [number, number, number];
-      this.look.copy(this.qR).multiply(this.q1.copy(RX).invert());
-      this.qL.copy(this.look).multiply(RZ_SUPPORT);
-      T.set(...this.hero.R).applyQuaternion(this.qR).add(this.wR).add(this.t1.set(s[0], s[1] - 0.02 - rl * 0.1, s[2] - rl * 0.16).applyQuaternion(this.look));
-      T.sub(this.t1.set(...this.hero.L).applyQuaternion(this.qL));
-      this.wL.lerp(T, k(28));
-      this.reach(true, this.wL, this.qL, V(0.5, -1, -0.2));
-      this.flashlightHead.position.set(-0.123, 1.38 - drop, 0.24 + fz);
-    } else if (p.flashlight) {
-      // à altura do peito e afastada do corpo; sobe à linha dos olhos só para apontar
-      T.set(0.13 + bobX * 1.4, 1.235 + bobY * 1.2 + breath * 0.006 + pit * 0.26 - rl * 0.1, 0.33 + fz);
-      if (p.aiming) T.set(0.075, 1.47 + bobY * 0.8 + pit * 0.3 - rl * 0.22, 0.38 + fz);
-      T.z += pump * 0.05; T.x += shiver * 0.004; T.y += shiver * 0.005;
-      this.wL.lerp(T, k(14));
-      this.look.setFromEuler(this.e.set(-pit, 0, 0));
-      this.qL.slerp(this.q1.copy(this.look).multiply(RZ_TORCH), k(14));
-      this.reach(true, this.wL, this.qL, V(0.6, -1, 0.1));
-      this.flashlightHead.position.set(...this.hero.L).applyQuaternion(this.qL).add(this.wL).add(this.t1.set(0, 0, 0.17).applyQuaternion(this.look));
-    } else {
-      const sw = Math.sin(ph) * this.stride * 0.8;
-      b[B.armL].quaternion.slerp(this.q1.setFromEuler(this.e.set(sw, 0, -0.1)), k(12));
-      b[B.foreL].quaternion.slerp(this.q1.setFromEuler(this.e.set(-0.25 - this.stride * 0.7, 0, 0)), k(12));
-      b[B.handL].quaternion.identity();
-    }
+    this.flashlightHead.position.copy(this.corpo.feixe);
   }
 }
 
