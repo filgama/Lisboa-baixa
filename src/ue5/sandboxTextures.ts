@@ -655,7 +655,7 @@ export function createSandboxTextures(
     img.onerror = () => {
       // Keep procedural PBR fallback maps if asset fails to decode
     };
-    img.src = imgUrl;
+    img.src = THREE.DefaultLoadingManager.resolveURL(imgUrl);
 
     return { albedo, normal, roughness, height };
   };

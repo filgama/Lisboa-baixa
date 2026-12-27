@@ -1,5 +1,6 @@
 // Relevo, calçada, rio, céu, árvores, candeeiros, elétrico e transeuntes.
 import * as THREE from 'three';
+import { LEVE } from '../ue5/render/leve';
 import { relogio } from './monumentos.js';
 import { BUMP_GLSL } from '../ue5/render/shade';
 import { rng, hash, pick, canvas, texture, Batch, merge, boxAt } from './util.js';
@@ -37,7 +38,7 @@ export function fitRoads(data) {
 
 function masks(data) {
   fitRoads(data);
-  const N = Math.min(4096, 4096), s = N / EXT, [c, g] = canvas(N), [d, k] = canvas(2048), t = 2048 / EXT;
+  const N = LEVE === 2 ? 1024 : LEVE ? 2048 : 4096, s = N / EXT, [c, g] = canvas(N), [d, k] = canvas(2048), t = 2048 / EXT;
   g.fillStyle = '#00f'; g.fillRect(0, 0, N, N);                     // R asfalto, G relva, B água
   g.fillStyle = '#000'; poly(g, data.land, s); g.fill();
   g.globalCompositeOperation = 'lighter';

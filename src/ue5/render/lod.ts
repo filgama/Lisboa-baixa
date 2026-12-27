@@ -4,9 +4,12 @@
  * a um píxel. Não há segunda geometria em memória nem salto visível ao trocar.
  */
 import * as THREE from 'three';
+import { LEVE } from './leve';
 import { zoom } from '../../baixa/field.js';
 import { ready, simplify, supported, type Job, type Range, type Raw, type Result } from './simplify';
 
+/** desvio aceite no ecrã, em píxeis: num telemóvel são tão pequenos que dois não se notam */
+const ROUGH = LEVE ? 1.8 : 0.5;
 let able = false; void ready.then((ok) => { able = ok; });
 const done = new WeakMap<THREE.BufferGeometry, Range[] | null>(), wired = new WeakSet<THREE.Mesh>();
 let queue: THREE.Mesh[] = [];
@@ -83,11 +86,11 @@ function wire(mesh: THREE.Mesh): void {
     const l = done.get(mesh.geometry); if (!l) return;
     const t = r.getRenderTarget(), h = t ? t.height : r.getDrawingBufferSize(VP).y, k = mesh.matrixWorld.getMaxScaleOnAxis() || 1;
     // o ecrã exige menos de meio píxel; o espelho, que a ondulação desfaz, aceita mais
-    pick(mesh.geometry, l, (pixel(mesh, c, h) * (c.userData.espelho ? 1.6 : 0.5)) / k);
+    pick(mesh.geometry, l, (pixel(mesh, c, h) * (c.userData.espelho ? ROUGH * 3.2 : ROUGH)) / k);
   };
   mesh.onBeforeShadow = function (r, o, c, sc, g, m, q) {
     shadow.call(this, r, o, c, sc, g, m, q);
-    const l = done.get(mesh.geometry); if (l) pick(mesh.geometry, l, Math.max(0.009, pixel(mesh, sc, 1024)) / (SCALE.setFromMatrixScale(mesh.matrixWorld).x || 1));
+    const l = done.get(mesh.geometry); if (l) pick(mesh.geometry, l, Math.max(LEVE ? 0.02 : 0.009, pixel(mesh, sc, 1024)) / (SCALE.setFromMatrixScale(mesh.matrixWorld).x || 1));
   };
 }
 const size = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3;

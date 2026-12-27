@@ -1,4 +1,5 @@
 /** Personagem jogável: malha única com esqueleto, pose por cinemática inversa, armas, lanterna e clarão. */
+import { LEVE } from '../render/leve';
 import * as THREE from 'three';
 import type { SandboxTextureBundle } from '../sandboxTextures';
 import type { WeaponId } from '../../game/gameRules';
@@ -140,7 +141,7 @@ export class SurvivorRig {
     this.mesh.castShadow = this.mesh.receiveShadow = !soft;
     this.mesh.frustumCulled = false;
     this.root.add(this.mesh);
-    if (!soft) {
+    if (!soft && !LEVE) {
       const veil = (this.veil = new THREE.SkinnedMesh(body, depthOnly())); veil.visible = false; veil.bind(skeleton, this.mesh.bindMatrix); veil.frustumCulled = false; veil.userData.veu = true; this.root.add(veil);
     }
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: textures.contactShadow, transparent: true, depthWrite: false, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
@@ -164,7 +165,9 @@ export class SurvivorRig {
     bezel.position.z = 0.115;
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.023, 16), lensMat);
     lens.position.z = 0.1405;
-    this.torch.add(tube, bezel, lens);
+    // punho de borracha: enche a mão, que se fecha à volta dele
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0205, 0.0195, 0.1, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#131415', roughness: 0.92 }));
+    this.torch.add(tube, grip, bezel, lens);
     this.torch.position.set(...this.hero.L);
     bones[B.handL].add(this.torch);
     this.root.add(this.flashlightHead);
@@ -433,7 +436,7 @@ export class SurvivorRig {
     this.close = (p.wrist ?? 0) > 0.01 ? 2.2 : Math.max(0, this.close - dt);
     if (this.sleeve) this.sleeve.visible = this.close > 1; this.glove.value = this.close > 0 ? 1 : 0;
     if ((p.wrist ?? 0) > 0.01) {
-      this.torch.visible = false;
+      // a lanterna fica na mão: um punho fechado à volta de nada parecia partido
       this.wL.lerp(T.set(0.02, 1.3 + bobY + breath * 0.004, 0.34), k(9));
       this.qL.slerp(WRIST, k(9));
       this.reach(true, this.wL, this.qL, V(0.5, -1, -0.2));

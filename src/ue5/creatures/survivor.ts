@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { bodyFile, type BodyId } from '../models/library';
 import { B, type Joints } from './biped';
 import { refine } from './refine';
+import { LEVE } from '../render/leve';
 import { Sculpture, lerp3, rgb, type V3 } from './sculpt';
 
 
@@ -35,7 +36,7 @@ function open(who: HeroId, soft: boolean): { S: Sculpture; f: ReturnType<typeof 
   f.meta.J.forEach((p, i) => { h.J[i] = [...p] as V3; });
   h.L.splice(0, 3, ...f.meta.fistL!);
   h.R.splice(0, 3, ...f.meta.fistR!);
-  return { S: new Sculpture([], f.parts[soft ? 'lo' : 'hi']), f };
+  return { S: new Sculpture([], f.parts[soft ? 'lo' : 'hi'] ?? f.parts.lo), f };
 }
 
 /** relógio de pulso no braço esquerdo; os ponteiros são do rig */
@@ -141,7 +142,7 @@ function buildInes(soft: boolean): THREE.BufferGeometry {
 /** Tomás: vem inteiro de `tools/models/hero.py` */
 function build(soft: boolean): THREE.BufferGeometry {
   const g = open('tomas', soft).S.geometry();
-  if (soft) return g;
+  if (soft || LEVE) return g;
   // as mãos e os antebraços enchem o ecrã no plano do relógio
   const near = new Set<number>([B.handL, B.foreL]);
   return refine(g, (bone) => near.has(bone), 1);

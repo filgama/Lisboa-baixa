@@ -314,7 +314,7 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
   });
 
   const inst = (geo, mat, list, cast = true) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); return m; };
-  for (const c of chunks.values()) for (const [k, m] of [['wall', wallMat], ['back', wallMat], ['roof', roofMat], ['trim', trimMat]]) { const o = c[k].empty ? null : c[k].mesh(m); if (o) scene.add(o); c[k] = k === 'wall' ? o : null; }
+  for (const c of chunks.values()) for (const [k, m] of [['wall', wallMat], ['back', wallMat], ['roof', roofMat], ['trim', trimMat]]) { const o = c[k].empty ? null : c[k].mesh(m); if (o) { scene.add(o); (c.shell ??= []).push(o); } c[k] = k === 'wall' ? o : null; }
   if (arcInst.length) scene.add(inst(ARC, ashlar(new THREE.MeshStandardMaterial({ color: '#cbbfa6', roughness: .85 }), 1.3, .56, true), arcInst));
   if (dorm.length) scene.add(inst(dormer(), dormMat, dorm), inst(dormerRoof(), roofTint, dorm));
 
@@ -330,13 +330,15 @@ export function buildCity(data, scene, { worn = 1 } = {}) {
   const order = new Map([...chunks.values()].map((c, i) => [c, i])); for (const k of Object.values(kinds)) for (const m of k.list) m.block = order.get(m.block);
   const field = new Field(scene, kinds);
   let last = '';
-  function update(x, z, radius) {
+  /** `far`: para lá disto já é tudo nevoeiro e o quarteirão nem se desenha */
+  function update(x, z, radius, far = Infinity) {
     const key = Math.round(x / 8) + ',' + Math.round(z / 8) + ',' + radius; if (key === last) return; last = key;
     const on = new Set();
     for (const [c, i] of order) {
       const q = c.bb, d = q ? Math.hypot(Math.max(0, q[0] - x, x - q[1]), Math.max(0, q[2] - z, z - q[3])) : 1e9, near = d < radius;
       if (near) on.add(i);
       if (c.wall) c.wall.material = near ? cutMat : wallMat;
+      if (c.shell) for (const o of c.shell) o.visible = d < far;
       if (near && !c.detail && c.signs.length) scene.add(c.detail = signs(c.signs));
       if (c.detail) { c.detail.visible = near; if (d > radius * 3) { scene.remove(c.detail); c.detail.geometry.dispose(); c.detail.material.map?.dispose(); c.detail.material.dispose(); c.detail = null; } }
     }

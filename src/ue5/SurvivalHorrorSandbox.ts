@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LEVE } from './render/leve';
 import { controls, PAD, shape } from '../game/controls';
 import type { SandboxLiveState, Ue5SceneParams } from './types';
 import { DEFAULT_UE5_PARAMS, LUT_PRESET_META, ev100ToExposure } from './ue5Calculations';
@@ -47,7 +48,9 @@ import { PostFx, type Air, type PostLevel } from './render/post';
 import { clock, softenShadows, skipDarkLights, steadyPoints } from './render/shade';
 import { mirrorEvery, mirrorScale, drawMirrors } from './render/water';
 import { refineClear, refineLater, refineStep, spreadCull } from './render/lod';
-import { Governor, ladder } from './render/governor';
+import { Governor, ladder, pocket } from './render/governor';
+import { LightSlots } from './render/luzes';
+import { Pace } from './render/cadencia';
 import { cullFields, captures, view } from '../baixa/field.js';
 import { findModel, glint } from './sandbox/achados';
 import { createObjectiveBeacon, createPickupSpawner } from './sandbox/pickups';
@@ -275,7 +278,7 @@ export class SurvivalHorrorSandbox {
     const gl = this.renderer.getContext();
     this.contextLost = gl.isContextLost();
     this.isSoftwareGl = soft;
-    this.touch = !!window.matchMedia?.('(pointer: coarse)').matches;
+    this.touch = LEVE > 0 || !!window.matchMedia?.('(pointer: coarse)').matches;
     const initW = Math.max(1, container.clientWidth);
     const initH = Math.max(1, container.clientHeight);
     this.lastCanvasW = initW;
@@ -289,12 +292,13 @@ export class SurvivalHorrorSandbox {
       this.params.ev100Locked
     );
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && LEVE !== 2;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    if (LEVE) this.renderer.capabilities.getMaxAnisotropy = () => 2;
     softenShadows();
     skipDarkLights();
     if (!this.contextLost) this.post = new PostFx(this.renderer, FORCED !== null ? (Number(FORCED) as PostLevel) : this.isSoftwareGl ? 0 : this.touch ? 1 : 2, this.samples(initW, initH));
-    if (!this.contextLost && !this.isSoftwareGl) { const l = this.rungs(initW, initH); this.governor = new Governor(l.steps, l.start); if (FORCED === null && this.post) this.post.scale = this.governor.now.scale; }
+    if (!this.contextLost && !this.isSoftwareGl) { const l = this.rungs(initW, initH); this.governor = new Governor(l.steps, l.start, 1000 / 60, this.touch); if ((FORCED === null || LEVE) && this.post) { this.post.scale = this.governor.now.scale; this.post.misty = this.governor.now.air; } }
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -321,7 +325,7 @@ export class SurvivalHorrorSandbox {
 
     // 4. PBR Textures & Vertex-Paint Uniforms
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    this.textures = createSandboxTextures(maxAniso, this.isSoftwareGl ? 256 : 512);
+    this.textures = createSandboxTextures(maxAniso, this.isSoftwareGl || LEVE ? 256 : 512);
     this.vertexPaintUniforms = {
       uMossMap: { value: this.textures.moss.albedo },
       uConcreteHeightMap: { value: this.textures.concrete.height },
@@ -387,6 +391,7 @@ export class SurvivalHorrorSandbox {
 
     if (!this.isSoftwareGl && !this.contextLost) {
       if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
+      this.scene.updateMatrixWorld(); this.lights.settle(this.scene, this.playerPos);
       if (!this.warming) this.renderer.compile(this.scene, this.camera);
       this.renderer.setRenderTarget(null);
     }
@@ -480,6 +485,7 @@ export class SurvivalHorrorSandbox {
       // só agora, um fotograma depois de entrar: o protagonista e quem o espera já estão em cena
       w.asked = true; this.stepSimulation(0.001); this.monsterSystem.rehearse(true, this.playerPos.x, this.playerPos.y, this.playerPos.z); steadyPoints(this.scene); refineLater(this.playerRoot); if (this.stage) refineLater(this.stage.root); this.choose(); this.emitHudSnapshot(true);
       if (this.post?.level) this.renderer.setRenderTarget(this.post.target);
+      this.scene.updateMatrixWorld(); this.lights.settle(this.scene, this.playerPos);
       void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined).then(() => { w.ready = true; });
       this.renderer.setRenderTarget(null);
     }
@@ -1670,6 +1676,7 @@ export class SurvivalHorrorSandbox {
     const tick = () => {
       if (this.disposed) return;
       const now = performance.now();
+      if (this.cadence?.early((now - this.lastTickMs) / 1000)) { this.rafId = window.requestAnimationFrame(tick); return; }
       const rawDt = Math.max(0.001, (now - this.lastTickMs) / 1000);
       this.lastTickMs = now;
 
@@ -1686,12 +1693,15 @@ export class SurvivalHorrorSandbox {
       const cold = this.warm();
       if (!cold) {
         this.readPad(rawDt);
-        // ecrã a negro e planos filmados andam pelo relógio de parede: num computador lento não se arrastam
-        for (let n = this.stage && (this.stage.veil !== 'none' || this.stage.cine) ? Math.min(10, Math.floor(rawDt / 0.05) - 1) : 0; n > 0; n--) this.stepSimulation(0.05);
+        // ecrã a negro e planos filmados andam pelo relógio de parede; a jogar repetem-se até três passos, para uma placa lenta não pôr tudo em câmara lenta
+        for (let n = this.stage && (this.stage.veil !== 'none' || this.stage.cine) ? Math.min(10, Math.floor(rawDt / 0.05) - 1) : Math.min(2, Math.ceil(rawDt / 0.05 - 0.2) - 1); n > 0; n--) this.stepSimulation(0.05);
         this.stepSimulation(rawDt);
         this.draw();
       }
-      if (!cold && !this.isSoftwareGl && FORCED === null) this.easeQuality(rawDt);
+      if (!cold && !this.isSoftwareGl && FORCED === null) {
+        if (this.cadence?.feed(rawDt) && this.governor) { this.governor.beat = this.cadence.half ? 1000 / 30 : 1000 / 60; this.governor.hold(); }
+        this.easeQuality(rawDt);
+      }
 
       if (this.isSoftwareGl) {
         this.afterDraw(tick);
@@ -1707,20 +1717,26 @@ export class SurvivalHorrorSandbox {
   /** escolhe as peças repetidas que o olhar apanha */
   private choose(): void { this.rig?.seenBy(this.camera); cullFields(this.scene, this.camera); spreadCull(this.scene, this.camera); }
   private expo = 1;
+  private drawn = false;
+  private readonly lights = new LightSlots(LEVE === 2 ? 6 : LEVE ? 8 : 14);
+  private readonly cadence = LEVE ? new Pace() : null;
   private draw(): void {
     // sem passo final (placas fracas) o brilho vai todo na exposição
     const lift = controls.bright; this.renderer.toneMappingExposure = this.expo * (this.post?.level ? Math.sqrt(lift) : lift * lift); if (this.post) this.post.lift = Math.sqrt(lift);
     clock.value = this.elapsedTime;
     const a = this.air, full = !!this.post?.level;
-    mirrorEvery.value = !full ? 3 : this.post!.misty ? 1 : 2; view.height = this.renderer.domElement.height * (this.post?.scale ?? 1); mirrorScale.value = full ? this.post!.scale * (this.post!.level === 2 ? 1 : 0.75) : 1;
+    mirrorEvery.value = !full ? 3 : LEVE || !this.post!.misty ? 2 : 1; view.height = this.renderer.domElement.height * (this.post?.scale ?? 1); mirrorScale.value = full ? this.post!.scale * (this.post!.level === 2 ? 1 : LEVE ? 0.6 : 0.75) : 1;
     // o nevoeiro a sério substitui o cone desenhado
     this.flashlightBeamMesh.layers.set(full ? 1 : 0);
     a.density = Math.min(0.036, this.fog.density) * (this.level.sky ? 1 : 0.8); a.colour.copy(this.fog.color); a.floor = this.playerPos.y; a.time = this.elapsedTime; a.lamp = this.flashlightSpot;
     refineStep(3);
     this.post?.timer.begin();
+    this.lights.settle(this.scene, this.playerPos);
     this.choose();
     for (const f of captures) f(this.renderer, this.scene);
     drawMirrors(this.renderer, this.scene, this.camera);
+    // no telemóvel as sombras refazem-se imagem sim, imagem não
+    if (LEVE && !this.warming) { this.renderer.shadowMap.autoUpdate = false; if ((this.drawn = !this.drawn)) this.renderer.shadowMap.needsUpdate = true; }
     if (this.post) this.post.render(this.scene, this.camera, a); else this.renderer.render(this.scene, this.camera);
     this.post?.timer.end();
   }
@@ -1738,9 +1754,9 @@ export class SurvivalHorrorSandbox {
   }
   private governor: Governor | null = null;
   /** a tela tem os píxeis do ecrã; a cena pode ter menos, e o passo final amplia-a */
-  private pixelRatio(): number { return this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2); }
+  private pixelRatio(): number { return this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, LEVE === 2 ? 1 : LEVE ? 1.25 : 2); }
   /** num ecrã Retina ou 4K começa-se por 3,7 milhões de píxeis (2,1 num telemóvel) e sobe-se se a placa puder */
-  private rungs(w: number, h: number): ReturnType<typeof ladder> { return ladder(!this.touch, Math.min(1, Math.sqrt((this.touch ? 2.1e6 : 3.7e6) / (w * h * this.pixelRatio() ** 2)))); }
+  private rungs(w: number, h: number): ReturnType<typeof ladder> { if (LEVE) return pocket(LEVE === 2); return ladder(!this.touch, Math.min(1, Math.sqrt((this.touch ? 2.1e6 : 3.7e6) / (w * h * this.pixelRatio() ** 2)))); }
   private samples(w: number, h: number): number { return this.touch || w * h * this.pixelRatio() ** 2 > 3.2e6 ? 2 : 4; }
   private touch = false;
 
@@ -1782,7 +1798,7 @@ export class SurvivalHorrorSandbox {
 
     if (e.pointerType === 'touch') {
       // no toque, o dedo roda a vista; dispara-se com o botão
-      if (this.lookPointer !== null) return;
+      // manda sempre o último dedo: se o navegador engolir o fim de um toque, a vista não fica presa
       this.lookPointer = e.pointerId;
       this.draggingLook = true;
       this.lastPointerX = e.clientX;
@@ -1836,21 +1852,31 @@ export class SurvivalHorrorSandbox {
     }
 
     const k = this.camera.fov / 54;
+    if (e.pointerType === 'touch') { this.drag(dx, dy); return; }
     this.look(-dx * 0.0048 * k * controls.sens, -dy * 0.0038 * k * controls.sens);
   };
+  /** dedo a arrastar, em píxeis: o polegar tem menos curso do que o rato */
+  public drag(dx: number, dy: number): void {
+    if (this.phase !== 'playing') return;
+    const k = (this.camera.fov / 54) * controls.sens * 1.35;
+    this.look(-dx * 0.0048 * k, -dy * 0.0038 * k);
+  }
 
   private handlePointerUp = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') {
+      // os botões e o manípulo tratam dos seus dedos
+      if (e.pointerId === this.lookPointer) { this.lookPointer = null; this.draggingLook = false; }
+      return;
+    }
     if (e.button === 2) {
       this.aiming = false;
       this.emitHudSnapshot(true);
     }
-    if (this.lookPointer !== null) {
-      if (e.pointerId !== this.lookPointer) return;
-      this.lookPointer = null;
-    }
     if (e.button === 0) this.fireHeld = false;
     this.draggingLook = false;
   };
+
+  private keepTouch = (e: TouchEvent): void => { if (this.phase === 'playing' && e.cancelable) e.preventDefault(); };
 
   private handleWheel = (e: WheelEvent): void => {
     if (this.phase !== 'playing') return;
@@ -2107,6 +2133,11 @@ export class SurvivalHorrorSandbox {
     dom.addEventListener('contextmenu', this.handleContextMenu);
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerUp);
+    // sem isto o navegador toma o arrasto por um deslizar da página e cancela o toque
+    dom.style.touchAction = 'none';
+    dom.addEventListener('touchstart', this.keepTouch, { passive: false });
+    dom.addEventListener('touchmove', this.keepTouch, { passive: false });
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleWindowBlur);
@@ -2137,6 +2168,9 @@ export class SurvivalHorrorSandbox {
     dom.removeEventListener('contextmenu', this.handleContextMenu);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerUp);
+    this.renderer.domElement.removeEventListener('touchstart', this.keepTouch);
+    this.renderer.domElement.removeEventListener('touchmove', this.keepTouch);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleWindowBlur);

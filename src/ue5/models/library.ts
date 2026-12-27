@@ -4,6 +4,7 @@ import type { EnemyArchetype, WeaponId } from '../../game/gameRules';
 import type { BodyMaps } from '../creatures/material';
 import type { V3 } from '../creatures/sculpt';
 import type { ModelFile } from './format';
+import { LEVE } from '../render/leve';
 
 export type BodyId = EnemyArchetype | 'survivor' | 'ines';
 export interface BodyMeta {
@@ -21,7 +22,7 @@ export type BodyFile = ModelFile<BodyMeta>;
 /** armas com modelo externo; a faca é montada em `creatures/weapons.ts` */
 export type GunId = Exclude<WeaponId, 'knife'>;
 
-interface Entry<M> { file: ModelFile<M>; maps: BodyMaps }
+interface Entry<M> { read: () => ModelFile<M>; file?: ModelFile<M>; maps: BodyMaps }
 const props = new Map<string, ModelFile<object>>(), propMats = new Map<string, THREE.MeshStandardMaterial>();
 const bodies = new Map<string, Entry<BodyMeta>>(), guns = new Map<string, Entry<object>>();
 
@@ -38,7 +39,8 @@ function texture(url: string, colour: boolean): Promise<THREE.Texture> {
 let loading: Promise<void> | null = null;
 export function loadLibrary(): Promise<void> {
   return (loading ??= (async () => {
-    const { BODIES, GUNS, PROPS } = await import('./data');
+    const [{ BODIES, GUNS, PROPS, setSurvivor }, tomas] = await Promise.all([import('./data'), LEVE ? import('./tomasLeve') : import('./tomas')]);
+    setSurvivor(tomas.default);
     const scenery = Object.entries(PROPS).map(async ([id, d]) => {
       const [map, normalMap] = await Promise.all([d.albedo ? texture(d.albedo, true) : null, d.normal ? texture(d.normal, false) : null]), q = LOOK[id as PropId];
       const m = new THREE.MeshStandardMaterial({ map, normalMap, roughness: q[0], metalness: q[1], ...(id === 'hera' ? { alphaTest: 0.4, side: THREE.DoubleSide } : {}) });
@@ -47,7 +49,7 @@ export function loadLibrary(): Promise<void> {
     });
     const fill = <M,>(from: Record<string, { read: () => ModelFile<M>; albedo: string; normal: string }>, to: Map<string, Entry<M>>) => Object.entries(from).map(async ([id, d]) => {
       const [albedo, normal] = await Promise.all([texture(d.albedo, true), texture(d.normal, false)]);
-      to.set(id, { file: d.read(), maps: { albedo, normal } });
+      to.set(id, { read: d.read, maps: { albedo, normal } });
     });
     await Promise.all([...fill(BODIES, bodies), ...fill(GUNS, guns), ...scenery]);
   })().catch((e) => { loading = null; throw e; }));
@@ -86,8 +88,11 @@ function need<M>(from: Map<string, Entry<M>>, id: string): Entry<M> {
   if (!b) throw new Error(`modelo por carregar: ${id}`);
   return b;
 }
-export const bodyFile = (id: BodyId): BodyFile => need(bodies, id).file;
+const opened = <M,>(e: Entry<M>): ModelFile<M> => (e.file ??= e.read());
+/** solta os modelos já convertidos em geometria; se voltarem a ser precisos, descodificam-se outra vez */
+export function releaseFiles(): void { bodies.forEach((e) => { e.file = undefined; }); guns.forEach((e) => { e.file = undefined; }); }
+export const bodyFile = (id: BodyId): BodyFile => opened(need(bodies, id));
 export const bodyMaps = (id: BodyId): BodyMaps => need(bodies, id).maps;
-export const gunFile = (id: GunId): ModelFile<object> => need(guns, id).file;
+export const gunFile = (id: GunId): ModelFile<object> => opened(need(guns, id));
 /** sem mapas para a faca */
 export const gunMaps = (id: WeaponId): BodyMaps | undefined => (id === 'knife' ? undefined : need(guns, id).maps);

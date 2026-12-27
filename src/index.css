@@ -10,6 +10,7 @@
     padding: 0;
     background-color: #0e1113;
     color: #e6ecef;
+    overscroll-behavior: none;
     font-family: 'Public Sans', system-ui, -apple-system, sans-serif;
   }
 }

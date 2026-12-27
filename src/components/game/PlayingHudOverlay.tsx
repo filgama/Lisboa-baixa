@@ -1,3 +1,4 @@
+import { Reticle } from './Reticle';
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
@@ -130,13 +131,6 @@ export const PlayingHudOverlay: React.FC<PlayingHudOverlayProps> = ({
   const perpX = -fz * 8;
   const perpY = fx * 8;
 
-  const crosshairGap = hud.aiming ? 5 : hud.sprinting ? 14 : 9;
-  const hitColor =
-    hud.hitMarker === 'kill'
-      ? '#ef4444'
-      : hud.hitMarker === 'headshot'
-        ? '#f59e0b'
-        : '#f8fafc';
 
   return (
     <div className="fixed inset-0 z-10 pointer-events-none select-none overflow-hidden">
@@ -372,28 +366,8 @@ export const PlayingHudOverlay: React.FC<PlayingHudOverlayProps> = ({
 
       {/* EXACT CENTER (50%, 50%): World-Matched Tactical Crosshair + Reload Arc + Hitmarker */}
       <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none flex flex-col items-center">
-        <svg width="56" height="56" viewBox="0 0 56 56" className="overflow-visible" aria-hidden="true">
-          {/* Center dot */}
-          <circle cx="28" cy="28" r="1.5" fill="#f3f6f8" stroke="#000000" strokeWidth="0.8" />
-
-          {/* Dynamic 4-tick reticle */}
-          <g stroke="#e6eef2" strokeWidth="1.6" strokeLinecap="square">
-            <line x1="28" y1={28 - crosshairGap} x2="28" y2={28 - crosshairGap - 6} />
-            <line x1="28" y1={28 + crosshairGap} x2="28" y2={28 + crosshairGap + 6} />
-            <line x1={28 - crosshairGap} y1="28" x2={28 - crosshairGap - 6} y2="28" />
-            <line x1={28 + crosshairGap} y1="28" x2={28 + crosshairGap + 6} y2="28" />
-          </g>
-
-          {/* Hit / Headshot / Kill diagonal ticks */}
-          {hud.hitMarker !== 'none' && (
-            <g stroke={hitColor} strokeWidth={hud.hitMarker === 'kill' ? '2.4' : '1.9'}>
-              <line x1="20" y1="20" x2="24" y2="24" />
-              <line x1="36" y1="20" x2="32" y2="24" />
-              <line x1="20" y1="36" x2="24" y2="32" />
-              <line x1="36" y1="36" x2="32" y2="32" />
-            </g>
-          )}
-
+        <div className="relative w-14 h-14"><Reticle aiming={hud.aiming} sprinting={hud.sprinting} hit={hud.hitMarker} /></div>
+        <svg width="56" height="56" viewBox="0 0 56 56" className="absolute top-0 overflow-visible" aria-hidden="true">
           {/* Reload circular gauge */}
           {hud.reloadProgress > 0 && (
             <circle

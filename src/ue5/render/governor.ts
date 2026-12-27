@@ -19,13 +19,19 @@ export function ladder(full: boolean, cap = 1): { steps: Rung[]; start: number }
   return { steps, start: tight ? (cap < 0.8 ? 2 : 1) : 0 };
 }
 
+/** telemóvel: começa abaixo da resolução inteira, desce mais fundo e larga o ar no fim; as sombras ficam, porque tirá-las a meio obriga a recompilar tudo e congela a imagem. `bare`: modo rápido, sem sombras nem nevoeiro desde o início */
+export function pocket(bare = false): { steps: Rung[]; start: number } {
+  if (bare) return { steps: [0.85, 0.7, 0.55].map((q) => rung(q, 1, true)), start: 0 };
+  return { steps: [...[1, 0.85, 0.72, 0.6, 0.5].map((q) => rung(q, 1)), { ...rung(0.5, 1), air: false }, { ...rung(0.42, 1), air: false }], start: 2 };
+}
+
 const WINDOW = 0.8;
 export class Governor {
   at: number;
   private t = 0; private n = 0; private sum = 0; private calm = 0; private patience = 4; private sinceUp = 1e9;
   private before = 0; private vain = 0; private from = 0; private rest = 0; private wait = 90; private skip = 0; private bad = 0; private stuck = 0;
   /** `beat`: duração do fotograma que se quer, em ms */
-  constructor(private steps: Rung[], private start = 0, readonly beat = 1000 / 60) { this.at = this.from = start; }
+  constructor(private steps: Rung[], private start = 0, public beat = 1000 / 60, /** ecrã de telemóvel: anda aos saltos de 60 para 30 e parece que descer não serviu; não se devolve nada */ private readonly firm = false) { this.at = this.from = start; }
   get now(): Rung { return this.steps[this.at]; }
   /** o que se mediu já não conta */
   hold(): void { this.t = this.n = this.sum = this.calm = this.before = this.bad = this.stuck = 0; this.skip = 0.5; }
@@ -51,7 +57,7 @@ export class Governor {
     const known = this.sum > 0, gap = (this.t / this.n) * 1000, ms = known ? this.sum / this.n : gap, load = ms / this.beat; this.t = this.n = this.sum = 0;
     if (!known && this.before && this.sinceUp > 6) {
       // a última descida serviu de alguma coisa?
-      if (ms > this.before * 0.94) { if (++this.vain >= 2) { this.at = this.from; this.rest = this.wait; this.wait = Math.min(7200, this.wait * 4); this.vain = this.before = 0; return true; } } else { this.vain = 0; this.from = this.at; this.wait = 90; }
+      if (ms > this.before * 0.94) { if (++this.vain >= 2 && !this.firm) { this.at = this.from; this.rest = this.wait; this.wait = Math.min(7200, this.wait * 4); this.vain = this.before = 0; return true; } } else { this.vain = 0; this.from = this.at; this.wait = 90; }
       this.before = 0;
     }
     // placas que baixam o relógio com pouca carga parecem sempre ocupadas: enquanto os fotogramas saírem a horas, não se mexe
@@ -60,7 +66,7 @@ export class Governor {
       if (this.at >= this.steps.length - 1 || this.rest > 0) return false;
       if (this.sinceUp < 6) this.patience = Math.min(240, this.patience * 2);
       // o último degrau obriga a recompilar e nota-se: só com cinco segundos seguidos muito abaixo do que se quer
-      const last = this.steps.length - 2;
+      const last = this.steps.length - (this.steps[this.steps.length - 1].shadows ? 1 : 2);
       if (this.at === last && (load < 1.7 || ++this.bad < 6)) return false;
       if (this.at !== last) this.bad = 0;
       if (!known) { if (!this.vain) this.from = this.at; this.before = ms; }

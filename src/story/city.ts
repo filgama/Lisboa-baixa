@@ -1,4 +1,5 @@
 /** Recorte da Baixa verdadeira para os lugares ao ar livre, rodado para o eixo da malha ficar em z. */
+import { LEVE } from '../ue5/render/leve';
 import * as THREE from 'three';
 import { rng } from '../baixa/util.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -56,7 +57,7 @@ export function quarter(p: Place, near: Box[], far: Box[], reach = 60): void {
   const c = buildCity({ buildings: near.map(make), shops: [] } as any, p.world as any), done = new Set<THREE.Object3D>();
   p.world.children.forEach((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !done.has(o)) weather(o as any); });
   skyline(far.map((b, i) => make(b, i + 900)), p.world);
-  let last = 0; p.tick((_, t, v) => { if (last && t - last < 0.4) return; last = t; c.update(v.player.x, v.player.z, p.ctx.soft ? 26 : reach); });
+  let last = 0; p.tick((_, t, v) => { if (last && t - last < 0.4) return; last = t; c.update(v.player.x, v.player.z, p.ctx.soft ? 26 : LEVE ? reach * 0.65 : reach); });
 }
 /** a beira do passeio: lancil de lioz em pedras soltas umas das outras e pilaretes de ferro. Devolve os obstáculos */
 function kerbs(p: Place, data: any, H: (x: number, z: number) => number, group: THREE.Group, local: (x: number, z: number) => [number, number], r: number): Seg[] {

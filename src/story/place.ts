@@ -566,9 +566,9 @@ export abstract class Place implements Level {
     if (!w) return { from: [p.x, p.y + 1.6, p.z], look: [p.x, p.y + 1.3, p.z + 0.3] };
     w.updateWorldMatrix(true, false);
     const c = new THREE.Vector3().setFromMatrixPosition(w.matrixWorld), n = new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 2), h = new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 1);
-    // chega o quadro à mão: a manga entra pela esquerda, o casaco fica de fora
-    c.addScaledVector(h, -0.03).addScaledVector(new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 0), 0.026);
-    const f = c.clone().addScaledVector(n, 0.3).add(new THREE.Vector3(0, 0.05, 0));
+    // chega o quadro à mão, para o punho caber inteiro à volta da lanterna
+    c.addScaledVector(h, -0.012).addScaledVector(new THREE.Vector3().setFromMatrixColumn(w.matrixWorld, 0), 0.05);
+    const f = c.clone().addScaledVector(n, 0.41).add(new THREE.Vector3(0, 0.05, 0));
     return { from: [f.x, f.y, f.z], look: [c.x, c.y, c.z] };
   }
   npc(who: Hero, x: number, z: number, yaw = 0): Npc { const rig = this.host.rig(who); if (rig) this.root.add(rig.root); const n = new Npc(rig, x, z, yaw); this.npcs.push(n); return n; }

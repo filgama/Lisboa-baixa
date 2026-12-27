@@ -7,7 +7,7 @@ const FAR = 95;
 
 export function buildPeople(scene, n) {
   const s = atob(bin.slice(bin.indexOf(',') + 1)), B = Uint8Array.from(s, c => c.charCodeAt(0)).buffer, len = new DataView(B).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, len))), at = 4 + len, N = head.frames, A = N + (head.still || 0), ROWS = head.rows || 3;
-  const map = new THREE.Texture(); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4; const im = new Image(); im.onload = () => { map.image = im; map.needsUpdate = true; }; im.src = atlas;
+  const map = new THREE.Texture(); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4; const im = new Image(); im.onload = () => { map.image = im; map.needsUpdate = true; }; im.src = THREE.DefaultLoadingManager.resolveURL(atlas);
   const kinds = head.parts.map((p, k) => {
     const q = new Uint16Array(B, at + p.pos, p.n * A * 3), t = new Uint16Array(B, at + p.uv, p.n * 2), idx = new Uint16Array(B, at + p.idx, p.i), T = new Float32Array(p.n * A * 2 * 4), P = new Float32Array(p.n * 3), rest = new Float32Array(p.n * 3);
     // vértices iguais com costura no mapa partilham a normal

@@ -16,7 +16,6 @@ import runnerN from '../../assets/models/runner_n.webp';
 import spitter from '../../assets/models/spitter.bin?inline';
 import spitterA from '../../assets/models/spitter_a.webp';
 import spitterN from '../../assets/models/spitter_n.webp';
-import survivor from '../../assets/models/survivor.bin?inline';
 import survivorA from '../../assets/models/survivor_a.webp';
 import survivorN from '../../assets/models/survivor_n.webp';
 import ines from '../../assets/models/ines.bin?inline';
@@ -68,13 +67,16 @@ import p_boiaN from '../../assets/props/boia_n.webp';
 interface Source<M, N = string> { read: () => ModelFile<M>; albedo: string; normal: N }
 const data = <M, N>(bin: string, albedo: string, normal: N): Source<M, N> => ({ read: () => readModel<M>(bin), albedo, normal });
 
+/** o corpo do Tomás pesa mais do que todos os outros juntos: vem à parte, inteiro ou em versão de telemóvel */
+let survivor = '';
+export function setSurvivor(bin: string): void { survivor = bin; }
 export const BODIES: Record<BodyId, Source<BodyMeta>> = {
   runner: data(runner, runnerA, runnerN),
   clicker: data(clicker, clickerA, clickerN),
   spitter: data(spitter, spitterA, spitterN),
   brute: data(brute, bruteA, bruteN),
   chimera: data(chimera, chimeraA, chimeraN),
-  survivor: data(survivor, survivorA, survivorN),
+  survivor: { read: () => readModel<BodyMeta>(survivor), albedo: survivorA, normal: survivorN },
   ines: data(ines, inesA, inesN),
 };
 export const GUNS: Record<GunId, Source<object>> = {

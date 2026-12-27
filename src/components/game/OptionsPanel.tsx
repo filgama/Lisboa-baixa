@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { controls, setControls } from '../../game/controls';
+import { LEVE, setFast } from '../../ue5/render/leve';
 
 interface Props { help?: boolean; softFlash?: boolean; onStoryOption?: (k: 'help' | 'softFlash', on: boolean) => void }
 const row = 'flex items-center justify-between gap-6 py-2 text-[15px] text-[#d9e0e2]';
@@ -22,7 +23,8 @@ export const OptionsPanel: React.FC<Props> = ({ help, softFlash, onStoryOption }
   return (
     <div className="divide-y divide-white/10">
       {slide('Brilho da imagem', 'bright', 0.7, 2.2)}
-      {slide('Sensibilidade do rato', 'sens')}
+      {LEVE > 0 && tick('Modo rápido (menos sombras e detalhe; recarrega o jogo)', LEVE === 2, setFast)}
+      {slide(LEVE > 0 ? 'Sensibilidade a olhar' : 'Sensibilidade do rato', 'sens')}
       {slide('Sensibilidade do comando', 'padSens')}
       {tick('Inverter eixo vertical', controls.invertY, (v) => set({ invertY: v }))}
       {onStoryOption && tick('Suavizar relâmpagos e clarões', !!softFlash, (v) => onStoryOption('softFlash', v))}

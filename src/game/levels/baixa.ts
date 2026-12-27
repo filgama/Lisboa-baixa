@@ -1,4 +1,5 @@
 /** Nível principal: a Baixa de Lisboa real, do Rossio ao Cais das Colunas, depois do abandono. */
+import { LEVE } from '../../ue5/render/leve';
 import * as THREE from 'three';
 import { buildCity, night } from '../../baixa/facades.js';
 import { buildGround, buildSky, buildStreetLife, buildWater, makeGround } from '../../baixa/environment.js';
@@ -49,7 +50,7 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
   // o Tejo só espelha a cidade quando se está perto do cais: custa desenhar tudo outra vez
   const river = soft ? null : mirrorWater(new THREE.PlaneGeometry(1600, 900), { colour: '#16262a', normal: scene.userData.agua.normal, rain: true, clear: 0.85, size: 1024 });
   if (river) { river.rotation.x = -Math.PI / 2; river.position.set(0, 0.07, 750); river.visible = false; scene.add(river); }
-  const rain = buildRain(scene, soft ? 1400 : 5200);
+  const rain = buildRain(scene, soft ? 1400 : LEVE ? 2400 : 5200);
 
   const sun = new THREE.DirectionalLight('#aebfc9', 1), dir = new THREE.Vector3(-0.42, 0.8, 0.36).normalize();
   sun.castShadow = !soft;
@@ -199,7 +200,7 @@ export function createBaixaLevel(scene: THREE.Scene, renderer: THREE.WebGLRender
       if (river) river.visible = wide;
       renderer.shadowMap.autoUpdate = shadows;
       const px = v.player.x, pz = v.player.z;
-      if ((cityT -= dt) <= 0) { cityT = 0.2; city.update(px, pz, soft ? 26 : 62); marcos(px, pz); carros(px, pz); life.perto({ x: px, z: pz }); pecas.update(px, pz); }
+      if ((cityT -= dt) <= 0) { cityT = 0.2; city.update(px, pz, soft ? 26 : LEVE ? 38 : 62, LEVE ? 210 : Infinity); marcos(px, pz); carros(px, pz); life.perto({ x: px, z: pz }); pecas.update(px, pz); }
       if ((pathT -= dt) <= 0) { pathT = 0.4; nav.retarget(px, pz); }
       const s = 110 / 2048 * 8, cx = Math.round((px + Math.sin(v.yaw) * 26) / s) * s, cz = Math.round((pz + Math.cos(v.yaw) * 26) / s) * s;
       sun.target.position.set(cx, H(px, pz), cz);
