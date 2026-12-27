@@ -24,7 +24,7 @@ export const OptionsPanel: React.FC<Props> = ({ help, softFlash, onStoryOption }
     <div className="divide-y divide-white/10">
       {slide('Brilho da imagem', 'bright', 0.7, 2.2)}
       {LEVE > 0 && tick('Modo rápido (menos sombras e detalhe; recarrega o jogo)', LEVE === 2, setFast)}
-      {slide('Sensibilidade do rato', 'sens')}
+      {slide(LEVE > 0 ? 'Sensibilidade a olhar' : 'Sensibilidade do rato', 'sens')}
       {slide('Sensibilidade do comando', 'padSens')}
       {tick('Inverter eixo vertical', controls.invertY, (v) => set({ invertY: v }))}
       {onStoryOption && tick('Suavizar relâmpagos e clarões', !!softFlash, (v) => onStoryOption('softFlash', v))}

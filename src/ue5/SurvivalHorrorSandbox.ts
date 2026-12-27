@@ -1798,7 +1798,7 @@ export class SurvivalHorrorSandbox {
 
     if (e.pointerType === 'touch') {
       // no toque, o dedo roda a vista; dispara-se com o botão
-      if (this.lookPointer !== null) return;
+      // manda sempre o último dedo: se o navegador engolir o fim de um toque, a vista não fica presa
       this.lookPointer = e.pointerId;
       this.draggingLook = true;
       this.lastPointerX = e.clientX;
@@ -1852,21 +1852,31 @@ export class SurvivalHorrorSandbox {
     }
 
     const k = this.camera.fov / 54;
+    if (e.pointerType === 'touch') { this.drag(dx, dy); return; }
     this.look(-dx * 0.0048 * k * controls.sens, -dy * 0.0038 * k * controls.sens);
   };
+  /** dedo a arrastar, em píxeis: o polegar tem menos curso do que o rato */
+  public drag(dx: number, dy: number): void {
+    if (this.phase !== 'playing') return;
+    const k = (this.camera.fov / 54) * controls.sens * 1.35;
+    this.look(-dx * 0.0048 * k, -dy * 0.0038 * k);
+  }
 
   private handlePointerUp = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') {
+      // os botões e o manípulo tratam dos seus dedos
+      if (e.pointerId === this.lookPointer) { this.lookPointer = null; this.draggingLook = false; }
+      return;
+    }
     if (e.button === 2) {
       this.aiming = false;
       this.emitHudSnapshot(true);
     }
-    if (this.lookPointer !== null) {
-      if (e.pointerId !== this.lookPointer) return;
-      this.lookPointer = null;
-    }
     if (e.button === 0) this.fireHeld = false;
     this.draggingLook = false;
   };
+
+  private keepTouch = (e: TouchEvent): void => { if (this.phase === 'playing' && e.cancelable) e.preventDefault(); };
 
   private handleWheel = (e: WheelEvent): void => {
     if (this.phase !== 'playing') return;
@@ -2123,6 +2133,11 @@ export class SurvivalHorrorSandbox {
     dom.addEventListener('contextmenu', this.handleContextMenu);
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerUp);
+    // sem isto o navegador toma o arrasto por um deslizar da página e cancela o toque
+    dom.style.touchAction = 'none';
+    dom.addEventListener('touchstart', this.keepTouch, { passive: false });
+    dom.addEventListener('touchmove', this.keepTouch, { passive: false });
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleWindowBlur);
@@ -2153,6 +2168,9 @@ export class SurvivalHorrorSandbox {
     dom.removeEventListener('contextmenu', this.handleContextMenu);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerUp);
+    this.renderer.domElement.removeEventListener('touchstart', this.keepTouch);
+    this.renderer.domElement.removeEventListener('touchmove', this.keepTouch);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleWindowBlur);
